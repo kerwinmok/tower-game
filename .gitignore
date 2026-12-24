@@ -1,0 +1,3 @@
+# studio lock and autosave files
+*.rbxl.lock
+*.rbxlx.lock
