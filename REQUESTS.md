@@ -1,6 +1,6 @@
 # What was asked for
 
-The requests this game is built from, in the user's own words. [PLAN.md](PLAN.md) is the approved answer to the last one, and [HANDOFF.md](HANDOFF.md) says where the work stands.
+The requests this game is built from, in the user's own words. [PLAN.md](PLAN.md) is the approved answer to the overhaul request, [NEXT_PLAN.md](NEXT_PLAN.md) answers the latest one, and [HANDOFF.md](HANDOFF.md) says where the work stands.
 
 ## Earlier requests
 
@@ -83,3 +83,8 @@ Add and polish three distinct weapon styles (with M1 combos, R6 animations, VFX/
   - Profile and eliminate lag sources across both client and server: clean up/pool VFX and particles, avoid expensive per-frame `RunService` loops or excessive `Instance.new` calls, disconnect unused event connections on respawn/death/despawn, optimize enemy AI/pathfinding tick rates, set proper network ownership / collision groups, and ensure shaders/lighting stay smooth (with a Low-FX option in Settings).
 - **Bug Audit & Fixes:**
   - Audit existing scripts and combat/progression state machines for bugs, race conditions, memory leaks, and edge cases (e.g., dying mid-ult or mid-dash, stuck camera/walkspeed after cutscenes, double-firing remotes, broken hitboxes, DataStore save/load failures, character reset issues) and fix them as part of the overhaul.
+
+## The latest request (24 December 2026)
+
+- "continue to brainstorm optimizations for the game, ideas, i want a stat tree and stuff its ok if its on the public repo just continue. Actually i want you to find free assets and make your own copy of them. the current assest we hae are too simple boring and blocky. I w ant t some cool gear, please 100x cooler than what we have. And brainstorm a way to fix the animations, the ult animatinos and stuff are retty boring for the character, they just wave thier arm around. I told u iwanted like a different camera angle and stuff like thatlike a cool anime"
+- "continue brainstorming then create a plan for when io get home and ill clone repo and let u implement it on my local computer!"
