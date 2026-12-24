@@ -1,0 +1,200 @@
+--[[
+	Everything Shards can buy. Mastery opens an item, Shards buy it, and more
+	Shards raise its rank. The last step evolves it into a stronger form.
+
+	owned is a player's { [id] = rank }. Rank 0 is not bought yet.
+]]
+
+local Mastery = require(script.Parent.Mastery)
+
+local Catalog = {}
+
+local RANKS = 5
+local RANK_PRICE = { 0.12, 0.18, 0.25, 0.35 } -- of the item's own price, for ranks 2 to 5
+local EVOLVE_PRICE = 0.5
+
+Catalog.EVOLVED = RANKS + 1
+Catalog.LEAST_ULTIMATE = 45 -- seconds; nothing may bring an ultimate below this
+
+--[[
+	base is what ranks are priced from, for things everyone starts with. steps
+	replaces the usual ranks with a list of { price, mastery, about }.
+]]
+Catalog.list = {
+	-- Movement
+	SwiftRun = {
+		track = "Movement", name = "Swift Run", about = "Your normal run is faster, all the time.",
+		steps = { { 100, 1, "Run 14% faster" } },
+	},
+	Run = {
+		track = "Movement", name = "Blitz Run", price = 500, mastery = 3, after = "SwiftRun", about = "Hold the run key to burn energy and tear down the street.",
+		ranks = "+3 top speed", evolved = { "Storm Run", "Burns half the energy" },
+	},
+	Normal = {
+		track = "Movement", dash = true, name = "Dash", base = 500, mastery = 1, about = "Cheap and quick to use again.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Twin Dash", "Two dashes before the cooldown" },
+	},
+	Evade = {
+		track = "Movement", dash = true, name = "Evade Step", price = 300, mastery = 1, about = "A spin with the longest window in which nothing can hit you.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Phantom Step", "Dodging an attack gives its energy back" },
+	},
+	Burst = {
+		track = "Movement", dash = true, name = "Burst Dash", price = 900, mastery = 3, about = "Knocks smaller enemies out of the way.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Breaker Dash", "Three times the damage, and big enemies move too" },
+	},
+	Long = {
+		track = "Movement", dash = true, name = "Long Dash", price = 2000, mastery = 5, about = "Crosses a whole street.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Comet Dash", "Hits every enemy on the way" },
+	},
+	Blink = {
+		track = "Movement", dash = true, name = "Instant Transmission", price = 6000, mastery = 8, about = "Vanish and appear somewhere else. Walls still stop you.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Afterimage", "Strikes everyone where you appear" },
+	},
+
+	-- Fist
+	Fists = {
+		track = "Fist", name = "Street Fists", base = 800, mastery = 1, about = "Click for a four-hit combo. Hold for a heavy punch.",
+		ranks = "+6% fist damage", evolved = { "Titan Fists", "Heavy punches break far more of a wall" },
+	},
+	Slam = {
+		track = "Fist", name = "Meteor Slam", price = 900, mastery = 4, about = "Leap up, then crash down where you look.",
+		ranks = "+10% damage, wider, -4% cooldown", evolved = { "Cataclysm", "A second, wider shockwave follows" },
+	},
+
+	-- Katana
+	Katana = {
+		track = "Katana", name = "Katana", price = 700, mastery = 1, about = "A fast blade that hits everyone in front of you.",
+		ranks = "+6% katana damage", evolved = { "Moonlit Katana", "Slashes reach half as far again" },
+	},
+	Severing = {
+		track = "Katana", name = "Severing Slash", after = "Katana", about = "What your katana can cut clean through.",
+		steps = {
+			{ 600, 3, "Cuts through walls" },
+			{ 2500, 6, "Cuts small buildings in half, up to 2 floors" },
+			{ 8000, 10, "Cuts any building in half" },
+		},
+	},
+	ThousandCuts = {
+		track = "Katana", ultimate = true, name = "Thousand Cuts", price = 3000, mastery = 7, after = "Katana", about = "Ultimate. A storm of cuts that takes a whole block apart.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Endless Cuts", "A wider storm that dices more buildings" },
+	},
+	WorldEnder = {
+		track = "Katana", ultimate = true, name = "World Ender", price = 10000, mastery = 10, after = "Katana", about = "Ultimate. One swing through every building ahead.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "End of Days", "A far wider swing through more buildings" },
+	},
+}
+
+-- The order the shop shows them in.
+Catalog.ORDER = {
+	Movement = { "SwiftRun", "Run", "Normal", "Evade", "Burst", "Long", "Blink" },
+	Fist = { "Fists", "Slam" },
+	Katana = { "Katana", "Severing", "ThousandCuts", "WorldEnder" },
+}
+
+-- What everyone starts with.
+Catalog.FREE = { Fists = 1, Normal = 1 }
+
+function Catalog.rank(owned, id)
+	return owned[id] or 0
+end
+
+function Catalog.most(id)
+	local item = Catalog.list[id]
+	return if item.steps then #item.steps else Catalog.EVOLVED
+end
+
+--[[
+	The next thing to buy: { price, mastery, rank, text, evolves }, or nil when
+	there is nothing left.
+]]
+function Catalog.nextStep(owned, id)
+	local item = Catalog.list[id]
+	local rank = Catalog.rank(owned, id) + 1
+	if rank > Catalog.most(id) then
+		return nil
+	elseif item.steps then
+		local step = item.steps[rank]
+		return { price = step[1], mastery = step[2], rank = rank, text = step[3] }
+	elseif rank == 1 then
+		return { price = item.price, mastery = item.mastery, rank = 1, text = item.about }
+	end
+	local base = item.price or item.base
+	if rank == Catalog.EVOLVED then
+		return { price = math.round(base * EVOLVE_PRICE), mastery = Mastery.MAX, rank = rank, text = item.evolved[1] .. ": " .. item.evolved[2], evolves = true }
+	end
+	return { price = math.round(base * RANK_PRICE[rank - 1]), mastery = item.mastery, rank = rank, text = item.ranks }
+end
+
+-- Why the next step can't be bought yet, or nil if it can.
+-- shards may be left out to ignore the price.
+function Catalog.problem(owned, id, masteryLevel, shards)
+	local step = Catalog.nextStep(owned, id)
+	local after = Catalog.list[id].after
+	if not step then
+		return "max"
+	elseif after and Catalog.rank(owned, after) == 0 then
+		return "after"
+	elseif masteryLevel < step.mastery then
+		return "mastery"
+	elseif shards and shards < step.price then
+		return "shards"
+	end
+	return nil
+end
+
+function Catalog.nameOf(owned, id)
+	local item = Catalog.list[id]
+	return if item.evolved and Catalog.rank(owned, id) >= Catalog.EVOLVED then item.evolved[1] else item.name
+end
+
+function Catalog.isEvolved(owned, id)
+	return Catalog.list[id].evolved ~= nil and Catalog.rank(owned, id) >= Catalog.EVOLVED
+end
+
+-- What ranks do -----------------------------------------------------------------
+
+local function past(rank)
+	return math.clamp(rank - 1, 0, RANKS - 1)
+end
+
+function Catalog.skillPower(rank)
+	return 1 + 0.1 * past(rank)
+end
+
+function Catalog.weaponPower(rank)
+	return 1 + 0.06 * past(rank)
+end
+
+function Catalog.dashCost(rank)
+	return 1 - 0.05 * past(rank)
+end
+
+-- The real cooldown of anything, after its rank and the player's stats.
+function Catalog.cooldown(seconds, rank, stats, isUltimate)
+	local result = seconds * (1 - 0.04 * past(rank)) * stats.cooldown
+	return if isUltimate then math.max(result, Catalog.LEAST_ULTIMATE) else result
+end
+
+function Catalog.runSpeed(owned)
+	return if Catalog.rank(owned, "SwiftRun") > 0 then 25 else 22
+end
+
+function Catalog.blitzSpeed(owned)
+	return 34 + 3 * past(Catalog.rank(owned, "Run"))
+end
+
+function Catalog.blitzDrain(owned)
+	return if Catalog.isEvolved(owned, "Run") then 0.5 else 1
+end
+
+function Catalog.slamRadius(owned)
+	return 20 + 2.5 * past(Catalog.rank(owned, "Slam"))
+end
+
+-- How many floors a building may have and still be cut in half.
+function Catalog.cutsFloors(owned)
+	local rank = Catalog.rank(owned, "Severing")
+	return if rank >= 3 then math.huge elseif rank == 2 then 2 else 0
+end
+
+return Catalog
