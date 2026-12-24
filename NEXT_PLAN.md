@@ -102,7 +102,7 @@ Moving the real body through walls or into the air can fight the physics and the
 
 ## Small touches for normal attacks
 
-- **Third katana hit:** a full spin. **Uppercut:** both feet leave the ground.
+- **Katana:** a full spin on the third hit, once Phase 5 adds the combo (it is one slash today). **Uppercut:** both feet leave the ground.
 - **Heavy punch at full charge:** 0.15 s side-on camera nudge, using Cinema at low weight.
 - **Boss knock-out:** one 1.2 s slow camera orbit.
 - **Slam:** camera drops below the player at the top, then dives with them.
@@ -211,7 +211,7 @@ s1 - s2 <                    > m - {{Keystone}}
 | Keystone (1 in each branch) | 4 | Changes how you play |
 | Bridge (5, between branches) | 2 | Mixes two stats. Needs `b2` of one branch and `a2` of the next |
 
-`m` needs either perk, so there are two ways to each keystone. The cheapest keystone costs 12 Stars, so level 7.
+`m` needs either perk, so there are two ways to each keystone. The cheapest route to a keystone costs 11 Stars, so level 7.
 
 | Branch | Perk A | Perk B | Keystone | Bridge to the next |
 |---|---|---|---|---|
