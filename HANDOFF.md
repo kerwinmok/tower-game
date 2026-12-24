@@ -2,7 +2,7 @@
 
 Written on 24 December 2026, at the end of Phase 4. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
-**Next step: Phase 5 (weapons).** Phases 5 and 6 run back to back, then pause so the user can play.
+**Next step: [NEXT_PLAN.md](NEXT_PLAN.md), step A.** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Phases 5 and 6 follow, then a pause so the user can play.
 
 ## What this is
 
@@ -131,7 +131,8 @@ No other packages are needed.
 - The server decides currency, damage, energy, cooldowns and teleports. Movement, camera and effects stay on the client.
 - A bow whose full draw becomes a fiery nuke (Sunfall, Phase 6).
 - Pause after Phases 6 and 9 so the user can play.
-- Don't publish, spend Robux, upload assets or change Studio permissions.
+- Don't publish, spend Robux, upload assets or change Studio permissions. The user now wants custom gear models, which must be uploaded: ask first (see NEXT_PLAN.md).
+- The repo may stay public.
 - Leave the separate obby project (`roblox-obby`) alone.
 - The user is new to Studio: give short, click-by-click steps. Keep replies short and lead with the result.
 - **Git:** commit as `kerwinmok`, in small commits with short, lowercase, past-tense messages and no credits or trailers. Work on `dev` and merge into `main` with `--no-ff` at milestones.
