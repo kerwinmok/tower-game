@@ -131,7 +131,7 @@ No other packages are needed.
 - The server decides currency, damage, energy, cooldowns and teleports. Movement, camera and effects stay on the client.
 - A bow whose full draw becomes a fiery nuke (Sunfall, Phase 6).
 - Pause after Phases 6 and 9 so the user can play.
-- Don't publish, spend Robux, upload assets or change Studio permissions. The user now wants custom gear models, which must be uploaded: ask first (see NEXT_PLAN.md).
+- Don't publish, spend Robux, upload assets or change Studio permissions. One exception: our own gear models from NEXT_PLAN.md may be uploaded to the user's account.
 - The repo may stay public.
 - Leave the separate obby project (`roblox-obby`) alone.
 - The user is new to Studio: give short, click-by-click steps. Keep replies short and lead with the result.

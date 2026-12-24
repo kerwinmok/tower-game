@@ -11,10 +11,10 @@ Written on 24 December 2026. This comes **before Phase 5** of [PLAN.md](PLAN.md)
 
 Do them in this order. A comes first because it needs no downloads. Pause after A and after B so the user can play.
 
-## Questions for the user before step B
+## Decided
 
-1. **May our models be uploaded to your Roblox account?** Roblox only shows custom models that have been uploaded, and the Importer does that. This changes the earlier "don't upload assets" rule. *Recommended: yes.* If no, use the fallback at the end of step B.
-2. **Which gear look first?** *Recommended: the Lantern samurai set, as the test of the whole process.*
+- **Our own gear models may be uploaded to the user's Roblox account** (24 December 2026). This covers the models made in step B only. Publishing the game, spending Robux and uploading anything else still need a yes first.
+- The Lantern samurai set is made first, as the test of the whole process, unless the user picks another.
 
 ## Setup at home
 
@@ -184,7 +184,7 @@ Names stay tied to the floors. Set numbers do not change, so saves keep working.
 - **Gear menu:** a 3D preview of your character that you can turn, and small 3D icons in place of words like "Gloves". Make icons only for visible cells.
 - **Drops:** a coloured beam of light by rarity, and a short reveal for Legendary.
 
-## Fallback without uploads
+## Fallback, only if importing fails
 
 Wedges, cylinders and stretched balls instead of plain blocks, 15 to 25 parts a piece. Better than now, clearly worse than models, and slower.
 
