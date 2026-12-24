@@ -1,0 +1,356 @@
+-- Starts every client system and passes server messages to the right one.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local Workspace = game:GetService("Workspace")
+
+ReplicatedStorage:WaitForChild("Shared")
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+for _, name in { "Map", "Debris", "Mobs", "Barriers" } do
+	Workspace:WaitForChild(name)
+end
+
+local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Gear = require(ReplicatedStorage.Shared.Gear)
+local TestStages = require(ReplicatedStorage.Shared.TestStages)
+local Client = script.Parent
+local Abilities = require(Client.Abilities)
+local ActionState = require(Client.ActionState)
+local Bodies = require(Client.Bodies)
+local CameraFx = require(Client.CameraFx)
+local CharacterFx = require(Client.CharacterFx)
+local Crosshair = require(Client.Crosshair)
+local Dash = require(Client.Dash)
+local Data = require(Client.Data)
+local Fists = require(Client.Fists)
+local FloorChooser = require(Client.FloorChooser)
+local Frames = require(Client.Frames)
+local Glow = require(Client.Glow)
+local Hud = require(Client.Hud)
+local ImpactFrames = require(Client.ImpactFrames)
+local Keybinds = require(Client.Keybinds)
+local Menu = require(Client.Menu)
+local Mood = require(Client.Mood)
+local Music = require(Client.Music)
+local Nameplates = require(Client.Nameplates)
+local Quality = require(Client.Quality)
+local Run = require(Client.Run)
+local Settings = require(Client.Settings)
+local Sfx = require(Client.Sfx)
+local Slam = require(Client.Slam)
+local Slash = require(Client.Slash)
+local Ui = require(Client.Ui)
+local Ultimate = require(Client.Ultimate)
+local View = require(Client.View)
+local WorldFx = require(Client.WorldFx)
+
+local player = Players.LocalPlayer
+local rgb = Color3.fromRGB
+
+Settings.start()
+Data.start()
+Frames.start()
+Quality.start()
+Sfx.start()
+Abilities.start()
+ActionState.start()
+Bodies.start()
+CharacterFx.start()
+CameraFx.start()
+View.start()
+ImpactFrames.start()
+Mood.start()
+Hud.build()
+Keybinds.start(Hud.buttons)
+Nameplates.start(player:WaitForChild("PlayerGui"))
+Run.start()
+Fists.start()
+Hud.start()
+Menu.start()
+Menu.addPage("Shop", "Shop", require(Client.pages.ShopPage))
+Menu.addPage("Gear", "Gear", require(Client.pages.GearPage))
+Menu.addPage("Stats", "Stats", require(Client.pages.StatsPage))
+Menu.addPage("Settings", "Settings", require(Client.pages.SettingsPage))
+Data.onChange(Menu.refresh)
+for _, name in { "Shards", "MasteryMovement", "MasteryFist", "MasteryKatana" } do
+	player:GetAttributeChangedSignal(name):Connect(Menu.refresh)
+end
+FloorChooser.start()
+Music.start()
+
+-- Controls -----------------------------------------------------------------------
+
+local actions = Keybinds.actions
+
+local function weapon()
+	return player.Character and player.Character:GetAttribute("Weapon") or "Fists"
+end
+
+local function hold(name)
+	if not Data.has(name) then
+		Abilities.onBlocked("locked", name)
+	elseif player.Character and weapon() ~= name then
+		Fists.cancel()
+		player.Character:SetAttribute("Weapon", name) -- shows at once here; the server tells everyone else
+		Data.ask("hold", name)
+	end
+end
+
+actions.Attack.Pressed:Connect(function()
+	if weapon() == "Katana" then
+		Slash.use()
+	else
+		Fists.press()
+	end
+end)
+actions.Attack.Released:Connect(Fists.release)
+actions.Dash.Pressed:Connect(Dash.use)
+actions.NextDash.Pressed:Connect(function()
+	local dash = Dash.next()
+	if dash then
+		Hud.toast("Dash: " .. dash, Ui.BLUE)
+	end
+end)
+actions.Skill1.Pressed:Connect(Slam.use)
+actions.Skill2.Pressed:Connect(function()
+	Ultimate.use("ThousandCuts")
+end)
+actions.Ultimate.Pressed:Connect(function()
+	Ultimate.use("WorldEnder")
+end)
+actions.Fists.Pressed:Connect(function()
+	hold("Fists")
+end)
+actions.Katana.Pressed:Connect(function()
+	hold("Katana")
+end)
+actions.View.Pressed:Connect(View.toggle)
+
+Ui.onMenus(function(isOpen)
+	Keybinds.setEnabled(not isOpen)
+	if isOpen then
+		Fists.cancel()
+	end
+end)
+
+-- [ and ] swap between ready-made players, only while testing in Studio.
+if RunService:IsStudio() then
+	local function step(direction)
+		local index = math.clamp((player:GetAttribute("TestStage") or 1) + direction, 1, #TestStages)
+		Data.ask("testStage", index)
+		Abilities.clearCooldowns()
+		Hud.banner("TEST: " .. string.upper(TestStages[index].name), "Level " .. TestStages[index].level)
+	end
+	actions.LevelUp.Pressed:Connect(function()
+		step(1)
+	end)
+	actions.LevelDown.Pressed:Connect(function()
+		step(-1)
+	end)
+end
+
+-- The Roblox menu's reset button. The server keeps the body, so it does the work.
+local reset = Instance.new("BindableEvent")
+reset.Event:Connect(function()
+	Data.ask("reset")
+end)
+task.spawn(function()
+	for _ = 1, 10 do -- Roblox's own scripts may not be ready yet
+		if pcall(StarterGui.SetCore, StarterGui, "ResetButtonCallback", reset) then
+			break
+		end
+		task.wait(1)
+	end
+end)
+
+-- Only matters for the testing keys, which can take a weapon away again.
+Data.onChange(function()
+	if not Data.has(weapon()) then
+		hold("Fists")
+	end
+end)
+
+-- Messages from the server ----------------------------------------------------------
+
+local function isMine(model)
+	return model ~= nil and model == player.Character
+end
+
+local function rootOf(model)
+	return model and model:FindFirstChild("HumanoidRootPart")
+end
+
+local handlers = {
+	-- Buildings
+	slash = Slash.confirmed,
+	crash = WorldFx.crash,
+	glass = WorldFx.glass,
+	fade = WorldFx.fade,
+	rebuilt = WorldFx.rebuilt,
+	["break"] = WorldFx.breakBlocks,
+	crack = WorldFx.crack,
+	buckle = WorldFx.buckle,
+	bounce = function(position, who)
+		WorldFx.bounce(position)
+		if who == player then
+			Glow.number(position, "TOO TOUGH", rgb(255, 180, 70), 18)
+		end
+	end,
+	seam = function(cut, delay)
+		task.delay(delay, WorldFx.seam, cut)
+	end,
+
+	-- Abilities
+	punch = function(who, name)
+		if who ~= player then -- our own already played when we pressed the key
+			Bodies.play(who.Character, name)
+		end
+	end,
+	dash = Dash.seen,
+	leap = function(who, position)
+		WorldFx.leap(position)
+		if who ~= player then
+			Bodies.play(who.Character, "Leap")
+		end
+	end,
+	slam = function(who, position, radius)
+		if who ~= player then -- false for the second shockwave of an evolved slam
+			WorldFx.slam(position, radius)
+			if who then
+				Bodies.play(who.Character, "Land")
+			end
+		end
+	end,
+	ultimate = Ultimate.started,
+
+	-- Fighting
+	animate = Bodies.play,
+	warn = WorldFx.warn,
+	smash = function(position, radius)
+		WorldFx.slam(position, radius, rgb(255, 90, 60))
+	end,
+	hurt = function(model, damage, knock, isCrit, by)
+		local body, root = Bodies.of(model), rootOf(model)
+		if not root then
+			return
+		end
+		if body and knock and knock.Magnitude > 1 then
+			body:flinch(knock.Unit)
+		end
+		if isMine(model) then
+			Hud.flashHurt()
+			CameraFx.shake(0.5)
+			CameraFx.kick(2, math.random(-3, 3), math.random(-4, 4))
+			Sfx.play("thump", 0.9)
+			root.AssemblyLinearVelocity = knock
+			return
+		end
+		local size = if by == player then 22 else 15
+		Glow.number(
+			root.Position + Vector3.yAxis * 2.5,
+			tostring(math.ceil(damage)) .. (if isCrit then "!" else ""),
+			if isCrit then Ui.GOLD else rgb(255, 240, 200),
+			if isCrit then size * 1.45 else size
+		)
+		if by == player then
+			Crosshair.mark(if isCrit then "crit" else "hit")
+		end
+	end,
+	dodged = function(model)
+		local root = rootOf(model)
+		if root then
+			Glow.number(root.Position + Vector3.yAxis * 2, "DODGED", Ui.BLUE, 20)
+		end
+	end,
+	knockout = function(model, position, limpFor)
+		Bodies.fadeOut(model, limpFor)
+		WorldFx.hitSpark(position, true)
+		Sfx.playAt("thump", position, 1.2)
+	end,
+	down = function(model, knock)
+		local root = rootOf(model)
+		if root and isMine(model) then
+			root.AssemblyLinearVelocity = knock * 1.2 + Vector3.yAxis * 16
+			CameraFx.shake(0.8)
+		end
+		if root then
+			WorldFx.hitSpark(root.Position, true)
+			Sfx.playAt("thump", root.Position, 1.3)
+		end
+	end,
+	orb = WorldFx.orb,
+	orbTaken = WorldFx.orbTaken,
+
+	-- Turns the view to face the way the body was put.
+	arrived = function(look)
+		local camera = Workspace.CurrentCamera
+		camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, look)
+	end,
+
+	-- Progress
+	levelUp = function(who, before, level)
+		local root = rootOf(who.Character)
+		if root then
+			WorldFx.levelUp(root)
+		end
+		if who == player then
+			Hud.leveledUp(before, level)
+		end
+	end,
+	mastery = Hud.mastered,
+	bought = function(id, rank)
+		Data.owned[id] = rank -- the full list may arrive a moment later
+		Hud.bought(id, rank)
+		Sfx.play("burst", 0.6)
+		if rank == 1 and Catalog.list[id].dash then
+			Data.ask("dash", id)
+		elseif rank == 1 and id == "Katana" then
+			hold("Katana")
+		end
+	end,
+	shards = function(position, amount)
+		if amount > 0 then
+			Glow.number(position + Vector3.yAxis * 4, "+" .. amount, Ui.BLUE, 17)
+		end
+	end,
+	goal = function(text, paid)
+		Hud.toast(string.format("Bonus done: %s  +%d", text, paid), Ui.GOLD)
+	end,
+
+	-- Gear
+	gear = function(item, position)
+		local rarity = Gear.rarityOf(item)
+		Hud.toast(string.format("%s %s", rarity.name, Gear.nameOf(item)), rarity.color)
+		if position then
+			Glow.flash(position, rarity.color, 18, 3, 0.6)
+			Glow.ring(position - Vector3.yAxis * 2, 4 + item.rarity * 2, 0.8, 0.5, rarity.color)
+		end
+	end,
+	gearSold = function(item, paid)
+		Hud.toast(string.format("Bag full: %s became %d Shards", Gear.nameOf(item), paid), Ui.ORANGE)
+	end,
+	salvaged = function(paid)
+		Hud.toast(string.format("Salvaged for %d Shards", paid), Ui.GREEN)
+	end,
+	secondWind = function(model)
+		local root = rootOf(model)
+		if root then
+			Glow.ring(root.Position - Vector3.yAxis * 2, 16, 1.4, 0.5, Ui.GOLD)
+			Glow.number(root.Position + Vector3.yAxis * 2, "SECOND WIND", Ui.GOLD, 24)
+		end
+	end,
+	gate = FloorChooser.open,
+	notice = Hud.toast,
+	sealBroken = function(_, position)
+		WorldFx.slam(position - Vector3.yAxis * 11, 34, rgb(200, 150, 255))
+		Hud.banner("THE SEAL IS BROKEN", "Something is waiting inside")
+	end,
+	cleared = function(_, paid, isFirst)
+		Hud.banner("FLOOR CLEARED", string.format("%s+%d Shards. The golden doorway is open", if isFirst then "First clear! " else "", paid), Ui.GOLD)
+	end,
+}
+remotes:WaitForChild("Fx").OnClientEvent:Connect(function(kind, ...)
+	handlers[kind](...)
+end)

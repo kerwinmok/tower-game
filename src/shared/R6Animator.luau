@@ -1,0 +1,367 @@
+--[[
+	Moves one R6 body. Runs on each player's machine, for every body it can see.
+
+	Nothing here plays back fixed motion. Running, standing and actions only set
+	targets, and every limb chases its target on a spring. That is what makes the
+	moves flow into each other and gives the limbs their follow-through.
+]]
+
+local R6Poses = require(script.Parent.R6Poses)
+
+local LIMBS = {
+	torso = { parent = "HumanoidRootPart", joint = "RootJoint", speed = 24, damping = 0.8 },
+	head = { parent = "Torso", joint = "Neck", speed = 18, damping = 0.75 },
+	rightArm = { parent = "Torso", joint = "Right Shoulder", speed = 26, damping = 0.66 },
+	leftArm = { parent = "Torso", joint = "Left Shoulder", speed = 26, damping = 0.66 },
+	rightLeg = { parent = "Torso", joint = "Right Hip", speed = 30, damping = 0.85 },
+	leftLeg = { parent = "Torso", joint = "Left Hip", speed = 30, damping = 0.85 },
+}
+local ACTION_SPEED = 1.9 -- limbs react this much faster during an action
+local STEP = 1 / 120
+local BLEND_OUT = 0.16
+local RUN_SPEED = 22 -- the speed the run is drawn for
+
+local vec = Vector3.new
+
+local R6Animator = {}
+R6Animator.__index = R6Animator
+
+function R6Animator.new(model)
+	local limbs = {}
+	for name, info in LIMBS do
+		local parent = model:FindFirstChild(info.parent)
+		local joint = parent and parent:FindFirstChild(info.joint)
+		if not joint then
+			return nil
+		end
+		local axes = joint.C0.Rotation
+		limbs[name] = {
+			joint = joint,
+			axes = axes,
+			inverse = axes:Inverse(),
+			angles = Vector3.zero, offset = Vector3.zero,
+			angleVelocity = Vector3.zero, offsetVelocity = Vector3.zero,
+			speed = info.speed, damping = info.damping,
+		}
+	end
+	return setmetatable({
+		model = model,
+		root = model.HumanoidRootPart,
+		limbs = limbs,
+		scale = model:GetScale(),
+		phase = math.random() * 6,
+		clock = math.random() * 10,
+		heading = 0, -- degrees the body moves away from where it faces, left is positive
+		isBackward = false,
+		blitz = 0, -- 1 at full Blitz Run
+		push = Vector3.zero, -- how hard it is speeding up or braking
+		lastFlat = Vector3.zero,
+		lastLook = nil,
+		turning = 0,
+		air = 0,
+		guard = 0, -- 1 while in a fighting stance
+		guardUntil = 0,
+		frozenUntil = 0,
+		stance = "Fists",
+		firstPerson = false, -- keeps the arms up where their owner can see them
+		frames = {}, -- where each limb is, for drawing the first-person arms
+	}, R6Animator)
+end
+
+function R6Animator:play(name, speed)
+	self.action = R6Poses.actions[name]
+	self.actionName = name
+	self.actionTime = 0
+	self.isWrapped = false
+	self.actionRate = speed or 1
+	self.guardUntil = os.clock() + 4
+end
+
+function R6Animator:stop(name)
+	if not name or self.actionName == name then
+		self.action = nil
+		self.actionName = nil
+	end
+end
+
+-- Back to standing still, for a body that has just got up.
+function R6Animator:reset()
+	self:stop()
+	for _, limb in self.limbs do
+		limb.angles, limb.offset = Vector3.zero, Vector3.zero
+		limb.angleVelocity, limb.offsetVelocity = Vector3.zero, Vector3.zero
+	end
+	self.air, self.blitz, self.guard, self.guardUntil, self.frozenUntil = 0, 0, 0, 0, 0
+end
+
+-- A few still frames, so hits feel solid.
+function R6Animator:freeze(duration)
+	self.frozenUntil = os.clock() + duration
+end
+
+-- Knocks a limb off its path; the spring brings it back.
+function R6Animator:jolt(limb, angles, offset)
+	local state = self.limbs[limb]
+	state.angleVelocity += angles
+	state.offsetVelocity += offset or Vector3.zero
+end
+
+function R6Animator:flinch(direction)
+	local push = self.root.CFrame:VectorToObjectSpace(direction)
+	self:jolt("torso", vec(push.Z * 420, 0, -push.X * 420), vec(push.X, 0, push.Z) * 4)
+	self:jolt("head", vec(push.Z * 700, 0, -push.X * 700))
+	self:jolt("rightArm", vec(-push.Z * 500, 0, 200))
+	self:jolt("leftArm", vec(-push.Z * 500, 0, -200))
+	self.guardUntil = os.clock() + 4
+end
+
+local function pose(pitch, yaw, roll, x, y, z)
+	return { angles = vec(pitch, yaw, roll), offset = vec(x or 0, y or 0, z or 0) }
+end
+
+local function blend(from, to, weight)
+	return { angles = from.angles:Lerp(to.angles, weight), offset = from.offset:Lerp(to.offset, weight) }
+end
+
+-- Shortest way round from one angle to another, in degrees.
+local function turnBetween(from, to)
+	return (to - from + 180) % 360 - 180
+end
+
+--[[
+	R6 legs are joined at their outer edge. Turning one there would swing it out
+	of place, so this moves it back to turn around its own middle.
+]]
+local function leg(sign, pitch, yaw, raise)
+	local turn = CFrame.Angles(0, math.rad(yaw), 0)
+	local middle = vec(-0.5 * sign, 0, 0)
+	local fix = middle - turn * middle
+	return pose(pitch, yaw, 0, fix.X, raise, fix.Z)
+end
+
+-- Works out which way the body is moving, turning and speeding up.
+function R6Animator:readMotion(dt, flat, speed)
+	if speed > 1.5 then
+		local way = self.root.CFrame:VectorToObjectSpace(flat / speed)
+		local wanted = math.deg(math.atan2(-way.X, -way.Z))
+		self.heading += turnBetween(self.heading, wanted) * math.min(dt * 16, 1)
+		self.heading = turnBetween(0, self.heading)
+		-- Past sideways, running backwards looks better than twisting further round.
+		local size = math.abs(self.heading)
+		self.isBackward = if self.isBackward then size > 96 else size > 116
+	end
+	local change = (flat - self.lastFlat) / math.max(dt, 1 / 240)
+	self.lastFlat = flat
+	if change.Magnitude < 500 then -- a teleport is not a push
+		self.push = self.push:Lerp(self.root.CFrame:VectorToObjectSpace(change), math.min(dt * 9, 1))
+	end
+	local look = self.root.CFrame.LookVector
+	local rate = if self.lastLook then math.deg(math.asin(math.clamp(self.lastLook:Cross(look).Y, -1, 1))) / math.max(dt, 1 / 240) else 0
+	self.lastLook = look
+	self.turning += (math.clamp(rate, -400, 400) - self.turning) * math.min(dt * 7, 1)
+end
+
+-- Standing, running, Blitz Run and jumping, all worked out from how it moves.
+function R6Animator:movement(dt)
+	local velocity = self.root.AssemblyLinearVelocity / self.scale
+	local flat = vec(velocity.X, 0, velocity.Z)
+	local speed = flat.Magnitude
+	self:readMotion(dt, flat, speed)
+
+	-- Several frames of vertical speed means airborne, not just a kerb.
+	local rising = math.abs(velocity.Y) > 7
+	local wasAir = self.air
+	self.air = math.clamp(self.air + (if rising then dt * 9 else -dt * 12), 0, 1)
+	if wasAir > 0.5 and self.air <= 0.5 then
+		self:jolt("torso", vec(-90, 0, 0), vec(0, -9, 0))
+	end
+
+	local wantsBlitz = if self.isRunning and speed > RUN_SPEED * 0.8 then 1 else 0
+	self.blitz += (wantsBlitz - self.blitz) * math.min(dt * 6, 1)
+	local blitz = self.blitz
+	local pace = math.clamp(speed / RUN_SPEED, 0, 1.1) -- 1 at a normal run
+	local walk = math.clamp(speed / 6, 0, 1)
+
+	self.clock += dt
+	self.phase += speed * dt * (0.44 - 0.13 * blitz)
+	local swing, lift = math.sin(self.phase), math.cos(self.phase)
+	local breath = math.sin(self.clock * 2.1)
+	local still = 1 - walk
+
+	-- The legs point where the body is going. The hips follow half way, and the
+	-- head turns back to keep looking ahead.
+	local facing = if self.isBackward then self.heading - math.sign(self.heading) * 180 else self.heading
+	facing = math.clamp(facing, -90, 90) * walk
+	local stride = if self.isBackward then -1 else 1
+	local hips = if self.firstPerson then 0 else facing * 0.52
+	local along = math.rad(self.heading - hips) -- the way it moves, seen from the hips
+
+	local reach = (14 + 32 * pace + 10 * blitz) * walk
+	local function legPose(sign)
+		local raised = math.max(lift * sign, 0)
+		local pitch = (swing * sign * reach + raised * 16 * pace + 5 * pace) * stride
+		return leg(sign, pitch, facing, raised * (0.16 + 0.5 * pace + 0.12 * blitz) * walk)
+	end
+
+	local lean = (3 * walk + 8 * pace + 17 * blitz) * (if self.isBackward then 0.45 else 1)
+	local bank = math.clamp(self.turning * 0.035, -11, 11) * pace
+	local pitch = -lean * math.cos(along) + math.clamp(self.push.Z * 0.07, -9, 9)
+	local roll = lean * math.sin(along) + bank - math.clamp(self.push.X * 0.05, -7, 7)
+	local twist = swing * (4 + 7 * pace) * walk * stride
+	local bounce = math.abs(lift) * walk * (0.05 + 0.2 * pace + 0.05 * blitz)
+
+	-- Arms swing against the legs: high and across in front, straight behind.
+	local function armPose(sign)
+		local forward = -swing * sign * stride
+		local front = math.max(forward, 0)
+		return pose(
+			(forward * (26 + 30 * pace) + 14 * pace + front * 18 * pace) * walk + breath * 2 * still * sign,
+			front * 30 * pace * walk * sign,
+			sign * (4 + breath * 1.5 * still + 5 * pace * walk),
+			0, front * 0.12 * pace * walk, -front * 0.18 * pace * walk
+		)
+	end
+
+	local targets = {
+		torso = pose(pitch, hips + twist, roll, 0, bounce - 0.08 * pace - 0.22 * blitz + breath * 0.025 * still, 0),
+		head = pose(-pitch * 0.72 + breath * 1.2 * still, -hips * 0.9 - twist * 0.8, -roll * 0.55),
+		rightArm = armPose(1),
+		leftArm = armPose(-1),
+		rightLeg = legPose(1),
+		leftLeg = legPose(-1),
+	}
+
+	-- At Blitz Run speed the arms stream out behind, opposite to the movement.
+	if self.firstPerson then
+		local pump = math.clamp(pace * 0.6 + blitz * 0.4, 0, 1) * walk
+		local swayX = -math.sin(along) * 0.3 * pace
+		targets.rightArm = blend(targets.rightArm, pose(58 - swing * (24 + 12 * blitz), 14, 0, swayX, 0, -0.2), pump)
+		targets.leftArm = blend(targets.leftArm, pose(58 + swing * (24 + 12 * blitz), -14, 0, swayX, 0, -0.2), pump)
+	else
+		local swept = blitz * math.clamp(math.cos(along), 0, 1)
+		local trail = math.sin(along) * 34
+		targets.rightArm = blend(targets.rightArm, pose(-64 + swing * 7, 0, 14 - trail), swept)
+		targets.leftArm = blend(targets.leftArm, pose(-64 - swing * 7, 0, -14 - trail), swept)
+	end
+
+	local wantsGuard = if self.firstPerson or os.clock() < self.guardUntil then 1 else 0
+	self.guard += (wantsGuard - self.guard) * math.min(dt * 8, 1)
+	local held = self.guard * (1 - blitz) * (1 - 0.4 * math.min(pace, 1))
+	for limb, stance in R6Poses.stances[self.stance] or {} do
+		local target = targets[limb]
+		if limb == "torso" or limb == "head" then
+			targets[limb] = { angles = target.angles + stance.angles * held, offset = target.offset + stance.offset * held }
+		else
+			targets[limb] = blend(target, stance, held * 0.9)
+		end
+	end
+
+	if self.air > 0 then
+		local fall = math.clamp(-velocity.Y / 60, -1, 1) -- -1 going up, 1 coming down
+		local inAir = {
+			torso = pose(-8 + fall * 12, 0, 0),
+			head = pose(6 - fall * 14, 0, 0),
+			rightArm = pose(20, 0, 40 + fall * 42),
+			leftArm = pose(20, 0, -40 - fall * 42),
+			rightLeg = pose(34 - fall * 22, 0, 3, 0, 0.35, 0),
+			leftLeg = pose(-22 + fall * 14, 0, -3, 0, 0.1, 0),
+		}
+		for limb, target in inAir do
+			-- Arms flung out wide would cover the view in first person.
+			local isArm = limb == "rightArm" or limb == "leftArm"
+			targets[limb] = blend(targets[limb], target, self.air * (if isArm and self.firstPerson then 0.2 else 0.9))
+		end
+	end
+	return targets
+end
+
+function R6Animator:applyAction(targets, dt)
+	local action = self.action
+	if not action then
+		return false
+	end
+	self.actionTime += dt * self.actionRate
+	local time, last = self.actionTime, action[#action]
+	-- A full spin ends where it began, so forget the extra turn instead of
+	-- unwinding it.
+	if action.spin and not self.isWrapped and time >= action.spinEnds then
+		self.isWrapped = true
+		for _, limb in action.spinLimbs do
+			self.limbs[limb].angles -= action.spin
+		end
+	end
+	local weight = 1
+	local from, to, progress = action[1], action[1], 1
+	if time >= last[1] then
+		weight = 1 - (time - last[1]) / BLEND_OUT
+		from, to = last, last
+		if weight <= 0 then
+			self:stop()
+			return false
+		end
+	else
+		for index, frame in action do
+			if time < frame[1] then
+				local previous = action[index - 1]
+				from, to = previous or frame, frame
+				local start = if previous then previous[1] else 0
+				progress = (time - start) / (frame[1] - start)
+				break
+			end
+		end
+	end
+	for limb, target in to[2] do
+		local start = from[2][limb] or target
+		targets[limb] = blend(targets[limb], blend(start, target, progress), weight)
+	end
+	return true
+end
+
+function R6Animator:step(dt)
+	dt = math.min(dt, 1 / 20)
+	if os.clock() < self.frozenUntil then
+		return
+	end
+	local targets = self:movement(dt)
+	local acting = self:applyAction(targets, dt)
+
+	local steps = math.ceil(dt / STEP)
+	local slice = dt / steps
+	for name, limb in self.limbs do
+		local target = targets[name]
+		local speed = limb.speed * (if acting then ACTION_SPEED else 1)
+		local pull, drag = speed * speed, 2 * limb.damping * speed
+		for _ = 1, steps do
+			limb.angleVelocity += ((target.angles - limb.angles) * pull - limb.angleVelocity * drag) * slice
+			limb.angles += limb.angleVelocity * slice
+			limb.offsetVelocity += ((target.offset - limb.offset) * pull - limb.offsetVelocity * drag) * slice
+			limb.offset += limb.offsetVelocity * slice
+		end
+	end
+
+	local scale = self.scale
+	local function frameOf(limb)
+		return CFrame.new(limb.offset * scale)
+			* CFrame.fromEulerAnglesYXZ(math.rad(limb.angles.X), math.rad(limb.angles.Y), math.rad(limb.angles.Z))
+	end
+	local function set(limb, frame)
+		limb.joint.Transform = limb.inverse * frame * limb.axes
+	end
+
+	local limbs, frames = self.limbs, self.frames
+	for _, name in { "torso", "head", "rightArm", "leftArm" } do
+		frames[name] = frameOf(limbs[name])
+		set(limbs[name], frames[name])
+	end
+	local torso = frames.torso
+	-- Legs ignore most of the torso's twist and dip, so the feet stay planted.
+	local undo = torso.Rotation:Inverse()
+	local planted = 1 - self.air
+	for _, name in { "rightLeg", "leftLeg" } do
+		local wanted = frameOf(limbs[name])
+		local free = undo * (CFrame.new(-torso.Position) * wanted)
+		set(limbs[name], wanted:Lerp(free, planted))
+	end
+end
+
+return R6Animator

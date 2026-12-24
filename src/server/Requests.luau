@@ -1,0 +1,118 @@
+-- Everything a player's screen may ask for that is not an attack.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Floors = require(ReplicatedStorage.Shared.Floors)
+local Gear = require(ReplicatedStorage.Shared.Gear)
+local Mastery = require(ReplicatedStorage.Shared.Mastery)
+local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
+local TestStages = require(ReplicatedStorage.Shared.TestStages)
+local Abilities = require(script.Parent.Abilities)
+local Characters = require(script.Parent.Characters)
+local Guard = require(script.Parent.Guard)
+local Inventory = require(script.Parent.Inventory)
+local Outfit = require(script.Parent.Outfit)
+local Profile = require(script.Parent.Profile)
+local Progression = require(script.Parent.Progression)
+local Safe = require(script.Parent.Safe)
+local Shop = require(script.Parent.Shop)
+local Tower = require(script.Parent.Tower)
+local Training = require(script.Parent.Training)
+local Vitals = require(script.Parent.Vitals)
+local Wallet = require(script.Parent.Wallet)
+
+local Requests = {}
+
+-- Each entry: how many a second are listened to, how many at once, and the work.
+local kinds = {
+	-- The screen is ready to receive this player's progress.
+	hello = { 1, 3, function(player)
+		Progression.share(player)
+	end },
+
+	run = { 6, 8, function(player, isRunning)
+		local isBusy = os.clock() < Abilities.recordOf(player).busyUntil
+		if isRunning ~= true then
+			Vitals.setRunning(player, false)
+		elseif not isBusy and Characters.rootOf(player) and Progression.has(player, "Run") then
+			Vitals.setRunning(player, true)
+		end
+	end },
+
+	hold = { 5, 5, function(player, weapon)
+		if player.Character and (weapon == "Fists" or weapon == "Katana") and Progression.has(player, weapon) then
+			player.Character:SetAttribute("Weapon", weapon)
+		end
+	end },
+
+	travel = { 2, 3, function(player, number)
+		local root = Characters.rootOf(player)
+		if type(number) == "number" and root and (root.Position - Tower.gate.Position).Magnitude < 60 then
+			Tower.send(player, number)
+		end
+	end },
+
+	reset = { 0.2, 1, function(player)
+		if Characters.rootOf(player) then
+			Characters.knockOut(player)
+		end
+	end },
+
+	spend = { 8, 12, Progression.spendPoints },
+	respec = { 1, 2, Progression.resetPoints },
+	dash = { 5, 5, Progression.chooseDash },
+
+	buy = { 4, 4, Shop.buy },
+	wear = { 5, 5, Inventory.wear },
+	takeOff = { 5, 5, Inventory.takeOff },
+	salvage = { 4, 4, Inventory.salvage },
+	reroll = { 4, 4, Inventory.reroll },
+
+	settings = { 1, 4, function(player, raw)
+		local data = Profile.get(player)
+		if data then
+			data.settings = SettingsInfo.clean(raw)
+		end
+	end },
+}
+
+-- Testing shortcuts. The published game never listens for them.
+if RunService:IsStudio() then
+	local random = Random.new()
+	kinds.testStage = { 10, 10, function(player, index)
+		local stage = TestStages[index]
+		if stage then
+			Progression.become(player, stage, Mastery.total(stage.mastery))
+			player:SetAttribute("TestStage", index)
+			Wallet.setUp(player)
+			Training.setUp(player)
+			Outfit.dress(player, player.Character)
+			Abilities.refresh(player)
+			Vitals.fill(player)
+			Vitals.addCharge(player, 100)
+		end
+	end }
+	kinds.testGear = { 2, 2, function(player, count)
+		for _ = 1, math.clamp(tonumber(count) or 0, 0, Gear.BAG) do
+			Inventory.give(player, Gear.roll(random:NextInteger(1, #Gear.SETS), true, false, random))
+		end
+	end }
+	kinds.testFloor = { 2, 2, function(player, number)
+		if type(number) == "number" and Floors.list[number] then
+			Progression.openFloor(player, number)
+			Tower.send(player, number)
+		end
+	end }
+end
+
+function Requests.start()
+	ReplicatedStorage.Remotes.Ask.OnServerEvent:Connect(function(player, name, ...)
+		local kind = type(name) == "string" and kinds[name]
+		if kind and Guard.allow(player, "ask " .. name, kind[1], kind[2]) then
+			Safe.call("Request " .. name, kind[3], player, ...)
+		end
+	end)
+end
+
+return Requests

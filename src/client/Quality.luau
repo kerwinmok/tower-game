@@ -1,0 +1,29 @@
+--[[
+	Graphics quality. High is everything, Medium drops the costliest lighting, and
+	Low is for phones and older computers: no extra effects, no shadows and far
+	fewer particles.
+]]
+
+local Lighting = game:GetService("Lighting")
+
+local Settings = require(script.Parent.Settings)
+
+local LEVELS = {
+	High = { particles = 1, chips = 90, lights = 6, bodies = 280, shadows = true, bloom = true, rays = true },
+	Medium = { particles = 0.7, chips = 50, lights = 3, bodies = 200, shadows = true, bloom = true, rays = false },
+	Low = { particles = 0.35, chips = 18, lights = 0, bodies = 130, shadows = false, bloom = false, rays = false },
+}
+
+local Quality = { now = LEVELS.High }
+
+function Quality.start()
+	Settings.watch("quality", function(name)
+		local level = LEVELS[name]
+		Quality.now = level
+		Lighting.GlobalShadows = level.shadows
+		Lighting.Bloom.Enabled = level.bloom
+		Lighting.SunRays.Enabled = level.rays
+	end)
+end
+
+return Quality

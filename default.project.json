@@ -1,0 +1,134 @@
+{
+  "name": "roblox-destruction",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "Act": {
+          "$className": "RemoteEvent"
+        },
+        "Ask": {
+          "$className": "RemoteEvent"
+        },
+        "Data": {
+          "$className": "RemoteEvent"
+        },
+        "Fx": {
+          "$className": "RemoteEvent"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMode": "Classic",
+        "EnableMouseLockOption": false,
+        "CharacterWalkSpeed": 22,
+        "CharacterUseJumpPower": false,
+        "CharacterJumpHeight": 9
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "SoundService": {
+      "$properties": {
+        "DefaultListenerLocation": "Camera"
+      }
+    },
+    "Players": {
+      "$properties": {
+        "RespawnTime": 2,
+        "CharacterAutoLoads": false
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 14.6,
+        "GeographicLatitude": 58,
+        "Brightness": 3,
+        "Ambient": [
+          0.27,
+          0.25,
+          0.26
+        ],
+        "OutdoorAmbient": [
+          0.5,
+          0.46,
+          0.46
+        ],
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.55,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.25,
+        "LightingStyle": {
+          "Enum": 0
+        }
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.28,
+          "Offset": 0.1,
+          "Haze": 1.4,
+          "Color": [
+            0.82,
+            0.8,
+            0.78
+          ],
+          "Decay": [
+            0.45,
+            0.42,
+            0.45
+          ]
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.7,
+          "Size": 28,
+          "Threshold": 1.4
+        }
+      },
+      "Sky": {
+        "$className": "Sky"
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.06,
+          "Spread": 0.7
+        }
+      },
+      "ColorGrading": {
+        "$className": "ColorGradingEffect",
+        "$properties": {
+          "TonemapperPreset": {
+            "Enum": 0
+          }
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
+    "TextChatService": {
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    }
+  }
+}

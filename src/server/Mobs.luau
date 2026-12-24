@@ -1,0 +1,532 @@
+--[[
+	Enemies: chasing, attacking, getting hurt and getting knocked out.
+
+	Each one is always in a single state:
+	idle -> chase -> windup -> (lunge) -> recover -> chase, or stagger when hit.
+]]
+
+local PathfindingService = game:GetService("PathfindingService")
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AttackShape = require(ReplicatedStorage.Shared.AttackShape)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Floors = require(ReplicatedStorage.Shared.Floors)
+local Levels = require(ReplicatedStorage.Shared.Levels)
+local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
+local Broadcast = require(script.Parent.Broadcast)
+local Characters = require(script.Parent.Characters)
+local Collapse = require(script.Parent.Collapse)
+local Goals = require(script.Parent.Goals)
+local Hits = require(script.Parent.Hits)
+local Inventory = require(script.Parent.Inventory)
+local MobBodies = require(script.Parent.MobBodies)
+local Orbs = require(script.Parent.Orbs)
+local Progression = require(script.Parent.Progression)
+local Ragdoll = require(script.Parent.Ragdoll)
+local Safe = require(script.Parent.Safe)
+local Structure = require(script.Parent.Structure)
+local Style = require(script.Parent.Style)
+local Training = require(script.Parent.Training)
+local Vitals = require(script.Parent.Vitals)
+local Wallet = require(script.Parent.Wallet)
+
+local NOTICE = 55
+local GIVE_UP = 130 -- from where it was spawned
+local MAX_ATTACKERS = 3 -- at once on one player; the rest wait their turn
+local THINK = 0.08
+local CREDIT_TIME = 25 -- seconds an attack counts towards sharing the reward
+local CREDIT_SHARE = 0.1 -- of its health someone must have taken off
+local LIMP_FOR = 2.6 -- seconds a beaten enemy lies there
+local PATHS_PER_SECOND = 4 -- for all enemies together
+local ORB_CHANCE = 0.16
+local FINISH_BELOW, FINISH_BONUS = 0.3, 1.4 -- the Executioner gloves
+local HARVEST = 10 -- energy from the Soul Harvest hat
+
+local FLAT = Vector3.new(1, 0, 1)
+
+local random = Random.new()
+
+PhysicsService:RegisterCollisionGroup("Mob")
+PhysicsService:CollisionGroupSetCollidable("Mob", "Mob", false)
+PhysicsService:CollisionGroupSetCollidable("Mob", "SeamRamp", false)
+
+local Mobs = { all = {} }
+
+local byModel = {}
+local pathTokens = PATHS_PER_SECOND
+
+--[[
+	options: onDeath(mob, players), leash (false for bosses), and for a boss made
+	from a normal enemy: title, size and toughness.
+	Returns nil if its body could not be made.
+]]
+function Mobs.spawn(typeName, level, position, options)
+	local kind = MobTypes[typeName]
+	options = options or {}
+	local ok, model = Safe.call("Enemy body", MobBodies.take, typeName)
+	if not ok then
+		return nil
+	end
+	local size = options.size or kind.scale
+	if model:GetScale() ~= size then
+		model:ScaleTo(size)
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	humanoid.MaxHealth = kind.health * Levels.power(level) * (options.toughness or 1)
+	humanoid.Health = humanoid.MaxHealth
+	model.Name = typeName
+	model:SetAttribute("Title", options.title or kind.name)
+	model:SetAttribute("Level", level)
+	model:SetAttribute("Boss", kind.boss or options.title ~= nil)
+	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3 * size) * CFrame.Angles(0, random:NextNumber(0, 6), 0))
+	MobBodies.wake(model)
+
+	local mob = {
+		type = typeName, kind = kind, level = level,
+		model = model, humanoid = humanoid, root = model.HumanoidRootPart,
+		scale = size, grow = size / kind.scale,
+		boss = model:GetAttribute("Boss"), home = position, area = Floors.areaAt(position), options = options,
+		state = "idle", untilTime = 0, nextWander = 0, nextThink = 0, lastThink = os.clock(),
+		readyAt = {}, attackers = {},
+		lastSpot = position, stuckFor = 0,
+	}
+	for index in kind.attacks do
+		mob.readyAt[index] = os.clock() + random:NextNumber(0.4, 1.4)
+	end
+	byModel[model] = mob
+	table.insert(Mobs.all, mob)
+	return mob
+end
+
+local function forget(mob)
+	byModel[mob.model] = nil
+	local index = table.find(Mobs.all, mob)
+	if index then
+		table.remove(Mobs.all, index)
+	end
+	mob.gone = true
+end
+
+function Mobs.remove(mob)
+	if not mob.gone then
+		forget(mob)
+		MobBodies.park(mob.type, mob.model)
+	end
+end
+
+function Mobs.of(part)
+	local model = part:FindFirstAncestorOfClass("Model")
+	return model and byModel[model]
+end
+
+-- Living enemies within reach in the same area, nearest first.
+function Mobs.near(position, reach)
+	local area = Floors.areaAt(position)
+	local found = {}
+	for _, mob in Mobs.all do
+		if mob.area == area then
+			local distance = (mob.root.Position - position).Magnitude - mob.scale * 1.2
+			if distance <= reach then
+				table.insert(found, { mob = mob, distance = distance })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.distance < b.distance
+	end)
+	return found
+end
+
+local function animate(mob, name, speed)
+	Broadcast.area(mob.area, "animate", mob.model, name, speed)
+end
+
+-- by is whoever landed the last hit, and isHeavy whether it was a heavy one.
+local function knockOut(mob, knock, by, isHeavy)
+	forget(mob)
+	local position = mob.root.Position
+	if by then
+		Goals.reach(by, "streak", Style.knockOut(by))
+		if isHeavy then
+			Goals.add(by, "heavy", 1)
+		end
+		if Progression.special(by, "Hat") then
+			Vitals.gain(by, HARVEST)
+		end
+	end
+
+	local credited = {}
+	for player, work in mob.attackers do
+		local isFair = work.damage >= mob.humanoid.MaxHealth * CREDIT_SHARE
+		if player.Parent == Players and isFair and os.clock() - work.at < CREDIT_TIME then
+			table.insert(credited, player)
+			local shards, xp = Economy.kill(mob.kind.worth, mob.level)
+			local paid = Wallet.earn(player, shards, true)
+			Broadcast.to(player, "shards", position, paid)
+			Progression.addXp(player, xp)
+			Inventory.drop(player, mob.area, mob.boss, position)
+		end
+	end
+
+	Broadcast.area(mob.area, "knockout", mob.model, position, LIMP_FOR)
+	mob.humanoid.Health = 0
+	Ragdoll.set(mob.model, true)
+	mob.root.AssemblyLinearVelocity = knock * 1.5 + Vector3.yAxis * 22
+	mob.root.AssemblyAngularVelocity = random:NextUnitVector() * 9
+	task.delay(LIMP_FOR, Safe.call, "Park enemy", MobBodies.park, mob.type, mob.model)
+	if #credited > 0 and random:NextNumber() < ORB_CHANCE then
+		Orbs.drop(position)
+	end
+	if mob.options.onDeath then
+		task.spawn(Safe.call, "Enemy beaten", mob.options.onDeath, mob, credited)
+	end
+end
+
+--[[
+	how: heavy (staggers for longer), crit, noCharge (does not fill the Ultimate),
+	track (the mastery this hit trains).
+]]
+function Mobs.hurt(mob, damage, knock, player, how)
+	if mob.gone then
+		return
+	end
+	how = how or {}
+	knock = knock or Vector3.zero
+	local most = mob.humanoid.MaxHealth
+	if player then
+		if mob.humanoid.Health < most * FINISH_BELOW and Progression.special(player, "Gloves") then
+			damage *= FINISH_BONUS
+		end
+		if how.track then
+			local share = math.min(damage, mob.humanoid.Health) / most
+			Training.hit(player, how.track, share * mob.kind.health * (mob.options.toughness or 1), mob.level)
+		end
+		Goals.reach(player, "combo", Style.hit(player))
+		local work = mob.attackers[player] or { damage = 0 }
+		work.damage += math.min(damage, mob.humanoid.Health)
+		work.at = os.clock()
+		mob.attackers[player] = work
+		mob.target = mob.target or player
+		if not how.noCharge then
+			local punches = damage / Levels.power(Progression.level(player))
+			Vitals.addCharge(player, math.min(punches * 1.1, 6))
+		end
+	end
+	mob.humanoid.Health = math.max(mob.humanoid.Health - damage, 0)
+	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player)
+	if mob.humanoid.Health <= 0 then
+		knockOut(mob, knock, player, how.heavy)
+		return
+	end
+
+	if mob.boss then
+		mob.root.AssemblyLinearVelocity += knock * 0.12
+	else
+		mob.root.AssemblyLinearVelocity = knock / mob.scale
+		if how.heavy or not mob.kind.steady then
+			mob.state = "stagger"
+			mob.untilTime = os.clock() + (if how.heavy then 0.8 else 0.38)
+			mob.nextThink = 0
+			animate(mob, nil)
+		end
+	end
+end
+
+-- The nearest player in the mob's area, and how far away they are.
+local function nearestPlayer(mob)
+	local best, bestDistance = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Area") == mob.area then
+			local root = Characters.rootOf(player)
+			if root then
+				local distance = (root.Position - mob.root.Position).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = player, distance
+				end
+			end
+		end
+	end
+	return best, bestDistance
+end
+
+local function attackersOn(player)
+	local count = 0
+	for _, mob in Mobs.all do
+		if mob.target == player and (mob.state == "windup" or mob.state == "lunge") then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function face(mob, position)
+	local flat = (position - mob.root.Position) * FLAT
+	if flat.Magnitude > 0.5 then
+		mob.root.CFrame = CFrame.lookAlong(mob.root.Position, flat.Unit)
+	end
+end
+
+local function chooseAttack(mob, distance)
+	local now = os.clock()
+	local choice
+	for index, attack in mob.kind.attacks do
+		local isInRange = distance <= attack.range * mob.grow and distance >= (attack.minRange or 0)
+		if now >= mob.readyAt[index] and isInRange then
+			choice = index -- special attacks come later in the list and go first when ready
+		end
+	end
+	return choice
+end
+
+local function beginAttack(mob, index)
+	local attack = mob.kind.attacks[index]
+	mob.state = "windup"
+	mob.attack = attack
+	mob.readyAt[index] = os.clock() + attack.cooldown + attack.delay
+	mob.untilTime = os.clock() + attack.delay
+	mob.aimUntil = os.clock() + attack.delay * 0.55 -- then it commits to a direction
+	mob.humanoid:MoveTo(mob.root.Position)
+	animate(mob, attack.windup, 1)
+	local travel = (attack.lunge or 0) * (attack.lungeTime or 0)
+	Broadcast.area(mob.area, "warn", mob.model, AttackShape.of(attack, mob.grow, travel), attack.delay)
+end
+
+-- Players inside the attack's shape with no wall in the way.
+local function caught(mob)
+	local shape = AttackShape.of(mob.attack, mob.grow)
+	local found = {}
+	for _, target in Hits.playersIn(mob.area, Characters.rootOf) do
+		if AttackShape.contains(shape, mob.root.CFrame, target.root.Position, mob.scale)
+			and Hits.reaches(mob.root.Position, target.root) then
+			table.insert(found, target)
+		end
+	end
+	return found
+end
+
+local function land(mob)
+	local attack = mob.attack
+	local origin, look = mob.root.Position, mob.root.CFrame.LookVector
+	mob.state = "recover"
+	mob.untilTime = os.clock() + attack.recover
+	for _, target in caught(mob) do
+		local flat = (target.root.Position - origin) * FLAT
+		local away = if flat.Magnitude > 0.5 then flat.Unit else look
+		Characters.hurt(target.player, attack.damage * Levels.health(mob.level), (away + Vector3.yAxis * 0.35) * attack.knock)
+	end
+	local reach = (attack.radius or attack.reach) * mob.grow
+	if attack.breaks then
+		local point = if attack.radius then origin else origin + look * reach * 0.6
+		Structure.strike(mob.root, point, look, Levels.power(mob.level) * attack.breaks, reach)
+	end
+	if attack.radius then
+		Broadcast.area(mob.area, "smash", origin - Vector3.yAxis * 3 * mob.scale, reach)
+	end
+end
+
+local function followPath(mob, goal)
+	if mob.pathing or pathTokens < 1 then
+		return
+	end
+	pathTokens -= 1
+	mob.pathing = true
+	task.spawn(function()
+		local path = PathfindingService:CreatePath({ AgentRadius = 2 * mob.scale, AgentHeight = 5 * mob.scale, AgentCanJump = true })
+		local ok = pcall(path.ComputeAsync, path, mob.root.Position, goal)
+		mob.waypoints = if ok and path.Status == Enum.PathStatus.Success then path:GetWaypoints() else nil
+		mob.waypoint = 2
+		mob.pathUntil = os.clock() + 4
+		mob.pathing = false
+	end)
+end
+
+local function moveTowards(mob, goal, dt)
+	local position = mob.root.Position
+	if mob.waypoints and os.clock() < mob.pathUntil then
+		local point = mob.waypoints[mob.waypoint]
+		if point and ((point.Position - position) * FLAT).Magnitude < 3 then
+			mob.waypoint += 1
+			point = mob.waypoints[mob.waypoint]
+		end
+		if point then
+			if point.Action == Enum.PathWaypointAction.Jump then
+				mob.humanoid.Jump = true
+			end
+			mob.humanoid:MoveTo(point.Position)
+			return
+		end
+		mob.waypoints = nil
+	end
+	mob.humanoid:MoveTo(goal)
+
+	-- Going nowhere: hop, and if that fails find a way round.
+	local moved = ((position - mob.lastSpot) * FLAT).Magnitude
+	mob.lastSpot = position
+	mob.stuckFor = if moved < mob.kind.walk * dt * 0.25 then mob.stuckFor + dt else 0
+	if mob.stuckFor > 0.5 then
+		mob.stuckFor = 0
+		mob.humanoid.Jump = true
+		followPath(mob, goal)
+	end
+end
+
+local think = {}
+
+function think.idle(mob, now)
+	local nearest, distance = nearestPlayer(mob)
+	if nearest and distance < (if mob.boss then 140 else NOTICE) then
+		mob.target = nearest
+		mob.state = "chase"
+	elseif now > mob.nextWander then
+		mob.nextWander = now + random:NextNumber(3, 7)
+		mob.humanoid.WalkSpeed = mob.kind.walk * 0.45
+		mob.humanoid:MoveTo(mob.home + Vector3.new(random:NextNumber(-12, 12), 0, random:NextNumber(-12, 12)))
+	end
+end
+
+local function summonHelp(mob)
+	mob.summoned = true
+	mob.state = "recover"
+	mob.untilTime = os.clock() + 1.1
+	animate(mob, "Taunt", 1)
+	for step = 1, 4 do
+		local angle = step / 4 * math.pi * 2
+		local spot = mob.root.Position * FLAT + Vector3.new(math.cos(angle) * 14, mob.home.Y, math.sin(angle) * 14)
+		local helper = Mobs.spawn(mob.kind.summons, mob.level - 1, spot, { leash = false })
+		if helper then
+			helper.target = mob.target
+			helper.state = "chase"
+			helper.master = mob
+		end
+	end
+end
+
+function think.chase(mob, now, dt)
+	local target = mob.target
+	local root = target and target.Parent and target:GetAttribute("Area") == mob.area and Characters.rootOf(target)
+	local fromHome = (mob.root.Position - mob.home).Magnitude
+	if not root or (root.Position - mob.root.Position).Magnitude > 150 or (mob.options.leash ~= false and fromHome > GIVE_UP) then
+		mob.target = nil
+		mob.state = "idle"
+		return
+	end
+	if mob.kind.summons and not mob.summoned and mob.humanoid.Health < mob.humanoid.MaxHealth * 0.5 then
+		summonHelp(mob)
+		return
+	end
+	mob.humanoid.WalkSpeed = mob.kind.walk
+
+	local offset = root.Position - mob.root.Position
+	local distance = offset.Magnitude
+	local index = chooseAttack(mob, distance)
+	if index and (mob.boss or attackersOn(target) < MAX_ATTACKERS) and Hits.reaches(mob.root.Position, root) then
+		beginAttack(mob, index)
+	elseif distance > mob.kind.attacks[1].range * mob.grow * 0.75 then
+		moveTowards(mob, root.Position, dt)
+	else
+		-- Close enough: shuffle sideways instead of standing still.
+		mob.side = mob.side or (if random:NextNumber() < 0.5 then -1 else 1)
+		mob.humanoid.WalkSpeed = mob.kind.walk * 0.4
+		mob.humanoid:MoveTo(mob.root.Position + offset.Unit:Cross(Vector3.yAxis) * mob.side * 5)
+	end
+end
+
+function think.windup(mob, now)
+	local root = mob.target and Characters.rootOf(mob.target)
+	if root and now < mob.aimUntil then
+		face(mob, root.Position)
+	end
+	if now >= mob.untilTime then
+		animate(mob, mob.attack.strike, 1)
+		if mob.attack.lunge then
+			mob.state = "lunge"
+			mob.untilTime = now + mob.attack.lungeTime
+			mob.lungeDirection = mob.root.CFrame.LookVector
+		else
+			land(mob)
+		end
+	end
+end
+
+function think.lunge(mob, now)
+	local velocity = mob.lungeDirection * mob.attack.lunge
+	mob.root.AssemblyLinearVelocity = Vector3.new(velocity.X, mob.root.AssemblyLinearVelocity.Y, velocity.Z)
+	if now >= mob.untilTime or #caught(mob) > 0 then
+		mob.root.AssemblyLinearVelocity *= 0.2
+		land(mob)
+	end
+end
+
+function think.recover(mob, now)
+	if now >= mob.untilTime then
+		mob.state = if mob.target then "chase" else "idle"
+	end
+end
+think.stagger = think.recover
+
+-- Enemies nobody is near think less often.
+local function restFor(mob)
+	if mob.state ~= "idle" and mob.state ~= "chase" then
+		return 0
+	end
+	local _, distance = nearestPlayer(mob)
+	return if distance < 70 then 0 elseif distance < 160 then 0.25 elseif distance < math.huge then 0.6 else 1.5
+end
+
+local function step(mob, now)
+	if not mob.root.Parent or mob.root.Position.Y < mob.home.Y - 60 then
+		forget(mob) -- fell out of the world
+		mob.model:Destroy()
+		if mob.options.onDeath then
+			task.spawn(Safe.call, "Enemy lost", mob.options.onDeath, mob, {})
+		end
+	elseif mob.master and mob.master.gone then
+		Mobs.remove(mob)
+	else
+		think[mob.state](mob, now, math.min(now - mob.lastThink, 1))
+		mob.lastThink = now
+		mob.nextThink = now + restFor(mob)
+	end
+end
+
+-- Dropping a building on enemies hurts them, and credits whoever cut it.
+local function onCrash(body, change)
+	if not body.model.Parent then
+		return
+	end
+	local cframe, size = body.model:GetBoundingBox()
+	local owner = body.building.attacker
+	owner = if owner and owner.Parent then owner else nil
+	local power = if owner then Levels.power(Progression.level(owner)) else 10
+	for _, near in Mobs.near(cframe.Position, size.Magnitude / 2 + 4) do
+		local mob = near.mob
+		local gap = cframe:PointToObjectSpace(mob.root.Position):Abs() - size / 2
+		if math.max(gap.X, gap.Y, gap.Z) < 3 then
+			local away = (mob.root.Position - cframe.Position) * FLAT
+			away = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
+			Mobs.hurt(mob, power * math.min(change / 10, 6), away * 30, owner, { heavy = true })
+		end
+	end
+end
+
+function Mobs.start()
+	Collapse.onCrash = function(...)
+		Safe.call("Crash", onCrash, ...)
+	end
+	Safe.loop("Enemies", THINK, function(dt)
+		pathTokens = math.min(pathTokens + dt * PATHS_PER_SECOND, PATHS_PER_SECOND)
+		local now = os.clock()
+		for _, mob in table.clone(Mobs.all) do
+			if not mob.gone and now >= mob.nextThink and not Safe.call("Enemy " .. mob.type, step, mob, now) then
+				Mobs.remove(mob)
+				if mob.options.onDeath then
+					task.spawn(Safe.call, "Enemy lost", mob.options.onDeath, mob, {})
+				end
+			end
+		end
+	end)
+end
+
+return Mobs

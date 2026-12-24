@@ -1,0 +1,215 @@
+-- Animates every R6 body on this screen: you, other players and enemies.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local R6Animator = require(ReplicatedStorage.Shared.R6Animator)
+local Frames = require(script.Parent.Frames)
+local Quality = require(script.Parent.Quality)
+local Sword = require(script.Parent.Sword)
+
+local FULL_DETAIL = 90 -- studs; further away, bodies move at half the frame rate
+local BEHIND = -0.2 -- how far off to the side still counts as in view
+
+local Bodies = {}
+
+local bodies = {} -- [model] = animator
+local swords = {} -- [model] = sword
+local drawnUntil = {} -- [model] = time an ultimate's sword goes away
+local connections = {} -- [model] = signals to let go of
+local limbo = {} -- [model] = true while an enemy's body is fading away
+local frame = 0
+
+function Bodies.of(model)
+	return model and bodies[model]
+end
+
+function Bodies.mine()
+	return Bodies.of(Players.LocalPlayer.Character)
+end
+
+function Bodies.play(model, name, speed)
+	local body = Bodies.of(model)
+	if body and name then
+		body:play(name, speed)
+	elseif body then
+		body:stop()
+	end
+end
+
+function Bodies.hasSword(model)
+	return model:GetAttribute("Weapon") == "Katana" or (drawnUntil[model] or 0) > os.clock()
+end
+
+local function refreshSword(model)
+	local body = bodies[model]
+	local wants = body ~= nil and Bodies.hasSword(model)
+	if body then
+		body.stance = if wants then "Katana" else "Fists"
+	end
+	if wants and not swords[model] then
+		local arm = model:FindFirstChild("Right Arm")
+		if arm then
+			swords[model] = Sword.new(model, false)
+			swords[model]:weldTo(arm)
+		end
+	elseif not wants and swords[model] then
+		swords[model]:destroy()
+		swords[model] = nil
+	end
+end
+
+-- Puts the katana in someone's hand for a moment, whatever they were holding.
+function Bodies.drawSword(model, duration)
+	drawnUntil[model] = os.clock() + duration
+	refreshSword(model)
+	task.delay(duration + 0.02, function()
+		if (drawnUntil[model] or 0) <= os.clock() then
+			drawnUntil[model] = nil
+			refreshSword(model)
+		end
+	end)
+end
+
+function Bodies.putAwaySword(model)
+	drawnUntil[model] = nil
+	refreshSword(model)
+end
+
+function Bodies.swish(model, duration)
+	if swords[model] then
+		swords[model]:swish(duration)
+	end
+end
+
+function Bodies.remove(model)
+	bodies[model] = nil
+	drawnUntil[model] = nil
+	for _, connection in connections[model] or {} do
+		connection:Disconnect()
+	end
+	connections[model] = nil
+	if swords[model] then
+		swords[model]:destroy()
+		swords[model] = nil
+	end
+end
+
+local function setFade(model, amount)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") or part:IsA("Decal") then
+			part.LocalTransparencyModifier = amount
+		end
+	end
+end
+
+-- Lets a beaten enemy fade out just before its body is taken away.
+function Bodies.fadeOut(model, after)
+	limbo[model] = true
+	task.delay(math.max(after - 0.5, 0), function()
+		if not limbo[model] then
+			return
+		end
+		Frames.run(0.45, function(progress)
+			if limbo[model] then
+				setFade(model, progress)
+			end
+		end)
+	end)
+end
+
+local function add(model)
+	-- The parts of a new body can arrive a moment after the body itself.
+	local deadline = os.clock() + 8
+	local body
+	repeat
+		body = R6Animator.new(model)
+		if not body then
+			task.wait(0.05)
+		end
+	until body or os.clock() > deadline or not model.Parent
+	if not body or not model.Parent then
+		return
+	end
+	Bodies.remove(model)
+	if limbo[model] then -- a body being used again
+		limbo[model] = nil
+		setFade(model, 0)
+	end
+	bodies[model] = body
+	body.isRunning = model:GetAttribute("Running") == true
+	body.isDown = model:GetAttribute("Down") == true
+	connections[model] = {
+		model:GetAttributeChangedSignal("Weapon"):Connect(function()
+			refreshSword(model)
+		end),
+		model:GetAttributeChangedSignal("Running"):Connect(function()
+			body.isRunning = model:GetAttribute("Running") == true
+		end),
+		model:GetAttributeChangedSignal("Down"):Connect(function()
+			body.isDown = model:GetAttribute("Down") == true
+			body:reset()
+		end),
+	}
+	refreshSword(model)
+end
+
+local function watchPlayer(player)
+	player.CharacterAdded:Connect(add)
+	player.CharacterRemoving:Connect(Bodies.remove)
+	if player.Character then
+		task.spawn(add, player.Character)
+	end
+end
+
+local function step(dt)
+	frame += 1
+	local camera = Workspace.CurrentCamera.CFrame
+	local mine = Players.LocalPlayer.Character
+	local index = 0
+	for model, body in bodies do
+		index += 1
+		if not body.root.Parent then
+			Bodies.remove(model)
+			continue
+		elseif body.isDown then
+			continue
+		end
+		-- Distant bodies take turns, and those out of view barely move at all.
+		local every = 1
+		if model ~= mine then
+			local offset = body.root.Position - camera.Position
+			local distance = offset.Magnitude
+			if distance > Quality.now.bodies then
+				continue
+			elseif distance > 20 and offset.Unit:Dot(camera.LookVector) < BEHIND then
+				every = 6
+			elseif distance > FULL_DETAIL then
+				every = 2
+			end
+		end
+		body.waited = (body.waited or 0) + dt
+		if (frame + index) % every == 0 then
+			body:step(body.waited)
+			body.waited = 0
+		end
+	end
+end
+
+function Bodies.start()
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	CollectionService:GetInstanceAddedSignal("Mob"):Connect(add)
+	CollectionService:GetInstanceRemovedSignal("Mob"):Connect(Bodies.remove)
+	for _, model in CollectionService:GetTagged("Mob") do
+		task.spawn(add, model)
+	end
+	RunService.PreSimulation:Connect(step)
+end
+
+return Bodies

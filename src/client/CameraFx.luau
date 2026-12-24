@@ -1,0 +1,135 @@
+--[[
+	Shake, kicks, lean and field of view, layered on top of the normal camera.
+
+	The normal camera reads its own last position every frame, so the effects are
+	taken off again before it runs. Otherwise every shake would move your aim.
+]]
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Settings = require(script.Parent.Settings)
+
+local RUN_SPEED = 22 -- the speed at which the view bobs fully
+local CameraFx = {
+	runBlend = 0, -- 0 to 1 as Blitz Run builds up; set by the run ability
+	stride = 0, -- advances with each step, shared with the arms
+	speed = 0,
+	bobbing = 1, -- turned down in third person
+}
+
+local clean, applied
+local trauma = 0
+local kick, kickVelocity = Vector3.zero, Vector3.zero
+local zoom, zoomVelocity = 0, 0
+local lean = 0
+local stretch = 0 -- how far the view widens with speed, less when not running forward
+local clock = 0
+
+local function comfort()
+	return (if GuiService.ReducedMotionEnabled then 0.25 else 1) * Settings.get("shake")
+end
+
+function CameraFx.shake(amount)
+	trauma = math.min(trauma + amount * comfort(), 1)
+end
+
+-- Fades the shake out with distance.
+function CameraFx.shakeFrom(position, amount, reach)
+	local distance = (Workspace.CurrentCamera.CFrame.Position - position).Magnitude
+	CameraFx.shake(amount * math.clamp(1 - distance / reach, 0, 1))
+end
+
+-- Degrees of pitch, yaw and roll that spring back.
+function CameraFx.kick(pitch, yaw, roll)
+	kickVelocity += Vector3.new(pitch, yaw, roll) * 24 * comfort()
+end
+
+function CameraFx.punchZoom(degrees)
+	zoomVelocity += degrees * 18 * comfort()
+end
+
+-- Where the player is really looking, without any effects.
+function CameraFx.aim()
+	local cframe = clean or Workspace.CurrentCamera.CFrame
+	return cframe.Position, cframe.LookVector
+end
+
+local function spring(value, velocity, dt)
+	velocity += (-260 * value - 22 * velocity) * dt
+	return value + velocity * dt, velocity
+end
+
+local function restore()
+	-- If the camera moved since, something else placed it (a respawn, say).
+	local camera = Workspace.CurrentCamera
+	if clean and camera.CFrame:FuzzyEq(applied, 1e-3) then
+		camera.CFrame = clean
+	end
+end
+
+local function apply(dt)
+	dt = math.min(dt, 1 / 20)
+	local camera = Workspace.CurrentCamera
+	clean = camera.CFrame
+	clock += dt
+
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local velocity = if root then root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) else Vector3.zero
+	local grounded = humanoid and humanoid.FloorMaterial ~= Enum.Material.Air
+	CameraFx.speed = velocity.Magnitude
+	CameraFx.grounded = grounded
+	if grounded then
+		CameraFx.stride += velocity.Magnitude * dt * (0.44 - 0.13 * CameraFx.runBlend)
+	end
+
+	kick, kickVelocity = spring(kick, kickVelocity, dt)
+	zoom, zoomVelocity = spring(zoom, zoomVelocity, dt)
+	trauma = math.max(trauma - dt * 1.5, 0)
+
+	local run = CameraFx.runBlend
+	-- Leans into sideways movement, more so in Blitz Run.
+	local sideways = velocity:Dot(clean.RightVector)
+	local ahead = if velocity.Magnitude > 1 then math.max(velocity.Unit:Dot(clean.LookVector), 0) else 0
+	lean += (-sideways * 0.055 * (0.5 + run) * math.max(comfort(), 0.3) - lean) * math.min(dt * 8, 1)
+	stretch += (run * (0.45 + 0.55 * ahead) - stretch) * math.min(dt * 7, 1)
+
+	local step = math.min(velocity.Magnitude / RUN_SPEED, 1) * (if grounded then 1 else 0) * comfort() * CameraFx.bobbing
+	local bob = Vector3.new(
+		math.cos(CameraFx.stride) * 0.05,
+		-math.abs(math.sin(CameraFx.stride)) * 0.1,
+		0
+	) * step * (1 + run * 1.1)
+
+	local shake = trauma * trauma
+	local function noise(seed)
+		return math.noise(seed, clock * 22) * 2 * shake
+	end
+
+	camera.CFrame = clean
+		* CFrame.new(bob + Vector3.new(noise(1), noise(2), 0) * 0.7)
+		* CFrame.fromOrientation(
+			math.rad(kick.X + noise(3) * 4),
+			math.rad(kick.Y + noise(4) * 4),
+			math.rad(kick.Z + lean + noise(5) * 5)
+		)
+	applied = camera.CFrame
+	camera.FieldOfView = math.clamp(
+		Config.View.FieldOfView + (Config.View.RunFieldOfView - Config.View.FieldOfView) * stretch + zoom,
+		40,
+		118
+	)
+end
+
+function CameraFx.start()
+	local priority = Enum.RenderPriority.Camera.Value
+	RunService:BindToRenderStep("CameraFxRestore", priority - 1, restore)
+	RunService:BindToRenderStep("CameraFxApply", priority + 1, apply)
+end
+
+return CameraFx
