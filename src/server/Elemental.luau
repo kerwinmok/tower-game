@@ -42,6 +42,22 @@ local function strikeWall(use, origin, reach, damage, splash, skill)
 	end
 end
 
+-- Every enemy that stands on a line along the ground, nearest first, and how far along it.
+local function onLine(from, along, width)
+	local found = {}
+	for _, near in Mobs.near(from + along / 2, along.Magnitude / 2 + width) do
+		local offset = near.mob.root.Position - from
+		local reached = math.clamp(offset:Dot(along) / math.max(along:Dot(along), 0.01), 0, 1)
+		if (offset - along * reached).Magnitude < width + near.mob.scale then
+			table.insert(found, { mob = near.mob, distance = reached * along.Magnitude })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.distance < b.distance
+	end)
+	return found
+end
+
 local function weaponOf(player)
 	return player.Character:GetAttribute("Weapon") or "Fists"
 end
@@ -64,15 +80,38 @@ Abilities.define("Weave", {
 		local tuning, player, direction = use.tuning, use.player, use.direction
 		Chain.spend(use)
 		Chain.flow(use, tuning.duration / Progression.stats(player).pace)
-		local targets = Mobs.inFront(use.origin, direction, tuning.reach, tuning.angle)
-		Broadcast.at(use.root.Position, "weave", player, use.name, use.origin, direction, if targets[1] then targets[1].root.Position else nil, use.chained)
+		local reach, targets = tuning.reach, {}
+		if tuning.width then
+			-- Along the ground, up to the first wall. That gets the end of it.
+			direction = if (direction * FLAT).Magnitude > 0.05 then (direction * FLAT).Unit else use.root.CFrame.LookVector
+			local wall = Workspace:Raycast(use.root.Position, direction * reach, raycast({ Workspace.Map, Workspace.Debris }))
+			reach = if wall then wall.Distance + 1 else reach
+			targets = onLine(use.root.Position, direction * reach, tuning.width)
+			Progression.plate(player)
+		else
+			for index, mob in Mobs.inFront(use.origin, direction, reach, tuning.angle) do
+				targets[index] = { mob = mob, distance = 0 }
+			end
+		end
+		Broadcast.at(use.root.Position, "weave", player, use.name, use.origin, direction, if targets[1] then targets[1].mob.root.Position else nil, use.chained)
+		if #targets == 0 or tuning.width then
+			strikeWall(use, if tuning.width then use.root.Position else use.origin, direction * (reach + 1), tuning.wallDamage * use.power, 3)
+		end
 		local push = direction * FLAT * tuning.push + Vector3.yAxis * tuning.lift
 		for index = 1, math.min(#targets, tuning.most) do
-			local amount, isCrit = Damage.toMob(player, weaponOf(player), tuning.damage * use.power)
-			Mobs.hurt(targets[index], amount, push, player, { crit = isCrit, track = "Element", stun = tuning.stun, ignites = tuning.ignites })
-		end
-		if #targets == 0 then
-			strikeWall(use, use.origin, direction * tuning.reach, tuning.wallDamage * use.power, 3)
+			local target = targets[index]
+			local function hit()
+				if target.mob.gone then
+					return
+				end
+				local amount, isCrit = Damage.toMob(player, weaponOf(player), tuning.damage * use.power)
+				Mobs.hurt(target.mob, amount, push, player, { crit = isCrit, track = "Element", stun = tuning.stun, ignites = tuning.ignites, cracks = tuning.cracks })
+			end
+			if tuning.speed then
+				task.delay(target.distance / tuning.speed, hit)
+			else
+				hit()
+			end
 		end
 	end,
 })
@@ -141,6 +180,7 @@ end
 
 function moves.Rock(use)
 	local tuning, player = use.tuning, use.player
+	Progression.plate(player)
 	Progression.reinforce(player, tuning.power, tuning.defense, tuning.lasts)
 	if tuning.heals then
 		Characters.heal(player, tuning.heals)
@@ -148,8 +188,10 @@ function moves.Rock(use)
 	task.wait(tuning.landAt)
 	if isUp(use) then
 		local position = use.root.Position - Vector3.yAxis * 3
-		Collapse.shockwave(position, tuning.radius, 40)
-		Blast(player, position, tuning.radius, { damage = tuning.damage * use.power, falloff = 0.4, push = 30, lift = 24, weapon = use.weapon, skill = use.skill, track = "Element" })
+		Collapse.shockwave(position, tuning.radius, 55)
+		Blast(player, position, tuning.radius, {
+			damage = tuning.damage * use.power, falloff = 0.4, push = 34, lift = 28, weapon = use.weapon, skill = use.skill, track = "Element", how = tuning.how,
+		})
 	end
 end
 
@@ -185,12 +227,8 @@ local function burnTrail(use, from, to)
 	local trail = use.dash.trail
 	local along = to - from
 	for _ = 1, math.floor(trail.lasts / trail.every) do
-		for _, near in Mobs.near((from + to) / 2, along.Magnitude / 2 + trail.width) do
-			local offset = near.mob.root.Position - from
-			local reached = math.clamp(offset:Dot(along) / math.max(along:Dot(along), 0.01), 0, 1)
-			if (offset - along * reached).Magnitude < trail.width + near.mob.scale then
-				Mobs.hurt(near.mob, (Damage.toMob(use.player, "Fists", trail.damage)), Vector3.zero, use.player, { isBurn = true, track = "Element" })
-			end
+		for _, met in onLine(from, along, trail.width) do
+			Mobs.hurt(met.mob, (Damage.toMob(use.player, "Fists", trail.damage)), Vector3.zero, use.player, { isBurn = true, track = "Element" })
 		end
 		task.wait(trail.every)
 	end

@@ -16,6 +16,8 @@ local Slash = require(script.Parent.Slash)
 local Striker = require(script.Parent.Striker)
 local View = require(script.Parent.View)
 
+local FLAT = Vector3.new(1, 0, 1)
+
 local player = Players.LocalPlayer
 
 local Weave = {}
@@ -49,7 +51,15 @@ function Weave.use()
 		return
 	end
 	local seconds = info.duration / pace
-	local target = Combo.target(origin, direction, info.reach, info.angle)
+	local target, to
+	if info.width then -- runs along the ground
+		local way = if (direction * FLAT).Magnitude > 0.05 then (direction * FLAT).Unit else body.root.CFrame.LookVector
+		target = Combo.onLine(body.root.Position, way, info.reach, info.width)[1]
+		to = target and target.position
+	else
+		target = Combo.target(origin, direction, info.reach, info.angle)
+		to = target and target.Position
+	end
 	local chained = Combo.spend()
 	ActionState.begin("weave", { duration = seconds })
 	Striker.flow(seconds)
@@ -57,7 +67,7 @@ function Weave.use()
 	body:play(info.anim, pace)
 	View.swing(0.16)
 	CameraFx.punchZoom(3)
-	local to = if target then target.Position elseif hit then hit.Position else origin + direction * info.reach
+	to = to or (if hit then hit.Position else origin + direction * info.reach)
 	ElementFx.weave(name, {
 		player = player, isMine = true, isFirstPerson = View.firstPerson, root = body.root,
 		origin = origin, direction = direction, to = to, delay = info.hitAt / pace, hasHit = target ~= nil, chained = chained,
