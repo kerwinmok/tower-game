@@ -1,59 +1,129 @@
--- The katana. Held by an R6 right arm, either welded to a body in the world or
+-- The katana. Either welded to a body in the world, normally to its right arm, or
 -- placed by hand for the first-person arms.
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local create = require(script.Parent.Create)
 
 local rgb, vec = Color3.fromRGB, Vector3.new
-local BLADE = 4.2
+local WHITE = rgb(255, 255, 255)
+local GLOWS_FROM = 3 -- the rank at which the edge lights up
 
 -- Where the grip is on an arm: in the fist, with the blade pointing forward.
 local GRIP = CFrame.new(0, -1, -0.1) * CFrame.Angles(math.rad(-14), 0, 0)
+-- Where the empty sheath hangs, seen from the chest.
+local HIP = CFrame.lookAlong(vec(-1.14, -0.86, -1.15), vec(-0.1, -0.2, 0.97))
 
-local PIECES = {
-	{ "Handle", vec(0.24, 0.3, 1.5), CFrame.new(0, 0, 0.1), rgb(40, 24, 28), Enum.Material.Fabric },
-	{ "Guard", vec(0.55, 0.7, 0.12), CFrame.new(0, 0, -0.7), rgb(196, 160, 84), Enum.Material.Metal },
-	{ "Blade", vec(0.09, 0.34, BLADE), CFrame.new(0, 0, -0.75 - BLADE / 2), rgb(214, 222, 232), Enum.Material.Metal },
-	{ "Edge", vec(0.1, 0.08, BLADE), CFrame.new(0, -0.19, -0.75 - BLADE / 2), rgb(90, 220, 255), Enum.Material.Neon },
-}
+local PIECES = { Handle = "Katana_Loose_Handle", Guard = "Katana_Loose_Guard", Blade = "Katana_Loose_Blade", Edge = "Katana_Loose_Edge" }
+local MATERIALS = { Handle = Enum.Material.SmoothPlastic, Guard = Enum.Material.Metal, Blade = Enum.Material.Metal, Edge = Enum.Material.Metal }
+
+-- The better the katana's rank in the shop, the better it looks.
+local PLAIN = { blade = WHITE, edge = rgb(226, 236, 246), trail = rgb(170, 220, 255) }
+local GLOWING = { blade = WHITE, edge = rgb(90, 220, 255), trail = rgb(90, 220, 255), isLit = true }
+local EVOLVED = { blade = rgb(44, 40, 62), edge = rgb(168, 130, 255), trail = rgb(168, 130, 255), isLit = true, hasAura = true }
 
 local Sword = {}
 Sword.__index = Sword
 
-function Sword.new(parent, anchored)
-	local sword = setmetatable({ pieces = {} }, Sword)
-	for _, info in PIECES do
-		local part = create("Part", {
-			Name = info[1], Size = info[2], Color = info[4], Material = info[5],
-			Anchored = anchored, CanCollide = false, CanQuery = false, CanTouch = false,
-			CastShadow = not anchored, Massless = true,
-		}, parent)
-		sword.pieces[part] = GRIP * info[3]
-		if info[1] == "Edge" then
+function Sword.isPiece(name)
+	return PIECES[name] ~= nil or name == "Sheath"
+end
+
+local function lookOf(model)
+	local player = if model then Players:GetPlayerFromCharacter(model) else Players.LocalPlayer
+	local rank = if player then player:GetAttribute("KatanaRank") or 1 else GLOWS_FROM
+	return if rank >= Catalog.EVOLVED then EVOLVED elseif rank >= GLOWS_FROM then GLOWING else PLAIN
+end
+
+local function newPart(name, mesh, scale, anchored, parent)
+	local part = GearModel.copy(mesh)
+	if not part then -- better a plain bar than an empty hand
+		part = create("Part", {})
+		part.Size = GearModel.meshes[mesh].size
+		part.CanCollide, part.CanQuery, part.CanTouch, part.Massless = false, false, false, true
+	end
+	part.Name = name
+	part.Size *= scale
+	part.Anchored = anchored
+	part.CastShadow = not anchored
+	part.Material = MATERIALS[name] or Enum.Material.SmoothPlastic
+	part.Color = WHITE
+	part.Parent = parent
+	return part, CFrame.new(GearModel.meshes[mesh].at * scale)
+end
+
+-- owner is whose sword it is, if that is not the player. scale is for the small
+-- first-person arms.
+function Sword.new(parent, anchored, scale, owner)
+	scale = scale or 1
+	local look = lookOf(owner)
+	local sword = setmetatable({ pieces = {}, welds = {}, grip = GRIP.Rotation + GRIP.Position * scale }, Sword)
+	for name, mesh in PIECES do
+		local part, offset = newPart(name, mesh, scale, anchored, parent)
+		sword.pieces[part] = offset
+		if name == "Blade" then
+			part.Color, part.Reflectance = look.blade, 0.12
+		elseif name == "Edge" then
+			part.Color = look.edge
+			part.Material = if look.isLit then Enum.Material.Neon else Enum.Material.Metal
+			part.CastShadow = false
 			sword.trail = create("Trail", {
-				Attachment0 = create("Attachment", { Position = vec(0, 0, BLADE / 2 - 0.8) }, part),
-				Attachment1 = create("Attachment", { Position = vec(0, 0, -BLADE / 2) }, part),
+				Attachment0 = create("Attachment", { Position = vec(0, -0.1, 1.2) * scale }, part),
+				Attachment1 = create("Attachment", { Position = vec(0, 0.2, -2.14) * scale }, part),
 				Lifetime = 0.13,
 				LightEmission = 1,
 				LightInfluence = 0,
-				Color = ColorSequence.new(rgb(255, 255, 255), rgb(90, 220, 255)),
+				Color = ColorSequence.new(WHITE, look.trail),
 				Transparency = NumberSequence.new(0.15, 1),
 				Enabled = false,
 			}, part)
+			if look.hasAura then
+				create("ParticleEmitter", {
+					Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(look.edge, rgb(40, 20, 80)),
+					LightEmission = 0.7, LightInfluence = 0, Size = NumberSequence.new(0.35 * scale, 0.7 * scale), Transparency = NumberSequence.new(0.6, 1),
+					Lifetime = NumberRange.new(0.25, 0.5), Rate = 26, Speed = NumberRange.new(0.2, 0.8), LockedToPart = true, Rotation = NumberRange.new(0, 360),
+				}, part)
+			end
 		end
 	end
 	return sword
 end
 
-function Sword:weldTo(arm)
+-- The sheath, fixed to a chest. grip is where the sword's handle would be in it.
+function Sword.sheath(parent, torso, grip)
+	local part, offset = newPart("Sheath", "Katana_Loose_Sheath", 1, false, parent)
+	local place = (grip or HIP) * offset
+	part.CFrame = torso.CFrame * place
+	create("Weld", { Part0 = torso, Part1 = part, C0 = place }, part)
+	return part
+end
+
+-- grip is where the handle is on that limb; in the fist if left out. Can be
+-- called again to hold it another way.
+function Sword:weldTo(limb, grip)
 	for part, offset in self.pieces do
-		part.CFrame = arm.CFrame * offset
-		create("Weld", { Part0 = arm, Part1 = part, C0 = offset }, part)
+		local place = (grip or self.grip) * offset
+		local weld = self.welds[part]
+		if weld then
+			weld.C0 = place
+			if weld.Part0 ~= limb then
+				weld.Part0 = limb
+			end
+		else
+			part.CFrame = limb.CFrame * place
+			self.welds[part] = create("Weld", { Part0 = limb, Part1 = part, C0 = place }, part)
+		end
 	end
 end
 
-function Sword:place(armFrame)
+-- roll turns it around the blade.
+function Sword:place(armFrame, roll)
+	local grip = armFrame * self.grip * CFrame.Angles(0, 0, roll or 0)
 	for part, offset in self.pieces do
-		part.CFrame = armFrame * offset
+		part.CFrame = grip * offset
 	end
 end
 

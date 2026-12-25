@@ -10,20 +10,42 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Gear = require(game:GetService("ReplicatedStorage").Shared.Gear)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local GearModel = require(Shared.GearModel)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
+local Cinema = require(script.Parent.Cinema)
 local Sword = require(script.Parent.Sword)
 local Ui = require(script.Parent.Ui)
 local create = require(script.Parent.Create)
 
 local ZOOM = 12
 local SHOULDER = Vector3.new(2.2, 0.8, 0) -- the camera looks past the right shoulder
-local ARMS_AT = CFrame.new(0, -1.5, -1.55) -- the copy's chest, from the camera
-local ARM_SIZE = Vector3.new(0.5, 1.9, 0.5) -- slimmer than the real ones, which fill the screen
+-- The arms are a smaller, slimmer copy of the real ones, which would fill the screen.
+local SCALE = 0.52
+local ARM_SIZE = Vector3.new(0.46, 1.9, 0.46) * SCALE
+local SLEEVE = 2 * SCALE -- extra length behind a shoulder, so the end of an arm that reaches out is never in view
+-- How they are held: where the right shoulder is from the camera, how many degrees
+-- further up the arms reach, and how each one moves aside between attacks. wrist
+-- bends the sword hand, so its arm comes from below while the blade points ahead,
+-- and roll turns the edge into view.
+-- The other hand has nothing to do then, and is kept low by drop.
+local function aside(x, y, z, pitch, yaw)
+	return CFrame.new(x, y, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), 0)
+end
+local HOLDS = {
+	Fists = { at = Vector3.new(0.6, -1, -0.8), lift = 26, right = aside(0.46, 0.1, -0.2, 0, 0), left = aside(-0.52, -0.2, -0.2, 0, 0) },
+	-- The blade stays below the crosshair, and to the right of it.
+	Katana = { at = Vector3.new(0.7, -0.8, -0.8), lift = 4, wrist = 42, drop = 0.55, roll = math.rad(-52), right = aside(0.46, 0.13, -0.2, -14, -16), left = aside(-0.5, 0, -0.2, 0, 0) },
+}
+-- Worn gloves are slimmed to these arms, but kept a little too big for them.
+local GLOVE = Vector3.new(0.4, 0.5, 0.4) * SCALE
+local ATTACK_LIFT = 11 -- brings punches up to the crosshair
 local BAND = Color3.fromRGB(60, 190, 255)
 local FLAT = Vector3.new(1, 0, 1)
+local NORMAL_WIDTH = math.tan(math.rad(Config.View.FieldOfView) / 2)
 
 local player = Players.LocalPlayer
 
@@ -35,7 +57,10 @@ local prefersFirst = true -- what the player chose
 local reasons = {} -- why the body is shown anyway, such as an ultimate
 
 local arms, rightArm, leftArm, sword
-local bands, cuffs = {}, {} -- on each arm; cuffs only show with gloves on
+local bands = {} -- on each bare arm
+local gloves = {} -- [part] = { arm, offset from it, whether it is a piston }
+local glovesFor -- which gloves those are
+local rest = 1 -- 0 during an attack, 1 between them
 local targets = RaycastParams.new()
 
 local function buildArms(character)
@@ -53,7 +78,7 @@ local function buildArms(character)
 	}, arms)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 
-	bands, cuffs = {}, {}
+	bands, gloves, glovesFor = {}, {}, nil
 	local function copy(real)
 		local arm = real:Clone()
 		arm:ClearAllChildren()
@@ -63,11 +88,7 @@ local function buildArms(character)
 		arm.LocalTransparencyModifier = 0
 		arm.Parent = arms
 		bands[arm] = create("Part", {
-			Name = "Band", Size = Vector3.new(0.54, 0.08, 0.54), Color = BAND, Material = Enum.Material.Neon,
-			Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
-		}, arms)
-		cuffs[arm] = create("Part", {
-			Name = "Cuff", Size = Vector3.new(0.56, 0.46, 0.56), Transparency = 1,
+			Name = "Band", Size = Vector3.new(0.5, 0.08, 0.5) * SCALE, Color = BAND, Material = Enum.Material.Neon,
 			Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
 		}, arms)
 		return arm
@@ -90,10 +111,62 @@ local function showArms(visible)
 	end
 end
 
-local function placeArms()
+-- Copies the gloves the body wears, whenever they are swapped for others.
+local function matchGloves(character)
+	local worn = character:FindFirstChild("Gear")
+	local set, rarity = worn and worn:GetAttribute("Gloves"), worn and worn:GetAttribute("GlovesRarity")
+	local wanted = if set then set .. "," .. rarity else "none"
+	if wanted == glovesFor then
+		return
+	end
+	glovesFor = wanted
+	for part in gloves do
+		part:Destroy()
+	end
+	gloves = {}
+	for arm, band in bands do
+		band.Transparency = if set then 1 else 0
+		local item = { set = set, slot = "Gloves", rarity = rarity }
+		for _, piece in if set then GearModel.list(item) else {} do
+			local isMine = piece.limb == (if arm == rightArm then "Right Arm" else "Left Arm")
+			local part = isMine and GearModel.make(piece, item)
+			if part then
+				part.Size *= GLOVE
+				part.Anchored, part.CastShadow = true, false
+				-- Both fists end in the same place, though the glove is not as long as the arm.
+				local at = (piece.at + Vector3.yAxis) * GLOVE - Vector3.yAxis * ARM_SIZE.Y / 2
+				gloves[part] = { arm = arm, at = CFrame.new(at), isPiston = piece.kind == "Piston" }
+				part.Parent = arms
+			end
+		end
+	end
+end
+
+-- side is 1 for the right arm and -1 for the left. frame is how the real one is held.
+local function armAt(chest, hold, side, frame)
+	local raised = math.max(-frame.UpVector.Y, 0)
+	local drop = if side < 0 and hold.drop then hold.drop else 0
+	return chest * CFrame.new(side * hold.at.X, 0.5 * SCALE - drop, 0)
+		* CFrame.identity:Lerp(if side > 0 then hold.right else hold.left, rest)
+		* CFrame.Angles(math.rad(hold.lift + ATTACK_LIFT * (1 - rest)) * (1 - raised), 0, 0)
+		* (frame.Rotation + frame.Position * SCALE)
+		* CFrame.new(side * 0.15 * SCALE, -0.5 * SCALE, 0)
+end
+
+-- An arm that swings back would block the view, so it has no sleeve and drops away.
+local function drawArm(arm, frame, look)
+	local forward = -frame.UpVector:Dot(look)
+	frame += Vector3.yAxis * math.min(forward, 0) * 0.7
+	local sleeve = SLEEVE * math.clamp(forward * 2 - 0.4, 0, 1)
+	arm.Size = ARM_SIZE + Vector3.yAxis * sleeve
+	arm.CFrame = frame * CFrame.new(0, sleeve / 2, 0)
+	return frame
+end
+
+local function placeArms(dt)
 	local character = player.Character
 	local body = Bodies.of(character)
-	local visible = arms ~= nil and View.firstPerson and body ~= nil and body.frames.torso ~= nil
+	local visible = arms ~= nil and View.firstPerson and not Cinema.covers() and body ~= nil and body.frames.torso ~= nil
 	showArms(visible)
 	if not visible then
 		return
@@ -101,7 +174,7 @@ local function placeArms()
 
 	local wantsSword = Bodies.hasSword(character)
 	if wantsSword and not sword then
-		sword = Sword.new(arms, true)
+		sword = Sword.new(arms, true, SCALE)
 	elseif not wantsSword and sword then
 		sword:destroy()
 		sword = nil
@@ -111,20 +184,30 @@ local function placeArms()
 	local frames = body.frames
 	-- Arms raised overhead pass close to the camera, so they are held further out.
 	local raised = math.max(-frames.rightArm.UpVector.Y, -frames.leftArm.UpVector.Y, 0)
-	local chest = Workspace.CurrentCamera.CFrame * ARMS_AT * CFrame.new(0, -0.7 * raised, -1.6 * raised) * CFrame.identity:Lerp(frames.torso, 0.55)
-	local right = chest * CFrame.new(1, 0.5, 0) * frames.rightArm * CFrame.new(0.15, -0.5, 0)
-	local left = chest * CFrame.new(-1, 0.5, 0) * frames.leftArm * CFrame.new(-0.15, -0.5, 0)
-	rightArm.CFrame, leftArm.CFrame = right, left
-	local gloves = Gear.SETS[character:GetAttribute("Gloves")]
-	for arm, wristband in bands do
-		wristband.CFrame = arm.CFrame * CFrame.new(0, -0.42, 0)
-		wristband.Color = if gloves then gloves.trim else BAND
-		cuffs[arm].CFrame = arm.CFrame * CFrame.new(0, -0.66, 0)
-		cuffs[arm].Transparency = if gloves then 0 else 1
-		cuffs[arm].Color = if gloves then gloves.main else BAND
-	end
+	local sway = CFrame.identity:Lerp(frames.torso, 0.55)
+	rest += ((if body.action then 0 else 1) - rest) * math.min(dt * 14, 1)
+	local hold = if sword then HOLDS.Katana else HOLDS.Fists
+	-- A wider view shrinks what is near the edge, so the arms come closer to match.
+	local camera = Workspace.CurrentCamera
+	local wider = math.max(math.tan(math.rad(camera.FieldOfView) / 2) / NORMAL_WIDTH, 1) - 1
+	local chest = camera.CFrame
+		* CFrame.new(0, hold.at.Y - 0.5 * SCALE - 0.5 * raised, hold.at.Z + wider - 1.1 * raised)
+		* (sway.Rotation + sway.Position * SCALE)
+	local look = camera.CFrame.LookVector
+	local right, left = armAt(chest, hold, 1, frames.rightArm), armAt(chest, hold, -1, frames.leftArm)
 	if sword then
-		sword:place(right)
+		sword:place(right, hold.roll * rest)
+		local fist = CFrame.new(0, -0.95 * SCALE, 0)
+		right *= fist * CFrame.Angles(math.rad(hold.wrist), 0, 0) * fist:Inverse()
+	end
+	right, left = drawArm(rightArm, right, look), drawArm(leftArm, left, look)
+	matchGloves(character)
+	for arm, wristband in bands do
+		wristband.CFrame = (if arm == rightArm then right else left) * CFrame.new(0, -0.42 * SCALE, 0)
+	end
+	for part, glove in gloves do
+		local pump = if glove.isPiston then CFrame.new(0, (0.12 - 0.34 * (1 - rest)) * GLOVE.Y, 0) else CFrame.identity
+		part.CFrame = (if glove.arm == rightArm then right else left) * glove.at * pump
 	end
 end
 
@@ -180,9 +263,10 @@ local function steer()
 	if body then
 		body.firstPerson = View.firstPerson
 	end
-	humanoid.AutoRotate = View.firstPerson
+	-- The body would turn to face the camera shot.
+	humanoid.AutoRotate = View.firstPerson and not Cinema.isPlaying()
 	humanoid.CameraOffset = if View.firstPerson then Vector3.zero else SHOULDER
-	if View.firstPerson or Ui.isMenuOpen() then
+	if View.firstPerson or Ui.isMenuOpen() or Cinema.isPlaying() then
 		return
 	end
 	local _, look = CameraFx.aim()
