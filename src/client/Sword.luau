@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
+local Tongues = require(script.Parent.Tongues)
 local create = require(script.Parent.Create)
 
 local rgb, vec = Color3.fromRGB, Vector3.new
@@ -43,8 +44,8 @@ local function lookOf(model)
 	local isLit, isEvolved = rank >= GLOWS_FROM, rank >= Catalog.EVOLVED
 	return {
 		blade = if isEvolved then element.dark:Lerp(rgb(24, 22, 34), 0.6) else WHITE,
-		edge = if isLit then element.neon else rgb(226, 236, 246):Lerp(element.color, 0.4),
-		trail = element.color,
+		edge = if isLit then element.neon else rgb(226, 236, 246):Lerp(element.glow, 0.4),
+		trail = element.glow,
 		isLit = isLit,
 		hasAura = isEvolved,
 		isStone = player ~= nil and player:GetAttribute("Stone") ~= nil,
@@ -57,14 +58,32 @@ local function particles(properties, parent)
 	create("ParticleEmitter", properties, parent)
 end
 
--- Small flames or glints along the blade.
+-- Which way a blade runs, as its part sees it, and how long it is.
+local function runOf(edge)
+	local size = edge.Size
+	if size.Y > size.Z then
+		return Vector3.yAxis, size.Y
+	end
+	return -Vector3.zAxis, size.Z
+end
+
+-- Small flames or glints along the blade. Returns what has to be put out by hand.
 local AURAS = {
 	Fire = function(edge, scale)
 		particles({
-			Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(rgb(255, 206, 110), rgb(220, 60, 16)), LightEmission = 1, Brightness = 2,
-			Size = NumberSequence.new(0.62 * scale, 0.1 * scale), Transparency = NumberSequence.new(0.35, 1), Lifetime = NumberRange.new(0.16, 0.34), Rate = 34,
-			Speed = NumberRange.new(0.4 * scale, 2 * scale), EmissionDirection = Enum.NormalId.Top,
+			Texture = "rbxasset://textures/particles/SquareParticle.png", Color = ColorSequence.new(rgb(255, 226, 132), rgb(239, 68, 68)), LightEmission = 1, Brightness = 3,
+			Size = NumberSequence.new(0.026 * scale, 0), Lifetime = NumberRange.new(0.3, 0.7), Rate = 9, Speed = NumberRange.new(0.6 * scale, 2 * scale), EmissionDirection = Enum.NormalId.Top,
 		}, edge)
+		return Tongues.burn({
+			part = edge, count = 11, seconds = { 0.22, 0.42 }, long = { 0.5 * scale, 1.15 * scale }, wide = { 0.2 * scale, 0.36 * scale },
+			spot = function()
+				local run, long = runOf(edge)
+				return run * (math.random() - 0.44) * long * 0.86
+			end,
+			way = function() -- up, and a little towards the tip
+				return Vector3.yAxis + edge.CFrame:VectorToWorldSpace((runOf(edge))) * 0.5
+			end,
+		})
 	end,
 	Light = function(edge, scale)
 		particles({
@@ -74,11 +93,10 @@ local AURAS = {
 	end,
 }
 
--- Gives any other blade the same flames or glints.
+-- Gives any other blade the same flames or glints. What it returns goes to Tongues.stop
+-- when the blade changes its element.
 function Sword.aura(element, part, scale)
-	if AURAS[element.name] then
-		AURAS[element.name](part, scale)
-	end
+	return AURAS[element.name] and AURAS[element.name](part, scale)
 end
 
 local function newPart(name, mesh, scale, anchored, parent)
@@ -111,7 +129,7 @@ function Sword.new(parent, anchored, scale, owner)
 			part.Color, part.Reflectance = look.blade, 0.12
 			if look.isStone then
 				part.Size *= STONE
-				part.Material, part.Color, part.Reflectance = Enum.Material.Basalt, rgb(46, 41, 43), 0
+				part.Material, part.Color, part.Reflectance = Enum.Material.Slate, rgb(122, 102, 80), 0
 			end
 		elseif name == "Edge" then
 			part.Color = look.edge

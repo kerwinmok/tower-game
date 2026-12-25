@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Sword = require(script.Parent.Sword)
+local Tongues = require(script.Parent.Tongues)
 local create = require(script.Parent.Create)
 
 local vec, rgb = Vector3.new, Color3.fromRGB
@@ -78,19 +79,22 @@ function Longsword:dress(element, isStone, scale)
 	self.element, self.isStone, self.dressedFor, self.scale = element, isStone, scale, nil
 	for _, piece in self.pieces do
 		if piece.info.name == "Edge" then
-			piece.part.Color = element.trim or element.neon -- or stone would look like fire
+			piece.part.Color = element.edge or element.neon
 		elseif piece.info.name == "Core" or piece.info.name == "Point" then
-			piece.part.Material = if isStone then Enum.Material.Basalt else METAL
-			piece.part.Color = if isStone then rgb(40, 37, 40) else STEEL:Lerp(element.dark, 0.18)
+			piece.part.Material = if isStone then Enum.Material.Slate else METAL
+			piece.part.Color = if isStone then rgb(122, 102, 80) else STEEL:Lerp(element.dark, 0.18)
 		end
 	end
-	self.trail.Color = ColorSequence.new(element.color, element.neon)
+	self.trail.Color = ColorSequence.new(element.glow, element.neon)
 	for _, child in self.core:GetChildren() do
 		if child:IsA("ParticleEmitter") then
 			child:Destroy()
 		end
 	end
-	Sword.aura(element, self.core, scale)
+	if self.flames then
+		Tongues.stop(self.flames)
+	end
+	self.flames = Sword.aura(element, self.core, scale)
 end
 
 --[[
