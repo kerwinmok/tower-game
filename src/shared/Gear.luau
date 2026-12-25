@@ -19,26 +19,26 @@ Gear.RARITIES = {
 	{ name = "Common", color = rgb(190, 196, 208), subs = 0, main = 1, salvage = 8 },
 	{ name = "Uncommon", color = rgb(110, 225, 130), subs = 1, main = 1.1, salvage = 20 },
 	{ name = "Rare", color = rgb(90, 170, 255), subs = 2, main = 1.25, salvage = 55 },
-	{ name = "Epic", color = rgb(196, 120, 255), subs = 3, main = 1.4, salvage = 150 },
+	{ name = "Epic", color = rgb(244, 118, 106), subs = 3, main = 1.4, salvage = 150 },
 	{ name = "Legendary", color = rgb(255, 190, 70), subs = 3, main = 1.6, salvage = 500 },
 }
 local MOB_ODDS = { 0.6, 0.25, 0.115, 0.035, 0 }
 local BOSS_ODDS = { 0.35, 0.36, 0.2, 0.08, 0.01 }
 
--- One set for each floor. tier multiplies its stats and prices. main and trim are
--- its colours in menus, and glow is the light on its models.
+-- One set for each floor. tier multiplies its stats and prices, title is what players
+-- call it, and name is what its models and colours are filed under (see ArmorStyles).
 Gear.SETS = {
 	{
-		name = "Alley", tier = 1, main = rgb(66, 58, 88), trim = rgb(170, 110, 235), glow = rgb(166, 84, 255),
-		Hat = "Alley Hood", Body = "Alley Vest", Gloves = "Alley Wraps", Legs = "Alley Boots",
+		name = "Alley", title = "Ghost", tier = 1,
+		Hat = "Ghost Hood", Body = "Ghost Vest", Gloves = "Ghost Gauntlets", Legs = "Ghost Boots",
 	},
 	{
-		name = "Lantern", tier = 1.9, main = rgb(140, 44, 40), trim = rgb(255, 186, 84), glow = rgb(255, 104, 28),
-		Hat = "Lantern Hat", Body = "Lantern Armor", Gloves = "Lantern Bracers", Legs = "Lantern Greaves",
+		name = "Lantern", title = "Crimson Vanguard", tier = 1.9,
+		Hat = "Vanguard Helm", Body = "Vanguard Plate", Gloves = "Vanguard Gauntlets", Legs = "Vanguard Greaves",
 	},
 	{
-		name = "Railbreaker", tier = 3, main = rgb(52, 70, 78), trim = rgb(90, 235, 214), glow = rgb(56, 235, 208),
-		Hat = "Railbreaker Helm", Body = "Railbreaker Plate", Gloves = "Railbreaker Gauntlets", Legs = "Railbreaker Greaves",
+		name = "Railbreaker", title = "Iron Warden", tier = 3,
+		Hat = "Warden Helm", Body = "Warden Plate", Gloves = "Warden Gauntlets", Legs = "Warden Greaves",
 	},
 }
 
