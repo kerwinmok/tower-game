@@ -118,6 +118,44 @@ Catalog.list = {
 		track = "Katana", ultimate = true, name = "World Ender", price = 10000, mastery = 10, after = "Katana", about = "Ultimate. One swing through every building ahead.",
 		ranks = "+10% damage, -4% cooldown", evolved = { "End of Days", "A far wider swing through more buildings" },
 	},
+
+	-- Rings: the legendary weapon, with a set of moves of its own
+	Rings = {
+		track = "Rings", legendary = true, name = "Six Vows", price = 12000, mastery = 1, after = "Slam",
+		about = "Legendary. Six iron rings that go straight through walls. Slow to throw, and nothing hits harder. Jump again in mid-air to kick off them.",
+		ranks = "+6% ring damage", evolved = { "Unbroken Vows", "Heavy ring hits knock over even the tallest buildings in the city" },
+	},
+	RingVolley = {
+		track = "Rings", name = "Vow Volley", price = 2500, mastery = 2, after = "Rings", about = "Fire all six rings. They drag enemies back to you, or tear through a building.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Endless Volley", "Every ring goes out twice" },
+	},
+	RingOrbit = {
+		track = "Rings", ultimate = true, name = "Iron Orbit", price = 4000, mastery = 5, after = "Rings",
+		about = "Takes half your ultimate charge. Rings circle you for 8 s: +60 defense, and they shred anyone close.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Unbroken Orbit", "Lasts 11 seconds and ends in a burst" },
+	},
+	RingFall = {
+		track = "Rings", ultimate = true, name = "Sixfold Fall", price = 10000, mastery = 8, after = "Rings", about = "Ultimate. Dive from the sky through all six rings.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Heaven's Fall", "A far wider crater that throws over more buildings" },
+	},
+
+	-- Bow
+	Bow = {
+		track = "Bow", name = "Longwatch", price = 1800, mastery = 1, about = "Hold to draw, let go to shoot. The arrow is whatever your element is: a beam, an explosion or a slab of rock.",
+		ranks = "+6% bow damage", evolved = { "Longwatch Prime", "Draws a quarter faster" },
+	},
+	BowVolley = {
+		track = "Bow", name = "Volley", price = 1200, mastery = 3, after = "Bow", about = "A fan of arrows in one shot.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Twin Volley", "A second fan follows the first" },
+	},
+	BowRain = {
+		track = "Bow", name = "Skyfall", price = 2600, mastery = 5, after = "Bow", about = "Shoot at the sky, and it all comes down where you aim.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Endless Skyfall", "Falls for half as long again" },
+	},
+	BowHorizon = {
+		track = "Bow", ultimate = true, name = "Last Horizon", price = 9000, mastery = 8, after = "Bow", about = "Ultimate. One arrow through everything ahead of you.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Beyond the Horizon", "Half as wide again, and it topples taller buildings" },
+	},
 }
 
 -- The order the shop shows them in. Elements have a page of their own.
@@ -125,6 +163,8 @@ Catalog.ORDER = {
 	Movement = { "SwiftRun", "Run", "Evade", "Burst", "Long", "Blink" },
 	Fist = { "Fists", "Slam" },
 	Katana = { "Katana", "Severing", "ThousandCuts", "WorldEnder" },
+	Rings = { "Rings", "RingVolley", "RingOrbit", "RingFall" },
+	Bow = { "Bow", "BowVolley", "BowRain", "BowHorizon" },
 }
 
 -- What everyone starts with, besides the element they are born with.

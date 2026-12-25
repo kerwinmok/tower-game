@@ -6,7 +6,7 @@
 local Mastery = {}
 
 Mastery.MAX = 10
-Mastery.ORDER = { "Movement", "Fist", "Katana", "Element" }
+Mastery.ORDER = { "Movement", "Fist", "Katana", "Rings", "Bow", "Element" }
 
 -- Work to go from this level to the next. One point is about one plain punch.
 function Mastery.needed(level)
