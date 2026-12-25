@@ -211,7 +211,6 @@ end
 
 local BLOCKED = {
 	energy = "Not enough energy",
-	charge = "Fight to charge your ultimate",
 	room = "No room to go that way",
 }
 

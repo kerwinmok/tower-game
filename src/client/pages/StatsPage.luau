@@ -17,7 +17,6 @@ local SUMMARY = {
 	{ "Defense", function(stats) return tostring(stats.defense) end },
 	{ "Max energy", function(stats) return tostring(math.round(stats.maxEnergy)) end },
 	{ "Energy per second", function(stats) return string.format("%.1f", stats.energyRate) end },
-	{ "Ultimate charge", function(stats) return percent(stats.chargeRate) end },
 	{ "Fist damage", function(stats) return percent(stats.Fists) end },
 	{ "Katana damage", function(stats) return percent(stats.Katana) end },
 	{ "Ring damage", function(stats) return percent(stats.Rings) end },
@@ -26,6 +25,7 @@ local SUMMARY = {
 	{ "Critical chance", function(stats) return percent(stats.critChance) end },
 	{ "Critical damage", function(stats) return percent(stats.critDamage) end },
 	{ "Cooldowns", function(stats) return percent(stats.cooldown) end },
+	{ "Ultimate cooldowns", function(stats) return percent(stats.cooldown * stats.ultimate) end },
 	{ "Attack speed", function(stats) return percent(stats.pace) end },
 	{ "Move speed", function(stats) return percent(stats.speed) end },
 }
