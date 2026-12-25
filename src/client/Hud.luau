@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Skills = require(ReplicatedStorage.Shared.Skills)
@@ -24,6 +25,7 @@ local Cinema = require(script.Parent.Cinema)
 local Crosshair = require(script.Parent.Crosshair)
 local Dash = require(script.Parent.Dash)
 local Data = require(script.Parent.Data)
+local Element = require(script.Parent.Element)
 local Icons = require(script.Parent.Icons)
 local Keybinds = require(script.Parent.Keybinds)
 local Ui = require(script.Parent.Ui)
@@ -38,6 +40,7 @@ local TILES = {
 	{ name = "Attack", title = "Punch, hold for heavy", icon = "Fists" },
 	{ name = "Dash", title = "Dash", icon = "Dash" },
 	{ name = "Run", title = "Blitz Run", icon = "Run", unlock = "Run" },
+	{ name = "Element", title = "", icon = "Light" }, -- takes the look of the element in use
 	{ name = "Skill1", title = "Meteor Slam", icon = "Slam", skill = "Slam", unlock = "Slam" },
 	{ name = "Skill2", title = "Thousand Cuts", icon = "ThousandCuts", skill = "ThousandCuts", unlock = "ThousandCuts" },
 	{ name = "Ultimate", title = "World Ender", icon = "WorldEnder", skill = "WorldEnder", unlock = "WorldEnder" },
@@ -88,12 +91,12 @@ local function buildTile(info, index, parent)
 	local window = Ui.frame({
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2,
 	}, art)
-	Ui.diamond({ Position = UDim2.new(0.5, 0, 1, -size / 2), BackgroundColor3 = color, BackgroundTransparency = 0.5 }, inner, window)
+	local filling = Ui.diamond({ Position = UDim2.new(0.5, 0, 1, -size / 2), BackgroundColor3 = color, BackgroundTransparency = 0.5 }, inner, window)
 
 	local front = Ui.frame({ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 }, art)
 	local rim = Ui.diamond({ BackgroundTransparency = 1 }, inner, front)
 	tiles[info.name] = {
-		info = info, color = color, isUltimate = isUltimate, size = size, button = button, front = front, halo = halo, plate = plate, window = window,
+		info = info, color = color, isUltimate = isUltimate, size = size, button = button, front = front, halo = halo, plate = plate, window = window, filling = filling,
 		stroke = Ui.stroke(rim, color, if isUltimate then 3 else 2.5),
 		scale = create("UIScale", {}, art),
 		key = Ui.keyCap({ AnchorPoint = Ui.CENTRE, Position = UDim2.new(0.5, 0, 1, if isUltimate then -11 else -7), ZIndex = 4 }, button),
@@ -247,7 +250,7 @@ end
 local function buildAbilities()
 	table.insert(shades, Ui.cornerShade(1, 1100, 340, backdrop))
 	local function row(name, height)
-		local frame = Ui.frame({ Name = name, AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(720, height), BackgroundTransparency = 1 }, gui)
+		local frame = Ui.frame({ Name = name, AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(820, height), BackgroundTransparency = 1 }, gui)
 		Ui.list(frame, 0, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center })
 		create("UIScale", {}, frame)
 		return frame
@@ -352,6 +355,13 @@ end
 -- Everything that depends on keys, level, stats or purchases, and nothing else.
 local function refresh()
 	local mine = Data.level()
+	local element = Elements.of(Data.element)
+	local tile = tiles.Element
+	if tile.color ~= element.color then
+		tile.color, tile.looks = element.color, ""
+		tile.filling.BackgroundColor3, tile.corner.TextColor3 = element.color, element.color
+	end
+	tile.button.Visible = Data.settings ~= nil -- not known before that
 	for name, tile in tiles do
 		local info = tile.info
 		local wasLocked = tile.isLocked
@@ -359,13 +369,16 @@ local function refresh()
 		tile.key.Text = Keybinds.label(name)
 		tile.key.Visible = tile.key.Text ~= "" and not tile.isLocked
 		local cost = if name == "Dash" then Dash.cost()
+			elseif name == "Element" then Element.move().energy
 			elseif info.skill then Skills[info.skill].energy
 			else 0
 		tile.costOf = cost
 		if not tile.isUltimate then
 			tile.corner.Text = if cost > 0 and not tile.isLocked then tostring(math.round(cost)) else ""
 		end
-		local title = if name == "Dash" then Catalog.nameOf(Data.owned, Data.dash)
+		local title = if name == "Dash" then Catalog.nameOf(Data.owned, Dash.id())
+			elseif name == "Element" then Catalog.nameOf(Data.owned, Element.moveId())
+			elseif name == "Attack" and tile.isKatana then "Slash"
 			elseif info.unlock then Catalog.nameOf(Data.owned, info.unlock)
 			else info.title
 		if name ~= "Attack" and not tile.isLocked and (wasLocked ~= false or tile.title.Text ~= title) then
@@ -442,7 +455,9 @@ local function showTile(name, progress, centre, isActive)
 	local fill = if tile.isLocked then 0 elseif looks == "waiting" then math.round(progress * 60) / 60 elseif isActive then 1 else 0
 	set(tile.window, "Size", UDim2.fromScale(1, fill))
 	set(tile.big, "Text", if tile.isLocked then "" else centre)
-	setIcon(tile, if tile.isLocked then "Lock" elseif name == "Attack" then (if tile.isKatana then "Katana" else "Fists") else info.icon)
+	setIcon(tile, if tile.isLocked then "Lock" elseif name == "Attack" then (if tile.isKatana then "Katana" else "Fists")
+		elseif name == "Element" then Data.element
+		else info.icon)
 	local hasText = centre ~= ""
 	local look = looks .. tostring(hasText)
 	if tile.looks == look then
@@ -450,7 +465,7 @@ local function showTile(name, progress, centre, isActive)
 	end
 	local before = tile.shown
 	tile.looks, tile.shown = look, looks
-	Icons.paint(tile.icon, if looks ~= "ready" then Ui.SOFT elseif tile.isUltimate then Ui.GOLD else Ui.WHITE,
+	Icons.paint(tile.icon, if looks ~= "ready" then Ui.SOFT elseif tile.isUltimate then Ui.GOLD elseif name == "Element" then tile.color else Ui.WHITE,
 		if hasText then 0.8 elseif looks == "ready" then 0 elseif looks == "locked" then 0.45 else 0.5)
 	tile.stroke.Color = if looks == "ready" then tile.color elseif looks == "short" then Ui.ORANGE else Ui.GREY
 	tile.stroke.Transparency = if looks == "locked" then 0.5 else 0
@@ -478,6 +493,15 @@ local function showUltimate(name, skill)
 	set(tile.corner, "Text", if tile.isLocked or charge >= 100 then "" else charge .. "%")
 end
 
+-- While stone coats the weapon, how long it lasts takes the place of the cost.
+local function showElement()
+	local progress, seconds = Abilities.readiness(Element.moveId())
+	local stone = (player:GetAttribute("Stone") or 0) - Workspace:GetServerTimeNow()
+	showTile("Element", progress, countdown(seconds), stone > 0)
+	local tile = tiles.Element
+	set(tile.corner, "Text", if stone > 0 then math.ceil(stone) .. "s" else tostring(tile.costOf))
+end
+
 local function update(dt)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -492,12 +516,14 @@ local function update(dt)
 		announce(attack)
 	end
 	showTile("Attack", if isKatana then (Abilities.readiness("Slash")) else 1, "")
-	local ready, seconds = Abilities.readiness("Dash " .. Data.dash)
+	local key = "Dash " .. Dash.id()
+	local ready, seconds = Abilities.readiness(key)
 	if ready < 1 and Dash.current().charges == 2 then
-		ready, seconds = Abilities.readiness("Dash " .. Data.dash .. " 2")
+		ready, seconds = Abilities.readiness(key .. " 2")
 	end
 	showTile("Dash", ready, countdown(seconds))
 	showTile("Run", 1, "", character ~= nil and character:GetAttribute("Running") == true)
+	showElement()
 	ready, seconds = Abilities.readiness("Slam")
 	showTile("Skill1", ready, countdown(seconds))
 	showUltimate("Skill2", "ThousandCuts")
@@ -646,7 +672,7 @@ end
 function Hud.bought(id, rank)
 	local item = Catalog.list[id]
 	if rank == 1 then
-		Hud.banner(string.upper(item.name), item.about, Ui.BLUE)
+		Hud.banner(string.upper(item.name), item.about, if item.element then Elements.list[item.element].color else Ui.BLUE)
 	elseif item.evolved and rank == Catalog.EVOLVED then
 		Hud.banner(string.upper(item.evolved[1]), item.evolved[2], Ui.GOLD)
 	elseif item.steps then
