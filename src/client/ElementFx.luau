@@ -232,25 +232,20 @@ end
 ]]
 local weaves = {}
 
-function weaves.Light(weave)
+function weaves.Light(weave) -- one spear, through rings that open up around it
 	local from, to = palmOf(weave), weave.to
-	local beam = to - from
-	local thick = if weave.isFirstPerson then 0.3 else 0.5
-	Glow.streak(from + beam / 2, beam, beam.Magnitude, thick, 0.05, LIGHT.neon)
-	Glow.streak(from + beam / 2, beam, beam.Magnitude, thick * 0.4, 0.08, LIGHT.pale)
-	for index = 1, 3 do -- rings the light goes through, wider and wider
-		Glow.arc(CFrame.lookAlong(from + beam * (0.12 + 0.24 * index), beam) * CFrame.Angles(math.pi / 2, 0, 0), math.pi, 0.3, 0.8 + 0.45 * index, 0.22, 0.14 + 0.03 * index, LIGHT.neon)
-	end
-	Glow.motes(from, LIGHT.pale, 6, 0.4, 14)
-	Glow.motes(to, LIGHT.color, if weave.hasHit then 20 else 8, 0.8, 22)
-	Glow.flash(to, LIGHT.color, 24, 5, 0.16)
+	LightFx.spear(from + weave.direction * 1.2, to, { size = if weave.isFirstPerson then 2.4 else 3, fly = 0.06, hold = 0.1, ring = if weave.isFirstPerson then 1.7 else 2.6, lines = 7 })
+	Glow.motes(from, LIGHT.pale, 6, if weave.isFirstPerson then 0.12 else 0.4, 14)
+	Glow.motes(to, LIGHT.glow, if weave.hasHit then 20 else 8, 0.8, 22)
+	Glow.flash(to, LIGHT.glow, 24, 5, 0.16)
 	if weave.hasHit then
-		for index = 1, 6 do
-			local angle = index / 6 * math.pi * 2 + math.random()
-			local way = weave.root.CFrame:VectorToWorldSpace(vec(math.cos(angle), math.sin(angle), -0.3))
-			Glow.streak(to + way * 1.8, way, 2.6, 0.1, 0.03, LIGHT.neon)
+		task.wait(0.05)
+		LightFx.halo(to, weave.direction, 3.6, 0.22, 0.32, true)
+		for index = 1, 5 do
+			local angle = index / 5 * math.pi * 2 + math.random()
+			local way = weave.root.CFrame:VectorToWorldSpace(vec(math.cos(angle), math.sin(angle), -0.4))
+			Glow.streak(to + way * 2, way, 2.6, 0.07, 0.03, LIGHT.neon)
 		end
-		Glow.halo(to, 4, 0.35, 0.16, LIGHT.neon)
 	end
 end
 
@@ -259,9 +254,9 @@ function weaves.Fire(weave) -- a sheet of flame, swept from right to left
 	for index = -2, 2 do
 		task.delay((index + 2) * 0.012, function()
 			local way = CFrame.Angles(0, math.rad(index * 17), 0) * weave.direction
-			for step = 1, 3 do
-				FireFx.flames(from + way * (1.5 + 3.2 * step), 3 + step, 0.8 + 0.6 * step, 9)
-			end
+			Tongues.lick(from + way * 1.2, way, 8.5 + math.random() * 2, 2.1, 0.26 + math.random() * 0.08, way * 16)
+			Tongues.lick(from + way * 3 + UP * 0.4, way + UP * 0.25, 6, 1.5, 0.3, way * 20)
+			FireFx.flames(from + way * 9, 5, 1.9, 9)
 			if index % 2 == 0 then
 				Glow.streak(from + way * 5, way, 8, 0.1, 0.02, FIRE.neon)
 			end
@@ -275,7 +270,7 @@ function weaves.Fire(weave) -- a sheet of flame, swept from right to left
 	end
 end
 
-function weaves.Rock(weave) -- the ground breaks open along a line, as far as the first wall
+function weaves.Rock(weave) -- a boulder that tears up the ground, as far as the first wall
 	local way = weave.direction * vec(1, 0, 1)
 	way = if way.Magnitude > 0.05 then way.Unit else weave.root.CFrame.LookVector
 	local from, info = weave.root.Position, ROCK.weave
@@ -334,13 +329,13 @@ function casts.Light(cast)
 			local spread = side * (math.random() - 0.5) * 6 + above * ((math.random() - 0.5) * 3.6 - 0.3)
 			local from = origin + direction * 3 + spread * 0.3 - above * 0.5
 			local to = origin + direction * tuning.reach * (0.8 + math.random() * 0.2) + spread
-			Glow.streak((from + to) / 2, to - from, (to - from).Magnitude, 0.15, 0.02, if index % 2 == 0 then LIGHT.pale else LIGHT.neon)
-			Glow.halo(to, 2.2, 0.25, 0.12, LIGHT.neon)
-			Glow.motes(to, LIGHT.color, 4, 0.55, 16)
+			LightFx.spear(from, to, { size = 1.5, fly = 0.04, hold = 0.03, lines = 1 })
+			LightFx.halo(to, direction, 1.8, 0.12, 0.16, false)
+			Glow.motes(to, LIGHT.glow, 4, 0.5, 16)
 			if index % 3 == 1 then
-				Glow.flash(to, LIGHT.color, 16, 4, 0.1)
+				Glow.flash(to, LIGHT.glow, 16, 4, 0.1)
 				if not cast.isFirstPerson then -- it would fill the screen from inside
-					Glow.ghost(cast.player.Character, LIGHT.color, 0.16)
+					Glow.ghost(cast.player.Character, LIGHT.glow, 0.16)
 				end
 			end
 			local pitch = 0.95 + index * 0.035 -- climbs as it goes
