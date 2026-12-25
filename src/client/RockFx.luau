@@ -219,4 +219,136 @@ function RockFx.fracture(floor, radius, lasts)
 	end)
 end
 
+-- Put together ------------------------------------------------------------------------
+
+local function flat(direction, otherwise)
+	local way = direction * FLAT
+	return if way.Magnitude > 0.05 then way.Unit else otherwise
+end
+
+-- A few spikes that break out under one point.
+function RockFx.cluster(floor, height, way)
+	for index = 1, 3 do
+		local angle = index / 3 * math.pi * 2 + math.random()
+		local out = vec(math.cos(angle), 0, math.sin(angle))
+		RockFx.spike(floor + out * height * 0.2, height * (1.1 - 0.2 * index), height * 0.34, (out + way * 0.6).Unit, 0.3 + math.random() * 0.2, 0.55)
+	end
+end
+
+-- A blow that lands. The heavy ones break the ground open below it.
+function RockFx.hit(position, isHeavy, direction)
+	RockFx.debris(position, -direction * 0.5, if isHeavy then 9 else 4, if isHeavy then 0.8 else 0.45, if isHeavy then 26 else 17)
+	Glow.dust(position, if isHeavy then 9 else 3, if isHeavy then 4.4 else 2.4, 11)
+	Glow.halo(position, if isHeavy then 6 else 3, if isHeavy then 0.7 else 0.3, 0.18, ROCK.neon)
+	if not isHeavy then
+		return
+	end
+	Sfx.playAt("rockHeavy", position, 0.9)
+	CameraFx.shakeFrom(position, 0.4, 60)
+	local floor = RockFx.floor(position)
+	if floor and position.Y - floor.Y < 9 then
+		RockFx.fracture(floor, 7, 2.2)
+		RockFx.cluster(floor, 3.6, flat(direction, Vector3.zAxis))
+	end
+end
+
+--[[
+	A row of spikes that runs along the ground and gets taller, at speed studs a second.
+	met is how far along it there is an enemy, each of whom gets a bigger bunch of them.
+]]
+function RockFx.line(from, way, reach, speed, met)
+	local floor = RockFx.floor(from)
+	if not floor then
+		return
+	end
+	local across = way:Cross(UP)
+	local count = math.max(math.floor((reach - 2) / 2.5), 2)
+	for index = 1, count do
+		local share = index / count
+		local ahead = 2.4 + (reach - 2.4) * share
+		task.delay(ahead / speed, function()
+			local spot = floor + way * ahead
+			local side = if index % 2 == 0 then 1 else -1
+			local height = 1.5 + 3.4 * share
+			RockFx.spike(spot + across * side * (0.35 + share * 0.7), height, 0.8 + 0.75 * share, (way + across * side * 0.55).Unit, 0.32 + math.random() * 0.16, 0.5 + 0.2 * share)
+			if index % 2 == 0 then
+				RockFx.spike(spot - across * side * (1.1 + share * 0.8) - way * 0.8, height * 0.55, 0.6 + 0.4 * share, (way - across * side).Unit, 0.55, 0.45)
+				Glow.dust(spot, 4, 3 + 2 * share, 15, Vector2.new(60, 60))
+				RockFx.debris(spot + UP * 0.5, UP * 0.6, 2, 0.5, 18)
+			end
+		end)
+	end
+	for index, distance in met do
+		if index <= 5 then
+			task.delay(distance / speed, function()
+				RockFx.cluster(floor + way * distance, 6, way)
+				RockFx.debris(floor + way * distance + UP, UP * 0.9, 6, 0.8, 26)
+				CameraFx.shakeFrom(floor + way * distance, 0.3, 60)
+			end)
+		end
+	end
+	task.delay(reach / speed, function()
+		local spot = floor + way * reach
+		RockFx.fracture(spot, 8, 2)
+		RockFx.cluster(spot, 5.4, way)
+		Glow.ring(spot + UP * 0.4, 7, 1, 0.24, ROCK.neon)
+		Sfx.playAt("rockHeavy", spot, 0.8)
+	end)
+	CameraFx.shakeFrom(from, 0.28, 60)
+end
+
+-- The ground breaks open around a point, and rings of spikes run outwards from it.
+function RockFx.shockwave(position, radius)
+	local floor = RockFx.floor(position)
+	if not floor then
+		return
+	end
+	RockFx.fracture(floor, radius * 1.05, 3)
+	RockFx.debris(floor + UP, UP * 0.7, 14, 1.1, 30)
+	for wave, info in { { at = 0.5, count = 8, height = 0.27, lean = 0.45 }, { at = 0.86, count = 11, height = 0.17, lean = 0.7 } } do
+		task.delay((wave - 1) * 0.07, function()
+			local count = math.round(info.count * math.max(Quality.now.particles, 0.5))
+			for index = 1, count do
+				local angle = (index + wave * 0.5) / count * math.pi * 2 + (math.random() - 0.5) * 0.25
+				local out = vec(math.cos(angle), 0, math.sin(angle))
+				local height = math.max(radius * info.height, 1.8) * (0.75 + math.random() * 0.5)
+				RockFx.spike(floor + out * radius * info.at, height, height * 0.36, out, info.lean, 0.7)
+			end
+		end)
+	end
+	Glow.ring(floor + UP * 0.6, radius * 1.15, 2, 0.32, ROCK.neon)
+	for index = 1, 6 do
+		local angle = index / 6 * math.pi * 2
+		Glow.dust(floor + vec(math.cos(angle), 0.1, math.sin(angle)) * radius * 0.5, 5, 6, 18, Vector2.new(65, 65))
+	end
+	CameraFx.shakeFrom(position, math.clamp(radius * 0.06, 0.45, 1), 120)
+end
+
+-- Pieces tear loose all around someone and close in on goal, a point next to them. In first
+-- person they stay small and low, out of the player's face.
+function RockFx.gather(root, goal, seconds, isFirstPerson)
+	local feet = RockFx.floor(root.Position) or root.Position - UP * 3
+	RockFx.fracture(feet, 5, 1.2)
+	for index = 1, math.round(10 * math.max(Quality.now.particles, 0.4)) do
+		local shard = shards:take()
+		if not shard then
+			break
+		end
+		local angle = index / 10 * math.pi * 2 + math.random() * 0.5
+		local from = feet + vec(math.cos(angle), 0, math.sin(angle)) * (4 + math.random() * 2.5)
+		local size = (0.7 + math.random() * 0.9) * (if isFirstPerson then 0.55 else 1)
+		local turn = CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+		local height = (2.5 + math.random() * 2.5) * (if isFirstPerson then 0.4 else 1)
+		shard.Color, shard.Size = if index % 3 == 0 then OBSIDIAN else BASALT, vec(size * 0.6, size * 1.2, size * 0.6)
+		Frames.run(seconds, function(progress)
+			local rise = math.min(progress / 0.55, 1)
+			local close = math.clamp((progress - 0.55) / 0.45, 0, 1) ^ 2
+			local at = (from + UP * height * (1 - (1 - rise) ^ 2)):Lerp(root.Position + goal, close)
+			shard.CFrame = CFrame.new(at) * turn * CFrame.Angles(progress * 7, 0, progress * 4)
+		end, function()
+			hide(shard)
+		end)
+	end
+end
+
 return RockFx
