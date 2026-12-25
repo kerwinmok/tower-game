@@ -293,7 +293,7 @@ end
 
 function WorldFx.hitSpark(position, isHeavy, color)
 	Glow.sparks(position, color or rgb(255, 244, 214), if isHeavy then 26 else 12)
-	Glow.ring(position, if isHeavy then 6 else 3, if isHeavy then 0.7 else 0.4, 0.16, WHITE)
+	Glow.halo(position, if isHeavy then 5 else 2.6, if isHeavy then 0.5 else 0.25, 0.16, WHITE)
 	if isHeavy then
 		Glow.flash(position, rgb(255, 230, 180), 18, 4, 0.18)
 	end
@@ -305,6 +305,8 @@ local highlights = Pool.new(10, function()
 		DepthMode = Enum.HighlightDepthMode.Occluded, Enabled = false,
 	}, Glow.folder)
 end)
+
+local warnings = {} -- [model] = the warning that is showing
 
 --[[
 	Shows exactly where an enemy is about to hit, filling up until it does. The
@@ -363,7 +365,8 @@ function WorldFx.warn(model, shape, duration)
 		end
 	end
 
-	Frames.run(duration, function(progress)
+	local warning
+	warning = Frames.run(duration, function(progress)
 		if glow then
 			glow.FillTransparency = 1 - 0.55 * progress ^ 2
 		end
@@ -379,7 +382,18 @@ function WorldFx.warn(model, shape, duration)
 		for _, piece in pieces do
 			Glow.give(piece.part)
 		end
+		if warnings[model] == warning then
+			warnings[model] = nil
+		end
 	end)
+	warnings[model] = warning
+end
+
+-- An enemy was hit before it could strike.
+function WorldFx.unwarn(model)
+	if model and warnings[model] then
+		Frames.stop(warnings[model])
+	end
 end
 
 function WorldFx.levelUp(root)
