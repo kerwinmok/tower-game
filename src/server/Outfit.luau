@@ -33,22 +33,17 @@ local function putOn(folder, body, item, elementName)
 end
 
 --[[
-	Puts whatever the player wears on this body, replacing what was there. All of
+	Puts items = { [slot] = item } on a body, replacing what was there. All of
 	it goes in a folder called Gear, which says what is worn: { Hat = set number,
 	HatRarity = 1 to 5, Element = name, ... }. The first-person arms and GearFx read that.
 ]]
-function Outfit.dress(player, body)
-	local data = Profile.get(player)
-	if not data or not body or not Limbs.find(body, "Torso") then
-		return
-	end
+function Outfit.fit(body, items, elementName)
 	local folder = Instance.new("Folder")
 	folder.Name = "Gear"
-	local elementName = player:GetAttribute("Element")
 	folder:SetAttribute("Element", elementName)
 	local matching = 0
 	for _, slot in Gear.SLOTS do
-		local item = data.worn[slot] and Gear.find(data.bag, data.worn[slot])
+		local item = items[slot]
 		if item then
 			putOn(folder, body, item, elementName) -- waits here if the models are still loading
 			folder:SetAttribute(slot, item.set)
@@ -68,6 +63,19 @@ function Outfit.dress(player, body)
 	GearModel.hideCovered(body, function(slot)
 		return folder:GetAttribute(slot) ~= nil
 	end)
+end
+
+-- Puts whatever the player wears on this body.
+function Outfit.dress(player, body)
+	local data = Profile.get(player)
+	if not data or not body or not Limbs.find(body, "Torso") then
+		return
+	end
+	local items = {}
+	for _, slot in Gear.SLOTS do
+		items[slot] = data.worn[slot] and Gear.find(data.bag, data.worn[slot])
+	end
+	Outfit.fit(body, items, player:GetAttribute("Element"))
 end
 
 -- Lights the trim up in the colours of the element the player uses now.
