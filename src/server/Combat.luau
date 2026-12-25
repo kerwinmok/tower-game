@@ -5,14 +5,12 @@ local Workspace = game:GetService("Workspace")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Config = require(ReplicatedStorage.Shared.Config)
-local CutPlane = require(ReplicatedStorage.Shared.CutPlane)
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Abilities = require(script.Parent.Abilities)
 local Blast = require(script.Parent.Blast)
 local Broadcast = require(script.Parent.Broadcast)
-local Buildings = require(script.Parent.Buildings)
 local Chain = require(script.Parent.Chain)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
@@ -24,7 +22,6 @@ local Hits = require(script.Parent.Hits)
 local Mobs = require(script.Parent.Mobs)
 local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
-local Slicer = require(script.Parent.Slicer)
 local Steps = require(script.Parent.Steps)
 local Structure = require(script.Parent.Structure)
 local Style = require(script.Parent.Style)
@@ -97,84 +94,6 @@ Abilities.define("Punch", {
 				Structure.strike(hit.Instance, hit.Position, direction, Damage.toBuilding(player, "Fists", move.damage), splash, player, "Fist")
 			end
 		end
-	end,
-})
-
--- The first argument is which of the four swings it is. They take turns leaning
--- to either side, and the cut leans with them. Enemies feel every one of them, but
--- only so many a second are strong enough to cut through a building.
-Abilities.define("Slash", {
-	aims = true,
-	prepare = function(use)
-		local number = use.args[1]
-		use.swing = if type(number) == "number" then Weapons.Katana.swings[number] else nil
-		if not use.swing then
-			return "bad"
-		end
-		use.number, use.side = number, if number % 2 == 1 then -1 else 1
-		use.cooldown = use.swing.rest / Progression.stats(use.player).pace
-		return nil
-	end,
-	run = function(use)
-		local player, origin, direction, side = use.player, use.origin, use.direction, use.side
-		local stats, swing, record = Progression.stats(player), use.swing, use.record
-		record.swing = use.number
-		local impactAt = Config.Slash.ImpactAt / stats.pace
-		local report = { player = player, origin = origin, direction = direction, side = side, swing = use.number, pace = stats.pace }
-		local owned = Progression.owned(player)
-		local reach = Config.Slash.MobRange * stats.reach * (if Catalog.isEvolved(owned, "Katana") then 1.5 else 1)
-		local targets = Mobs.inFront(origin, direction, reach, 55)
-		for _, mob in targets do
-			local amount, isCrit = Damage.toMob(player, "Katana", Config.Slash.Damage * swing.power)
-			task.delay(impactAt, Mobs.hurt, mob, amount, direction * FLAT * swing.knock, player, { heavy = swing.isLast, crit = isCrit, track = "Katana" })
-			Vitals.gain(player, HIT_ENERGY)
-		end
-		if #targets > 0 then
-			Chain.add(player)
-		end
-
-		-- What the blade cuts clean through depends on Severing Slash.
-		local mostFloors = Catalog.cutsFloors(owned)
-		local mayCut = os.clock() > (record.cutsAt or 0)
-		local function cut()
-			record.cutsAt = os.clock() + Weapons.Katana.cutEvery / stats.pace * 0.9
-		end
-		local hit = findStructure(origin, direction * (Config.Slash.Range + 5))
-		if hit then
-			report.point = hit.Position
-			local normal = CutPlane.normalFromAim(direction, side)
-			local building = Buildings.ownerOf(hit.Instance)
-			local body = Collapse.bodyOf(hit.Instance)
-			if building and building.floors <= mostFloors and mayCut then
-				if Slicer.canCut(building) then
-					cut()
-					report.cut = Slicer.cutBuilding(building, hit.Position, normal, Config.Slash.ReleaseAt, player)
-				end
-			elseif body then
-				if mostFloors > 0 and mayCut and body.cuttable and not body.busy and body.building.cuts < Config.Slash.MaxCuts then
-					cut()
-					report.cut = Slicer.cutFalling(body, hit.Position, normal, player)
-				elseif not body.busy then
-					task.delay(impactAt, function()
-						if body.root.Parent then
-							Collapse.push(body, (direction + Vector3.yAxis * 0.35).Unit * Config.Slash.RubblePush)
-						end
-					end)
-				end
-			else
-				local cutsWalls = Catalog.rank(owned, "Severing") > 0
-				if hit.Distance < (if cutsWalls then Config.Slash.WallRange else reach) then
-					local move = (if cutsWalls then Config.Slash.WallDamage else Config.Slash.Damage) * swing.power
-					local splash = if cutsWalls then Config.Slash.WallSplash else nil
-					task.delay(impactAt, function()
-						if hit.Instance.Parent then
-							Structure.strike(hit.Instance, hit.Position, direction, Damage.toBuilding(player, "Katana", move), splash, player, "Katana")
-						end
-					end)
-				end
-			end
-		end
-		Broadcast.at(use.root.Position, "slash", report)
 	end,
 })
 

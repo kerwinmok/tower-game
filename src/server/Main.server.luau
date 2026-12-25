@@ -27,6 +27,8 @@ local Training = require(script.Parent.Training)
 local Vitals = require(script.Parent.Vitals)
 local Wallet = require(script.Parent.Wallet)
 require(script.Parent.Combat)
+require(script.Parent.Forms)
+require(script.Parent.Katana)
 require(script.Parent.Rings)
 
 local STOREY = 12
