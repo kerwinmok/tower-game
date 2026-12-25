@@ -2,9 +2,9 @@
 	What you see of yourself in first person: two armored gauntlets and whatever they hold.
 
 	Roblox hides your body in first person. These are a separate, smaller set of arms that
-	only exist on this screen, right in front of the camera. With fists, the katana and the
-	rings they follow the same animations as the real body. The bow has its own way of
-	being held, off to the right and below the crosshair.
+	only exist on this screen, right in front of the camera. In an attack they follow the
+	same animations as the real body. Between attacks a blade is held in both hands, up and
+	to the right where all of it shows, and so is the bow.
 
 	Everything is placed once a frame, after the camera and its effects.
 ]]
@@ -33,6 +33,8 @@ local vec = Vector3.new
 local METAL, MATT, NEON = Enum.Material.Metal, Enum.Material.SmoothPlastic, Enum.Material.Neon
 
 local SCALE = 0.52 -- compared with the real arms, which would fill the screen
+local BLADE = 0.6 -- the same for a sword, which would look thin at the size of the arms
+local FIST = 0.8 -- from the middle of an arm to what its hand holds
 local SLEEVE = 2 -- extra length behind a shoulder, so the end of an arm that reaches out is never in view
 local ATTACK_LIFT = 11 -- degrees; brings punches up to the crosshair
 local NORMAL_WIDTH = math.tan(math.rad(Config.View.FieldOfView) / 2)
@@ -44,20 +46,19 @@ end
 
 --[[
 	How each weapon is held: where the right shoulder is from the camera, how many degrees
-	further up the arms reach, and how each one moves aside between attacks. wrist bends the
-	sword hand, so its arm comes from below while the blade points ahead, and roll turns
-	the edge into view. drop keeps a left hand low that has nothing to do, and hasBoth
-	puts it on the handle too.
+	further up the arms reach, and how each one moves aside between attacks.
+
+	A blade has more. wrist bends the hand in an attack, so its arm comes from below while the
+	blade points ahead. elbow is the way each forearm runs from its hand, and behind how far
+	down the handle the left hand is.
 ]]
 local function aside(x, y, z, pitch, yaw)
 	return CFrame.new(x, y, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), 0)
 end
 local HOLDS = {
 	Fists = { at = vec(0.6, -1, -0.8), lift = 26, right = aside(0.46, 0.1, -0.2, 0, 0), left = aside(-0.52, -0.2, -0.2, 0, 0) },
-	-- The blade stays below the crosshair, and to the right of it.
-	Katana = { at = vec(0.7, -0.8, -0.8), lift = 4, wrist = 42, drop = 0.55, roll = math.rad(-52), right = aside(0.46, 0.13, -0.2, -14, -16), left = aside(-0.5, 0, -0.2, 0, 0) },
-	-- The same with a longer blade, and the left hand on the handle behind the right one.
-	RingBlade = { at = vec(0.6, -0.86, -0.9), lift = 4, wrist = 42, roll = math.rad(-58), hasBoth = true, right = aside(0.34, 0.06, -0.24, -18, -10), left = aside(0, 0, 0, 0, 0) },
+	Katana = { at = vec(0.7, -0.8, -0.8), lift = 4, wrist = 42, right = CFrame.identity, left = CFrame.identity, behind = 0.5, elbow = vec(0.62, -0.62, 0.5), leftElbow = vec(-0.5, -0.8, 0.42) },
+	RingBlade = { at = vec(0.6, -0.86, -0.9), lift = 4, wrist = 42, right = CFrame.identity, left = CFrame.identity, behind = 0.62, elbow = vec(0.62, -0.62, 0.5), leftElbow = vec(-0.5, -0.8, 0.42) },
 	Rings = { at = vec(0.62, -0.98, -0.86), lift = 27, right = aside(0.34, 0.3, -0.24, 10, 5), left = aside(-0.48, -0.1, -0.2, 0, -4) },
 }
 HOLDS.Bow = HOLDS.Fists -- for the right hand, when it throws or casts something
@@ -80,40 +81,43 @@ local IDLE_HAND = vec(0.98, -0.84, -0.9) -- the right one, with nothing drawn
 	A gauntlet, drawn around an arm that hangs down: the fist at -Y, and -Z on top once it
 	is raised. Shape, size, place, colour, material. bulk marks armor, which each set makes
 	thicker or thinner. The left arm is a mirror image.
+
+	It is as blocky as the body it belongs to: the same width all the way along, and half as
+	wide as it is long, like any arm of six blocks.
 ]]
+local WIDE = 0.86
 local GAUNTLET = {
-	-- The hand: a palm, four curled fingers and a thumb, with plates over the knuckles.
-	{ "octo", vec(0.42, 0.34, 0.34), CFrame.new(0, -0.76, 0), "suit", MATT },
-	{ "block", vec(0.095, 0.17, 0.21), CFrame.new(-0.155, -0.965, 0.03), "suit", MATT },
-	{ "block", vec(0.095, 0.19, 0.22), CFrame.new(-0.052, -0.975, 0.03), "suit", MATT },
-	{ "block", vec(0.095, 0.18, 0.22), CFrame.new(0.052, -0.97, 0.03), "suit", MATT },
-	{ "block", vec(0.09, 0.15, 0.2), CFrame.new(0.153, -0.955, 0.03), "suit", MATT },
-	{ "block", vec(0.1, 0.24, 0.12), CFrame.new(-0.235, -0.82, 0.04) * turn(0, 0, 14), "suit", MATT },
-	{ "octo", vec(0.4, 0.26, 0.1), CFrame.new(0, -0.76, -0.19) * turn(6, 0, 0), "plate", MATT, bulk = true },
-	{ "block", vec(0.36, 0.09, 0.12), CFrame.new(0, -0.93, -0.13) * turn(28, 0, 0), "light", METAL, bulk = true },
-	-- The wrist.
-	{ "octo", vec(0.46, 0.1, 0.46), CFrame.new(0, -0.55, 0), "accent", METAL, bulk = true },
-	{ "octo", vec(0.43, 0.035, 0.43), CFrame.new(0, -0.605, 0), "trim", NEON, bulk = true },
-	-- The forearm: a shell that widens to the elbow, a raised plate on top with a lit seam, and
-	-- a smaller plate on the outside.
-	{ "taper", vec(0.6, 0.92, 0.6), CFrame.new(0, -0.05, 0), "plate", MATT, bulk = true },
-	{ "octo", vec(0.36, 0.66, 0.12), CFrame.new(0, -0.02, -0.285) * turn(-5, 0, 0), "light", METAL, bulk = true },
-	{ "block", vec(0.028, 0.42, 0.03), CFrame.new(0, -0.02, -0.35) * turn(-5, 0, 0), "trim", NEON, bulk = true },
-	{ "octo", vec(0.1, 0.5, 0.32), CFrame.new(0.285, 0.06, 0) * turn(0, 0, 5), "light", METAL, bulk = true },
-	{ "octo", vec(0.66, 0.12, 0.66), CFrame.new(0, 0.43, 0), "accent", METAL, bulk = true },
+	-- The forearm, its lit seam, and a band at each end.
+	{ "octo", vec(WIDE, 1.04, WIDE), CFrame.new(0, 0.06, 0), "plate", MATT, bulk = true },
+	{ "octo", vec(WIDE + 0.08, 0.17, WIDE + 0.08), CFrame.new(0, -0.36, 0), "accent", METAL, bulk = true },
+	{ "octo", vec(WIDE + 0.03, 0.04, WIDE + 0.03), CFrame.new(0, -0.24, 0), "trim", NEON, bulk = true },
+	{ "octo", vec(WIDE + 0.08, 0.17, WIDE + 0.08), CFrame.new(0, 0.52, 0), "accent", METAL, bulk = true },
+	-- One thick plate on top, and one on the outside.
+	{ "block", vec(0.56, 0.56, 0.12), CFrame.new(0, 0.12, -WIDE / 2 - 0.02), "light", METAL, bulk = true },
+	{ "block", vec(0.12, 0.56, 0.5), CFrame.new(WIDE / 2 + 0.02, 0.12, 0), "light", METAL, bulk = true },
 }
+-- The fist: one block, closed around whatever runs along Z, with a plate on the back of it.
+-- An empty fist is the same one with its back turned up.
+local HAND = {
+	{ "block", vec(WIDE - 0.1, 0.12, WIDE - 0.1), CFrame.new(0, -0.49, 0), "suit", MATT },
+	{ "octo", vec(WIDE, 0.52, WIDE), CFrame.new(0, -0.79, 0), "suit", MATT },
+	{ "block", vec(0.12, 0.34, 0.6), CFrame.new(WIDE / 2, -0.76, 0), "plate", MATT },
+	{ "block", vec(0.6, 0.1, 0.66), CFrame.new(0.06, -1.04, 0), "light", METAL },
+}
+local KNUCKLES = 4 -- which piece of the hand its trail comes from
+local UPTURNED = turn(0, 90, 0)
 -- What only one set has.
 local EXTRAS = {
 	Alley = { -- a fin along the outside, like a folded blade
-		{ "wedge", vec(0.05, 0.3, 0.62), CFrame.new(0.36, 0.02, 0) * turn(90, 0, 0), "accent", METAL, bulk = true },
+		{ "wedge", vec(0.07, 0.36, 0.8), CFrame.new(0.56, 0.1, 0) * turn(90, 0, 0), "accent", METAL, bulk = true },
 	},
 	Lantern = { -- a second layer of plate, and a collar of brass
-		{ "taper", vec(0.7, 0.42, 0.68), CFrame.new(0, 0.2, -0.03), "plate", MATT, bulk = true },
-		{ "octo", vec(0.62, 0.05, 0.62), CFrame.new(0, -0.04, -0.01), "accent", METAL, bulk = true },
+		{ "octo", vec(0.98, 0.36, 0.98), CFrame.new(0, 0.3, 0), "plate", MATT, bulk = true },
+		{ "octo", vec(0.94, 0.05, 0.94), CFrame.new(0, 0.09, 0), "accent", METAL, bulk = true },
 	},
 	Railbreaker = { -- a piston down each side
-		{ "rod", vec(0.62, 0.09, 0.09), CFrame.new(0.2, -0.02, -0.27) * turn(0, 0, 90), "accent", METAL, bulk = true },
-		{ "rod", vec(0.62, 0.09, 0.09), CFrame.new(-0.2, -0.02, -0.27) * turn(0, 0, 90), "accent", METAL, bulk = true },
+		{ "rod", vec(0.8, 0.13, 0.13), CFrame.new(0.36, 0.08, -0.43) * turn(0, 0, 90), "accent", METAL, bulk = true },
+		{ "rod", vec(0.8, 0.13, 0.13), CFrame.new(-0.36, 0.08, -0.43) * turn(0, 0, 90), "accent", METAL, bulk = true },
 	},
 }
 
