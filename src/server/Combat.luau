@@ -13,6 +13,7 @@ local Abilities = require(script.Parent.Abilities)
 local Blast = require(script.Parent.Blast)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
+local Chain = require(script.Parent.Chain)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
 local Damage = require(script.Parent.Damage)
@@ -24,6 +25,7 @@ local Mobs = require(script.Parent.Mobs)
 local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
 local Slicer = require(script.Parent.Slicer)
+local Steps = require(script.Parent.Steps)
 local Structure = require(script.Parent.Structure)
 local Style = require(script.Parent.Style)
 local Training = require(script.Parent.Training)
@@ -52,31 +54,11 @@ end
 Abilities.define("Punch", {
 	aims = true,
 	prepare = function(use)
-		local fists, record = Weapons.Fists, use.record
-		local pace = Progression.stats(use.player).pace
-		local step = use.args[1]
-		if not punchMove(step) then
-			return "bad"
-		end
-		local now = os.clock()
-		-- One early punch is network jitter; the debt carries over, so a stream of
-		-- them is never faster than the animations allow.
-		local nextPunch = record.nextPunch or 0
-		if now < nextPunch - GRACE then
-			return "cooldown"
-		elseif step == 0 and now - (record.punchedAt or 0) < fists.chargeAfter + fists.chargeTime * 0.6 / pace then
-			return "cooldown"
-		elseif step > 1 and step ~= (record.step or 0) + 1 then
-			step = 1 -- skipped ahead in the combo
-		end
-		record.punchedAt, record.step = now, step % #fists.combo
-		record.nextPunch = math.max(now, nextPunch) + punchMove(step).duration * 0.95 / pace
-		use.step = step
-		return nil
+		return Steps.take(use, Weapons.Fists)
 	end,
 	run = function(use)
-		local player, step, direction = use.player, use.step, use.direction
-		local move, stats = punchMove(step), Progression.stats(player)
+		local player, step, move, direction = use.player, use.step, use.move, use.direction
+		local stats = Progression.stats(player)
 		local reach = Weapons.Fists.range * stats.reach + 1
 		local anim = if step == #Weapons.Fists.combo then Elements.of(Progression.element(player)).finisher else move.anim
 		Broadcast.at(use.root.Position, "punch", player, anim, stats.pace)
@@ -87,7 +69,9 @@ Abilities.define("Punch", {
 			Mobs.hurt(targets[index], amount, push, player, { heavy = step == 0 or step == 4, crit = isCrit, track = "Fist" })
 			Vitals.gain(player, HIT_ENERGY)
 		end
-		if #targets == 0 then
+		if #targets > 0 then
+			Chain.add(player)
+		else
 			local hit = findStructure(use.origin, direction * reach)
 			if hit then
 				local splash = move.splash and (if Progression.isEvolved(player, "Fists") then move.evolvedSplash else move.splash)
@@ -98,28 +82,32 @@ Abilities.define("Punch", {
 })
 
 -- The first argument is which of the four swings it is. They take turns leaning
--- to either side, and the cut leans with them.
+-- to either side, and the cut leans with them. Enemies feel every one of them, but
+-- only so many a second are strong enough to cut through a building.
 Abilities.define("Slash", {
 	aims = true,
 	prepare = function(use)
-		use.swing = use.args[1]
-		if type(use.swing) ~= "number" or not Weapons.Katana.swings[use.swing] then
+		local number = use.args[1]
+		use.swing = if type(number) == "number" then Weapons.Katana.swings[number] else nil
+		if not use.swing then
 			return "bad"
 		end
-		use.side = if use.swing % 2 == 1 then -1 else 1
-		use.cooldown /= Progression.stats(use.player).pace
+		use.number, use.side = number, if number % 2 == 1 then -1 else 1
+		use.cooldown = use.swing.rest / Progression.stats(use.player).pace
 		return nil
 	end,
 	run = function(use)
 		local player, origin, direction, side = use.player, use.origin, use.direction, use.side
-		local stats = Progression.stats(player)
+		local stats, swing, record = Progression.stats(player), use.swing, use.record
+		record.swing = use.number
 		local impactAt = Config.Slash.ImpactAt / stats.pace
-		local report = { player = player, origin = origin, direction = direction, side = side, swing = use.swing, pace = stats.pace }
+		local report = { player = player, origin = origin, direction = direction, side = side, swing = use.number, pace = stats.pace }
 		local owned = Progression.owned(player)
 		local reach = Config.Slash.MobRange * stats.reach * (if Catalog.isEvolved(owned, "Katana") then 1.5 else 1)
-		for _, mob in Mobs.inFront(origin, direction, reach, 55) do
-			local amount, isCrit = Damage.toMob(player, "Katana", Config.Slash.Damage)
-			task.delay(impactAt, Mobs.hurt, mob, amount, direction * FLAT * 34, player, { heavy = true, crit = isCrit, track = "Katana" })
+		local targets = Mobs.inFront(origin, direction, reach, 55)
+		for _, mob in targets do
+			local amount, isCrit = Damage.toMob(player, "Katana", Config.Slash.Damage * swing.power)
+			task.delay(impactAt, Mobs.hurt, mob, amount, direction * FLAT * swing.knock, player, { heavy = swing.isLast, crit = isCrit, track = "Katana" })
 			Vitals.gain(player, HIT_ENERGY)
 		end
 
@@ -131,27 +119,36 @@ Abilities.define("Slash", {
 			local normal = CutPlane.normalFromAim(direction, side)
 			local building = Buildings.ownerOf(hit.Instance)
 			local body = Collapse.bodyOf(hit.Instance)
-			if building and building.floors <= mostFloors then
+			if building and building.floors <= mostFloors and mayCut then
 				if Slicer.canCut(building) then
 					report.cut = Slicer.cutBuilding(building, hit.Position, normal, Config.Slash.ReleaseAt, player)
 				end
 			elseif body then
-				if mostFloors > 0 and body.cuttable and not body.busy and body.building.cuts < Config.Slash.MaxCuts then
+				if mostFloors > 0 and mayCut and body.cuttable and not body.busy and body.building.cuts < Config.Slash.MaxCuts then
+					cut()
 					report.cut = Slicer.cutFalling(body, hit.Position, normal, player)
 				elseif not body.busy then
 					task.delay(impactAt, function()
 						if body.root.Parent then
+		if #targets > 0 then
+			Chain.add(player)
+		end
 							Collapse.push(body, (direction + Vector3.yAxis * 0.35).Unit * Config.Slash.RubblePush)
 						end
 					end)
+		local mayCut = os.clock() > (record.cutsAt or 0)
+		local function cut()
+			record.cutsAt = os.clock() + Weapons.Katana.cutEvery / stats.pace * 0.9
+		end
 				end
 			else
 				local cutsWalls = Catalog.rank(owned, "Severing") > 0
 				if hit.Distance < (if cutsWalls then Config.Slash.WallRange else reach) then
-					local move = if cutsWalls then Config.Slash.WallDamage else Config.Slash.Damage
+					local move = (if cutsWalls then Config.Slash.WallDamage else Config.Slash.Damage) * swing.power
 					local splash = if cutsWalls then Config.Slash.WallSplash else nil
 					task.delay(impactAt, function()
 						if hit.Instance.Parent then
+					cut()
 							Structure.strike(hit.Instance, hit.Position, direction, Damage.toBuilding(player, "Katana", move), splash, player, "Katana")
 						end
 					end)
@@ -185,6 +182,8 @@ local function shockwave(use, position, radius, damage)
 	Collapse.shockwave(position, radius, Config.Slam.PushSpeed)
 	Blast(player, position, radius, { damage = damage, falloff = 0.5, push = 40, lift = 30, skill = "Slam", track = "Fist" })
 	Structure.strike(use.root, position + Vector3.yAxis * 2, Vector3.yAxis, Damage.toBuilding(player, "Fists", damage, "Slam"), radius * 0.45, player, "Fist")
+		Chain.spend(use)
+		use.record.slamPower = use.power
 end
 
 Abilities.define("SlamLand", {
@@ -201,11 +200,11 @@ Abilities.define("SlamLand", {
 		local position = use.root.Position - Vector3.yAxis * 3
 		local radius = Catalog.slamRadius(Progression.owned(player))
 		Broadcast.at(position, "slam", player, position, radius)
-		shockwave(use, position, radius, Config.Slam.Damage)
+		shockwave(use, position, radius, damage)
 		if Progression.isEvolved(player, "Slam") then
 			task.wait(Config.Slam.SecondAfter)
 			Broadcast.at(position, "slam", false, position, radius * 1.4)
-			shockwave(use, position, radius * 1.4, Config.Slam.Damage * 0.6)
+			shockwave(use, position, radius * 1.4, damage * 0.6)
 		end
 	end,
 })
@@ -219,6 +218,7 @@ Abilities.define("Dash", {
 		local name = Dashes.idOf(data.dash, data.element)
 		local dash = Dashes.of(name, Progression.isEvolved(use.player, name))
 		local direction = use.args[1]
+		local damage = Config.Slam.Damage * (use.record.slamPower or 1)
 		if use.args[2] ~= name or not Hits.isVector(direction) or (direction * FLAT).Magnitude < 0.5 then
 			return "bad"
 		end
