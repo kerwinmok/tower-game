@@ -201,20 +201,15 @@ local function beam(shot)
 	local spec, element = shot.spec, shot.element
 	local reach = shot.reachSeen or spec.reach
 	local to = shot.origin + shot.direction * reach
-	local along = to - shot.muzzle
-	local thick = if spec.isHeavy then 0.5 elseif spec.isBasic then 0.26 else 0.2
-	Glow.streak(shot.muzzle + along / 2, along, along.Magnitude, thick, 0.05, element.neon)
-	Glow.streak(shot.muzzle + along / 2, along, along.Magnitude, thick * 0.42, 0.1, element.pale)
-	if spec.isHeavy then
-		for index = 1, math.min(math.floor(reach / 22), 5) do
-			hoop(shot.muzzle + along.Unit * index * 22, along, 3 + index * 0.4, 0.22, 0.2 + index * 0.03, if index % 2 == 0 then element.accent else element.neon)
-		end
-	end
+	LightFx.spear(shot.muzzle, to, {
+		size = if spec.isHeavy then 6 elseif spec.isBasic then 3.4 else 2.6, fly = 0.05, hold = 0.09, lines = if spec.isHeavy then 7 else 3,
+		ring = if spec.isHeavy then 4.4 elseif spec.isBasic then 1.8 else nil, apart = if spec.isHeavy then 18 else 30,
+	})
 	local met = Combo.onLine(shot.origin, shot.direction, reach, spec.width)
 	for index, mob in met do
 		if index <= math.min(spec.pierces or 1, MOST_HITS) then
 			ElementFx.hit(mob.position, element, spec.isHeavy, shot.direction)
-			hoop(mob.position, shot.direction, 4, 0.3, 0.18, element.accent)
+			LightFx.halo(mob.position, shot.direction, 3.4, 0.18, 0.24, spec.isHeavy)
 			if shot.isMine and index <= 2 then
 				felt(mob.position, element, spec.isHeavy)
 			end
@@ -224,7 +219,7 @@ local function beam(shot)
 		Combo.landed()
 	end
 	Glow.motes(to, element.pale, 9, 0.6, 18)
-	Glow.flash(to, element.color, 18, 4, 0.14)
+	Glow.flash(to, element.glow, 18, 4, 0.14)
 end
 
 local kinds = { beam = beam, arrow = fly, shard = fly }
@@ -240,7 +235,7 @@ function ArrowFx.release(muzzle, direction, element, charge)
 		hoop(muzzle + direction * 8, direction, 2.4 * charge, 0.16, 0.22, element.neon)
 		Glow.sparks(muzzle + direction * 2, element.pale, 8)
 	end
-	Glow.flash(muzzle, element.color, 10 + 14 * charge, 2 + 3 * charge, 0.12)
+	Glow.flash(muzzle, element.glow, 10 + 14 * charge, 2 + 3 * charge, 0.12)
 end
 
 -- One arrow falling to a point.
@@ -248,17 +243,19 @@ local function fall(element, at, seconds, onLand)
 	local item = take(element, true)
 	local from = at + UP * SKY + vec(math.random(-7, 7), 0, math.random(-7, 7))
 	local way = (at - from)
-	if item then
-		place(item, from, way)
-		item.trail:Clear()
-		item.trail.Enabled = true
+	if element.name == "Light" and item then -- a spear out of the sky
+		giveBack(item)
+		item = nil
+		LightFx.spear(from, at, { size = 4.6, fly = seconds, hold = 0.12, ring = 2.6, apart = 24, lines = 3 })
 	end
 	Frames.run(seconds, function(progress)
 		if item then
 			place(item, from + way * progress, way)
 		end
 	end, function()
-		if item then
+		if item and item.boulder then
+			item.boulder:smash(UP)
+		elseif item then
 			giveBack(item)
 		end
 		onLand()
@@ -290,11 +287,11 @@ function ArrowFx.rain(element, change, centre, seed, more, isMine)
 					ElementFx.burst("Fire", at + UP, change.radius)
 				elseif element.name == "Rock" then
 					ElementFx.hit(at + UP * 0.5, element, true, -UP)
-					Glow.ring(at + UP * 0.4, change.radius, 0.9, 0.22, element.neon)
-					Glow.dust(at, 5, 4, 14, Vector2.new(70, 70))
+					Glow.ring(at + UP * 0.4, change.radius, 0.5, 0.22, element.pale)
+					RockFx.dust(at, 6, 4.5, 14, Vector2.new(70, 70))
 				else
 					ElementFx.hit(at + UP * 0.5, element, false, -UP)
-					Glow.ring(at + UP * 0.4, change.radius, 0.5, 0.2, element.neon)
+					Glow.ring(at + UP * 0.4, change.radius, 0.3, 0.2, element.glow)
 				end
 				Sfx.playAt("bowRainHit", at, 0.8, 0.9 + math.random() * 0.25)
 				CameraFx.shakeFrom(at, if element.name == "Rock" then 0.3 else 0.16, 80)
@@ -312,23 +309,43 @@ end
 -- Last Horizon: one arrow as long as a truck, straight through everything.
 function ArrowFx.horizon(element, muzzle, origin, direction, tuning)
 	local reach = tuning.reach
+	local seconds = reach / tuning.speed
+	local isLight, isRock = element.name == "Light", element.name == "Rock"
+	local boulder = isRock and RockFx.boulder(tuning.width * 1.7)
+	if isLight then
+		LightFx.spear(muzzle, origin + direction * reach, { size = tuning.width * 2.4, fly = seconds, hold = 0.2, ring = tuning.width * 1.9, apart = 34, lines = 8 })
+	elseif boulder then
+		Frames.run(seconds, function(progress)
+			boulder:move(muzzle:Lerp(origin + direction * reach, progress), direction)
+		end, function()
+			boulder:smash(direction)
+		end)
+	end
 	local spots = math.floor(reach / 30)
 	for index = 0, spots do
 		task.delay(index * 30 / tuning.speed, function()
 			local at = origin + direction * (index * 30 + 8)
-			hoop(at, direction, tuning.width * 1.5, 0.9, 0.42, if index % 2 == 0 then element.neon else element.accent)
-			Glow.streak(at, direction, 44, tuning.width * 0.16, 0.14, element.pale)
-			Glow.streak(at, direction, 44, tuning.width * 0.34, 0.06, element.neon)
+			if not isLight then -- which has rings of its own
+				hoop(at, direction, tuning.width * 1.5, 0.9, 0.42, if index % 2 == 0 then element.neon else element.accent)
+			end
+			if isRock then
+				RockFx.dust(at, 9, tuning.width * 1.1, 22)
+			else
+				Glow.streak(at, direction, 44, tuning.width * 0.16, 0.14, element.pale)
+				Glow.streak(at, direction, 44, tuning.width * 0.34, 0.06, element.neon)
+			end
 			CameraFx.shakeFrom(at, 0.5, 160)
 			if index % 3 == 0 then
-				Glow.flash(at, element.color, 50, 7, 0.3)
+				Glow.flash(at, element.glow, 50, 7, 0.3)
 			end
 			if element.name == "Fire" then
 				ElementFx.burst("Fire", at, 9)
 			end
 		end)
 	end
-	Glow.streak(muzzle + direction * reach / 2, direction, reach, 0.6, 0.3, rgb(255, 255, 255))
+	if not isRock then
+		Glow.streak(muzzle + direction * reach / 2, direction, reach, 0.6, 0.3, rgb(255, 255, 255))
+	end
 end
 
 return ArrowFx
