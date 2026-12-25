@@ -1,34 +1,52 @@
--- The main menu: a panel with a tab for each page.
+--[[
+	The menu over the game: three sections along the top, the pages of the open one down the
+	side, and the page itself. Pages are added with Menu.addPage and know nothing about it.
+]]
+
+local TweenService = game:GetService("TweenService")
 
 local ActionState = require(script.Parent.ActionState)
 local Keybinds = require(script.Parent.Keybinds)
 local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
+local create = require(script.Parent.Create)
 
-local SIZE = Vector2.new(940, 600)
+local SIZE = Vector2.new(1190, 700)
+local TOP, SIDE = 68, 212
+local LEFT = Enum.TextXAlignment.Left
 
 local Menu = {}
 
-local panel, tabs, body
-local pages = {} -- in the order they were added
+local gui, scrim, panel, scale, rail, body, tabs, balance
+local sections = {} -- in the order they were added: { name, tab, mark, pages, last }
+local pages = {}
 local showing
 
 local function show(page)
 	showing = page
-	for _, other in pages do
-		other.frame.Visible = other == page
-		other.tab.BackgroundColor3 = if other == page then Ui.RAISED else Ui.DARK
-		other.tab.TextColor3 = if other == page then Ui.WHITE else Ui.SOFT
-		other.mark.Visible = other == page
+	page.section.last = page
+	for _, section in sections do
+		local isOpen = section == page.section
+		section.tab.TextColor3 = if isOpen then Ui.WHITE else Ui.SOFT
+		section.mark.Visible = isOpen
+		section.rail.Visible = isOpen
 	end
+	for _, other in pages do
+		local isOpen = other == page
+		other.frame.Visible = isOpen
+		other.tab.BackgroundTransparency = if isOpen then 0 else 1
+		other.tab.TextColor3 = if isOpen then Ui.WHITE else Ui.SOFT
+		other.mark.Visible = isOpen
+	end
+	balance()
 	if page.refresh then
 		page.refresh()
 	end
 end
 
 local function close()
-	if panel.Visible then
-		panel.Visible = false
+	if gui.Enabled then
+		gui.Enabled = false
 		if showing and showing.hidden then
 			showing.hidden()
 		end
@@ -36,22 +54,23 @@ local function close()
 	end
 end
 
+-- Opens a page by its name, or whichever was open last.
 function Menu.open(name)
 	if ActionState.isHeld() then
 		return
 	end
-	local page = pages[1]
+	local page = showing or pages[1]
 	for _, other in pages do
 		if other.name == name then
 			page = other
 		end
 	end
-	if not name and showing then
-		page = showing
-	end
 	Ui.closeAll()
 	Sfx.play("button", 1, 0.85)
-	panel.Visible = true
+	gui.Enabled = true
+	scale.Scale, scrim.BackgroundTransparency = 0.97, 1
+	TweenService:Create(scale, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scrim, TweenInfo.new(0.16), { BackgroundTransparency = 0.4 }):Play()
 	show(page)
 	Ui.opened("menu", close, page.tab)
 end
@@ -59,25 +78,50 @@ end
 function Menu.toggle()
 	if Keybinds.isListening() then
 		return
-	elseif panel.Visible then
+	elseif gui.Enabled then
 		close()
 	else
 		Menu.open()
 	end
 end
 
+local function sectionOf(name)
+	for _, section in sections do
+		if section.name == name then
+			return section
+		end
+	end
+	local tab = Ui.button({ Name = name, LayoutOrder = #sections + 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, Font = Ui.HEAD, TextSize = 15, Text = string.upper(name) }, tabs)
+	create("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, tab)
+	local list = Ui.frame({ Name = name, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, rail)
+	Ui.list(list, 4)
+	local section = {
+		name = name, tab = tab, rail = list,
+		mark = Ui.frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 16, 0, 3), BackgroundColor3 = Ui.BLUE, Visible = false }, tab),
+	}
+	table.insert(sections, section)
+	tab.Activated:Connect(function()
+		Sfx.play("button")
+		show(section.last)
+	end)
+	return section
+end
+
 --[[
 	build(frame) fills the page and returns functions: refresh, called when it is
 	shown, and hidden, called when the menu closes. Both are optional.
 ]]
-function Menu.addPage(name, title, build)
+function Menu.addPage(sectionName, name, title, build)
+	local section = sectionOf(sectionName)
 	local frame = Ui.frame({ Name = name, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, body)
 	local tab = Ui.button({
-		Name = name, LayoutOrder = #pages + 1, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = Ui.DARK, Text = title, TextSize = 16,
-	}, tabs)
-	local mark = Ui.frame({ Size = UDim2.new(0, 4, 0.6, 0), Position = UDim2.fromScale(0, 0.2), BackgroundColor3 = Ui.BLUE, Visible = false }, tab)
+		Name = name, LayoutOrder = #pages + 1, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Ui.RAISED, Text = title, TextSize = 17, TextXAlignment = LEFT,
+	}, section.rail)
+	create("UIPadding", { PaddingLeft = UDim.new(0, 18) }, tab)
+	local mark = Ui.frame({ Position = UDim2.fromOffset(-18, 0), Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = Ui.BLUE, Visible = false }, tab)
 	local actions = build(frame) or {}
-	local page = { name = name, frame = frame, tab = tab, mark = mark, refresh = actions.refresh, hidden = actions.hidden }
+	local page = { name = name, section = section, frame = frame, tab = tab, mark = mark, refresh = actions.refresh, hidden = actions.hidden }
+	section.last = section.last or page
 	table.insert(pages, page)
 	tab.Activated:Connect(function()
 		Sfx.play("button")
@@ -86,25 +130,38 @@ function Menu.addPage(name, title, build)
 end
 
 function Menu.refresh()
-	if panel.Visible and showing and showing.refresh then
-		showing.refresh()
+	if gui.Enabled and showing then
+		balance()
+		if showing.refresh then
+			showing.refresh()
+		end
 	end
 end
 
 function Menu.start()
-	local gui = Ui.screen("Menu", 20)
-	panel = Ui.rounded(Ui.frame({
-		Name = "Panel", AnchorPoint = Ui.CENTRE, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(SIZE.X, SIZE.Y),
-		BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.04, Visible = false, Active = true,
-	}, gui), 16)
-	Ui.stroke(panel, Ui.GREY)
-	local side = Ui.frame({ Position = UDim2.fromOffset(16, 16), Size = UDim2.new(0, 170, 1, -32), BackgroundTransparency = 1 }, panel)
-	Ui.label({ Size = UDim2.new(1, 0, 0, 40), Font = Enum.Font.GothamBlack, TextSize = 24, Text = "THE SPIRE", TextXAlignment = Enum.TextXAlignment.Left }, side)
-	tabs = Ui.frame({ Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 1, -110), BackgroundTransparency = 1 }, side)
-	Ui.list(tabs, 6)
-	local closeButton = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 42), Text = "Close" }, side)
+	gui = Ui.screen("Menu", 20)
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Enabled = false
+	scrim = Ui.frame({ Name = "Scrim", AnchorPoint = Ui.CENTRE, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(3, 3), BackgroundColor3 = Color3.fromRGB(4, 5, 7), BackgroundTransparency = 0.4, Active = true }, gui)
+	local line
+	panel, line = Ui.plate({
+		Name = "Panel", AnchorPoint = Ui.CENTRE, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(SIZE.X, SIZE.Y), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.03, Active = true,
+	}, 34, gui)
+	line(Ui.GREY)
+	scale = create("UIScale", {}, panel)
+
+	local top = Ui.frame({ Name = "Top", Size = UDim2.new(1, 0, 0, TOP), BackgroundTransparency = 1 }, panel)
+	Ui.frame({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Ui.GREY }, top)
+	Ui.label({ Position = UDim2.fromOffset(28, 0), Size = UDim2.new(0, 180, 1, 0), Font = Ui.HEAD, TextSize = 20, TextXAlignment = LEFT, Text = "THE SPIRE" }, top)
+	tabs = Ui.frame({ Name = "Sections", Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE - 300, 1, 0), BackgroundTransparency = 1 }, top)
+	Ui.list(tabs, 8, { FillDirection = Enum.FillDirection.Horizontal })
+	balance = Ui.balance({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.5, 0) }, top)
+	local closeButton = Ui.button({ Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(44, 34), TextSize = 18, Text = "X" }, top)
 	closeButton.Activated:Connect(close)
-	body = Ui.rounded(Ui.frame({ Position = UDim2.fromOffset(202, 16), Size = UDim2.new(1, -218, 1, -32), BackgroundColor3 = Ui.PANEL }, panel), 12)
+
+	rail = Ui.frame({ Name = "Pages", Position = UDim2.fromOffset(16, TOP + 18), Size = UDim2.new(0, SIDE - 32, 1, -TOP - 36), BackgroundTransparency = 1 }, panel)
+	Ui.frame({ Position = UDim2.fromOffset(SIDE, TOP), Size = UDim2.new(0, 1, 1, -TOP), BackgroundColor3 = Ui.GREY, BackgroundTransparency = 0.4 }, panel)
+	body = Ui.frame({ Name = "Body", Position = UDim2.fromOffset(SIDE + 10, TOP + 10), Size = UDim2.new(1, -SIDE - 26, 1, -TOP - 24), BackgroundTransparency = 1 }, panel)
 
 	Keybinds.actions.Menu.Pressed:Connect(Menu.toggle)
 	ActionState.onReset(close)
