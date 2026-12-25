@@ -126,7 +126,8 @@ return function(frame)
 	local function refreshKeys()
 		for action, pair in buttons do
 			for device, button in pair do
-				button.Text = Keybinds.nameOf(Keybinds.keyOf(action, device))
+				local name = Keybinds.nameOf(Keybinds.keyOf(action, device))
+				button.Text = if name == "" then "None" else name
 				button.BackgroundColor3 = Ui.RAISED
 			end
 		end

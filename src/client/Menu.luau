@@ -2,6 +2,7 @@
 
 local ActionState = require(script.Parent.ActionState)
 local Keybinds = require(script.Parent.Keybinds)
+local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
 
 local SIZE = Vector2.new(940, 600)
@@ -49,6 +50,7 @@ function Menu.open(name)
 		page = showing
 	end
 	Ui.closeAll()
+	Sfx.play("button", 1, 0.85)
 	panel.Visible = true
 	show(page)
 	Ui.opened("menu", close, page.tab)
@@ -78,6 +80,7 @@ function Menu.addPage(name, title, build)
 	local page = { name = name, frame = frame, tab = tab, mark = mark, refresh = actions.refresh, hidden = actions.hidden }
 	table.insert(pages, page)
 	tab.Activated:Connect(function()
+		Sfx.play("button")
 		show(page)
 	end)
 end

@@ -20,7 +20,7 @@ local JUNK = 2 -- the rarest that "Salvage junk" takes
 local function powerChange(item)
 	local worn = table.clone(Data.worn)
 	local function rating()
-		return Stats.rating(Data.level(), Stats.compute(Data.level(), Data.points, Gear.sum(Data.bag, worn)))
+		return Stats.rating(Data.level(), Data.statsWith(worn))
 	end
 	worn[item.slot] = nil
 	local without = rating()

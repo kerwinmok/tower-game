@@ -25,6 +25,7 @@ local SUMMARY = {
 	{ "Critical chance", function(stats) return percent(stats.critChance) end },
 	{ "Critical damage", function(stats) return percent(stats.critDamage) end },
 	{ "Cooldowns", function(stats) return percent(stats.cooldown) end },
+	{ "Attack speed", function(stats) return percent(stats.pace) end },
 	{ "Move speed", function(stats) return percent(stats.speed) end },
 }
 
@@ -58,7 +59,7 @@ return function(frame)
 	Ui.label({ Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, TextColor3 = Ui.SOFT, Text = "POWER" }, side)
 	local values = {}
 	for index, entry in SUMMARY do
-		local y = 72 + (index - 1) * 28
+		local y = 70 + (index - 1) * 26
 		Ui.label({ Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 20), Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = Ui.SOFT, TextXAlignment = Enum.TextXAlignment.Left, Text = entry[1] }, side)
 		values[index] = Ui.label({ Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 20), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right }, side)
 	end
