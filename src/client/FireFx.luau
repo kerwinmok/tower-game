@@ -1,6 +1,7 @@
 --[[
-	Fire, in layers: bright amber streaks at its heart, softer flames around them, embers
-	that rise and drift, thin wisps of smoke, and a light that flickers.
+	Fire, drawn like a cartoon: flat flames with hooked tips and hard edges between red,
+	orange and yellow, and loose slivers that fly off them (both from client/Tongues). Only a
+	faint glow, a few embers and a light that flickers go with them, or the edges would blur.
 
 	There is a budget. Everything here shares a pool of particles that refills over time,
 	and what is far away gets less of it, so a whole squad throwing fire at once gives
@@ -11,18 +12,21 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Elements = require(game:GetService("ReplicatedStorage").Shared.Elements)
+local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
 local Sfx = require(script.Parent.Sfx)
+local Tongues = require(script.Parent.Tongues)
 local create = require(script.Parent.Create)
 
 local rgb, vec = Color3.fromRGB, Vector3.new
 local FIRE = Elements.list.Fire
-local AMBER, YELLOW, ORANGE, RED = rgb(255, 186, 74), rgb(255, 232, 150), FIRE.color, FIRE.accent
-local FLAME = "rbxasset://textures/particles/fire_main.dds"
+local YELLOW, AMBER, ORANGE, RED = rgb(255, 226, 132), rgb(255, 186, 74), FIRE.color, FIRE.accent
+local SOFT = "rbxasset://textures/particles/explosion01_implosion_main.dds" -- a ball of light with no edge
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local EMBER = "rbxasset://textures/particles/SquareParticle.png"
+local UP = Vector3.yAxis
 local EVERYWHERE = Vector2.new(180, 180)
 local AWAY = CFrame.new(0, -200, 0)
 
@@ -38,25 +42,19 @@ local function keys(...)
 	return NumberSequence.new(points)
 end
 
--- What every layer looks like. Size, speed and number depend on the fire.
-local HOT = ColorSequence.new({ ColorSequenceKeypoint.new(0, YELLOW), ColorSequenceKeypoint.new(0.35, AMBER), ColorSequenceKeypoint.new(1, ORANGE) })
-local SOFT = ColorSequence.new({ ColorSequenceKeypoint.new(0, AMBER), ColorSequenceKeypoint.new(0.4, ORANGE), ColorSequenceKeypoint.new(1, RED:Lerp(rgb(60, 12, 8), 0.55)) })
+-- What the particles look like. Size, speed and number depend on the fire.
 local LAYERS = {
-	core = {
-		Texture = FLAME, Color = HOT, LightEmission = 1, LightInfluence = 0, Brightness = 3.2, Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(1.1, 0.5),
-		Transparency = keys({ 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 }), Lifetime = NumberRange.new(0.16, 0.36), Drag = 3.4, Acceleration = vec(0, 18, 0),
-	},
-	body = {
-		Texture = FLAME, Color = SOFT, LightEmission = 0.75, LightInfluence = 0, Brightness = 1.7, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-150, 150),
-		Transparency = keys({ 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 }), Lifetime = NumberRange.new(0.26, 0.6), Drag = 4, Acceleration = vec(0, 15, 0),
+	glow = {
+		Texture = SOFT, Color = ColorSequence.new(ORANGE, RED), LightEmission = 1, LightInfluence = 0, Brightness = 1, ZOffset = -0.6,
+		Transparency = keys({ 0, 0.8 }, { 0.4, 0.87 }, { 1, 1 }), Lifetime = NumberRange.new(0.2, 0.36), Speed = NumberRange.new(0, 1),
 	},
 	ember = {
-		Texture = EMBER, Color = ColorSequence.new(YELLOW, ORANGE), LightEmission = 1, LightInfluence = 0, Brightness = 4, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-220, 220),
-		Size = keys({ 0, 0.15 }, { 0.7, 0.1 }, { 1, 0 }), Lifetime = NumberRange.new(0.5, 1.3), Drag = 2.6, Acceleration = vec(0, 11, 0),
+		Texture = EMBER, Color = ColorSequence.new(YELLOW, RED), LightEmission = 1, LightInfluence = 0, Brightness = 4, Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(1.6, 0.2),
+		Size = keys({ 0, 0.13 }, { 0.7, 0.08 }, { 1, 0 }), Lifetime = NumberRange.new(0.5, 1.4), Drag = 2.4, Acceleration = vec(0, 12, 0),
 	},
 	smoke = {
-		Texture = SMOKE, Color = ColorSequence.new(rgb(74, 62, 56), rgb(34, 32, 34)), LightInfluence = 0.6, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-30, 30),
-		Transparency = keys({ 0, 1 }, { 0.25, 0.78 }, { 1, 1 }), Lifetime = NumberRange.new(0.8, 1.7), Drag = 1.6, Acceleration = vec(0, 7, 0),
+		Texture = SMOKE, Color = ColorSequence.new(rgb(58, 44, 38), rgb(24, 22, 24)), LightInfluence = 0.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-40, 40), ZOffset = -1.2,
+		Transparency = keys({ 0, 1 }, { 0.22, 0.76 }, { 0.6, 0.88 }, { 1, 1 }), Lifetime = NumberRange.new(0.8, 1.7), Drag = 1.6, Acceleration = vec(0, 9, 0),
 	},
 }
 
@@ -80,16 +78,21 @@ local holder = create("Part", { Name = "Fire", Anchored = true, CanCollide = fal
 local puffs = Pool.new(30, function()
 	local spot = create("Attachment", {}, holder)
 	local puff = { spot = spot }
-	for name, look in LAYERS do
-		local properties = table.clone(look)
+	for _, name in { "glow", "ember" } do
+		local properties = table.clone(LAYERS[name])
 		properties.Enabled = false
 		puff[name] = create("ParticleEmitter", properties, spot)
 	end
 	return puff
 end)
 
-local function grown(size)
-	return keys({ 0, size * 0.5 }, { 0.3, size }, { 1, size * 0.12 })
+-- A random way within a cone around straight up, or anywhere but mostly up.
+local function scattered(spread)
+	if spread then
+		local lean, turn = math.rad(spread.X) * math.random(), math.random() * math.pi * 2
+		return vec(math.cos(turn) * math.sin(lean), math.cos(lean), math.sin(turn) * math.sin(lean))
+	end
+	return vec(math.random() - 0.5, math.random() - 0.22, math.random() - 0.5).Unit
 end
 
 --[[
@@ -100,21 +103,25 @@ function FireFx.flames(position, count, size, speed, spread)
 	if (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < size * 2 then
 		count, size = math.ceil(count * 0.3), size * 0.55 -- it would hide everything
 	end
-	count = allowed(count * 1.5, position)
+	for _ = 1, math.clamp(math.round(count * 0.34), 1, 9) do
+		local way = scattered(spread)
+		Tongues.lick(position + way * size * 0.2, way + UP * 0.35, size * (1 + math.random() * 0.9), size * (0.42 + math.random() * 0.28), 0.22 + math.random() * 0.22, way * speed * 0.3 + UP * 2)
+	end
+	for _ = 1, math.clamp(math.round(count * 0.2), 0, 5) do
+		local way = scattered(spread)
+		Tongues.fleck(position + way * size * 0.8, way * (speed * 1.6 + 6), size * (0.34 + math.random() * 0.26), 0.35 + math.random() * 0.25)
+	end
+	count = allowed(count * 0.7, position)
 	local puff = count > 0 and puffs:take()
 	if not puff then
 		return
 	end
 	puff.spot.WorldPosition = position
 	spread = spread or EVERYWHERE
-	puff.core.Size, puff.core.Speed, puff.core.SpreadAngle = grown(size * 0.62), NumberRange.new(speed * 0.6, speed * 1.5), spread
-	puff.body.Size, puff.body.Speed, puff.body.SpreadAngle = grown(size), NumberRange.new(speed * 0.2, speed * 0.8), spread
+	puff.glow.Size = NumberSequence.new(size * 1.6, size * 2.4)
 	puff.ember.Speed, puff.ember.SpreadAngle = NumberRange.new(speed * 0.5, speed * 1.8 + 3), spread
-	puff.smoke.Size, puff.smoke.Speed, puff.smoke.SpreadAngle = NumberSequence.new(size * 0.5, size * 1.3), NumberRange.new(speed * 0.1, speed * 0.4), spread
-	puff.core:Emit(math.ceil(count * 0.36))
-	puff.body:Emit(math.floor(count * 0.26))
-	puff.ember:Emit(math.floor(count * 0.28))
-	puff.smoke:Emit(math.floor(count * 0.1))
+	puff.glow:Emit(1)
+	puff.ember:Emit(math.ceil(count * 0.6))
 	task.delay(1.8, function()
 		puffs:give(puff)
 	end)
@@ -128,15 +135,22 @@ end
 
 -- Something bursting into flames.
 function FireFx.burst(position, radius, shown)
-	FireFx.flames(position, 30 * shown, radius * 0.62, radius * 3.6)
-	FireFx.flames(position + vec(0, 1, 0), 14 * shown, radius * 0.42, radius * 2.4, Vector2.new(48, 48))
-	for index = 1, 7 do -- tongues of it shoot out all around
-		local angle = (index + math.random() * 0.6) / 7 * math.pi * 2
-		local way = vec(math.cos(angle), 0.25 + math.random() * 0.7, math.sin(angle)).Unit
-		Glow.streak(position + way * radius * 0.55, way, radius * (0.7 + math.random() * 0.5), 0.16, 0.03, if index % 2 == 0 then YELLOW else AMBER)
+	local count = math.ceil(13 * shown)
+	for index = 1, count do -- tongues of it shoot out all around
+		local angle = (index + math.random() * 0.7) / count * math.pi * 2
+		local way = vec(math.cos(angle), math.random() * 1.45 - 0.25, math.sin(angle)).Unit
+		Tongues.lick(position + way * radius * 0.16, way, radius * (0.65 + math.random() * 0.6), radius * (0.3 + math.random() * 0.18), 0.32 + math.random() * 0.26, way * radius * 0.8)
+		if index % 2 == 0 then
+			Tongues.fleck(position + way * radius * 0.7, (way + UP * 0.3) * radius * 4.5, radius * (0.16 + math.random() * 0.12), 0.45 + math.random() * 0.3)
+		end
 	end
-	Glow.ring(position, radius * 1.1, 1.1 * shown, 0.24, AMBER)
-	Glow.ring(position, radius * 0.65, 0.5 * shown, 0.18, YELLOW)
+	for _ = 1, math.ceil(4 * shown) do -- and a pillar stays for a moment longer
+		local offset = vec(math.random() - 0.5, 0, math.random() - 0.5) * radius * 0.7
+		Tongues.lick(position + offset, UP + offset * 0.1, radius * (0.9 + math.random() * 0.6), radius * 0.44, 0.45 + math.random() * 0.25, UP * radius * 0.6)
+	end
+	FireFx.flames(position, 26 * shown, radius * 0.5, radius * 3.4)
+	Glow.ring(position, radius * 1.15, 0.9 * shown, 0.24, AMBER)
+	Glow.ring(position, radius * 0.7, 0.4 * shown, 0.18, YELLOW)
 	FireFx.light(position, radius * 4, 6 * shown, 0.4)
 end
 
