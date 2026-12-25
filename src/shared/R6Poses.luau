@@ -15,12 +15,16 @@
 		ease = "snap"  how it is reached; see R6Poses.eases
 		loose = 1      the legs follow the body, for poses in the air
 
+	arms names another action to use in first person, where only the arms show and
+	turning the body round would take them out of sight.
+
 	travel moves the whole body, and is only used by stunt doubles (Actor):
 	{ time, position, turn }. Positions are right, up and back, with up counted
 	in leaps, and turns are pitch, yaw and roll in degrees.
 ]]
 
 local Config = require(script.Parent.Config)
+local Elements = require(script.Parent.Elements)
 
 local function a(pitch, yaw, roll, x, y, z)
 	return { angles = Vector3.new(pitch, yaw, roll), offset = Vector3.new(x or 0, y or 0, z or 0) }
@@ -79,36 +83,85 @@ local GUARD_LEFT = a(82, -18, 0, 0.1, 0.05, 0.1)
 local GUARD_RIGHT = a(72, 22, 0, -0.1, 0.05, 0.1)
 
 R6Poses.actions = {
+	-- Fists. Each one winds up, snaps out, pushes through and comes back to guard,
+	-- so the next can start from there.
 	Jab = {
-		{ 0.05, { torso = a(-4, 6, 0, 0, -0.1, 0.1), leftArm = a(60, 10, 0, 0, 0, 0.3), rightArm = GUARD_RIGHT } },
-		{ 0.1, { torso = a(-8, -34, 0, 0, -0.15, -0.35), head = a(2, 28, 0), leftArm = a(91, 32, 0, 0, 0.05, -0.65), rightArm = GUARD_RIGHT, leftLeg = a(18, 0, 0), rightLeg = a(-20, 0, 0) } },
-		{ 0.17, { torso = a(-8, -30, 0, 0, -0.15, -0.3), head = a(2, 25, 0), leftArm = a(89, 28, 0, 0, 0.05, -0.5), rightArm = GUARD_RIGHT, leftLeg = a(18, 0, 0), rightLeg = a(-20, 0, 0) } },
+		{ 0.035, { torso = a(-4, 16, 0, 0, -0.12, 0.14), head = a(2, -12, 0), leftArm = a(50, 26, 0, 0, 0, 0.35), rightArm = GUARD_RIGHT, leftLeg = s(8), rightLeg = s(-10) }, ease = "settle" },
+		{ 0.09, { torso = a(-11, -40, 0, 0, -0.2, -0.45), head = a(4, 33, 0), leftArm = a(92, 37, 0, 0, 0.05, -0.8), rightArm = GUARD_RIGHT, leftLeg = s(24), rightLeg = s(-26) }, ease = "snap" },
+		{ 0.15, { torso = a(-10, -36, 0, 0, -0.18, -0.38), head = a(3, 30, 0), leftArm = a(91, 33, 0, 0, 0.05, -0.66), rightArm = GUARD_RIGHT, leftLeg = s(24), rightLeg = s(-26) } },
+		{ 0.25, { torso = a(-6, -14, 0, 0, -0.14, -0.1), head = a(2, 12, 0), leftArm = a(76, -8, 0, 0.1, 0.05, -0.1), rightArm = GUARD_RIGHT, leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
 	},
 	Cross = {
-		{ 0.05, { torso = a(-4, -24, 0, 0, -0.15, 0.1), rightArm = a(58, -14, 0, 0, 0, 0.35), leftArm = GUARD_LEFT } },
-		{ 0.1, { torso = a(-10, 44, 0, 0, -0.2, -0.45), head = a(2, -36, 0), rightArm = a(91, -42, 0, 0, 0.05, -0.75), leftArm = GUARD_LEFT, leftLeg = a(24, 0, 0), rightLeg = a(-26, 0, 0) } },
-		{ 0.18, { torso = a(-9, 38, 0, 0, -0.2, -0.4), head = a(2, -32, 0), rightArm = a(88, -36, 0, 0, 0.05, -0.6), leftArm = GUARD_LEFT, leftLeg = a(24, 0, 0), rightLeg = a(-26, 0, 0) } },
+		{ 0.04, { torso = a(-4, -34, 0, 0, -0.2, 0.16), head = a(2, 28, 0), rightArm = a(54, -24, 0, 0, 0, 0.45), leftArm = GUARD_LEFT, leftLeg = s(14), rightLeg = s(-18) }, ease = "settle" },
+		{ 0.09, { torso = a(-14, 52, 0, 0, -0.3, -0.6), head = a(4, -43, 0), rightArm = a(92, -48, 0, 0, 0.05, -0.92), leftArm = GUARD_LEFT, leftLeg = s(30), rightLeg = s(-34) }, ease = "snap" },
+		{ 0.16, { torso = a(-13, 46, 0, 0, -0.28, -0.5), head = a(4, -38, 0), rightArm = a(90, -43, 0, 0, 0.05, -0.75), leftArm = GUARD_LEFT, leftLeg = s(30), rightLeg = s(-34) } },
+		{ 0.27, { torso = a(-7, 16, 0, 0, -0.18, -0.12), head = a(2, -13, 0), rightArm = a(74, 10, 0, -0.1, 0.05, -0.1), leftArm = GUARD_LEFT, leftLeg = s(18), rightLeg = s(-18) }, ease = "settle" },
 	},
 	Hook = {
-		{ 0.06, { torso = a(-4, 26, 4, 0, -0.2, 0), leftArm = a(84, 62, 0, 0, 0, 0.1), rightArm = GUARD_RIGHT } },
-		{ 0.13, { torso = a(-6, -50, -6, 0, -0.2, -0.3), head = a(2, 40, 0), leftArm = a(90, -8, 0, 0.1, 0.1, -0.6), rightArm = GUARD_RIGHT, leftLeg = a(12, 0, 0), rightLeg = a(-16, 0, 0) } },
-		{ 0.22, { torso = a(-5, -58, -6, 0, -0.18, -0.25), head = a(2, 46, 0), leftArm = a(84, -34, 0, 0.1, 0.05, -0.4), rightArm = GUARD_RIGHT, leftLeg = a(12, 0, 0), rightLeg = a(-16, 0, 0) } },
+		{ 0.05, { torso = a(-6, 40, 8, 0, -0.35, 0.05), head = a(2, -32, 0), leftArm = a(78, 78, 0, 0, 0, 0.2), rightArm = GUARD_RIGHT, leftLeg = s(16), rightLeg = s(-14) }, ease = "settle" },
+		{ 0.115, { torso = a(-9, -58, -10, 0, -0.25, -0.4), head = a(3, 46, 4), leftArm = a(92, -4, 0, 0.1, 0.12, -0.75), rightArm = GUARD_RIGHT, leftLeg = s(16), rightLeg = s(-24) }, ease = "snap" },
+		{ 0.18, { torso = a(-8, -76, -10, 0, -0.24, -0.32), head = a(3, 60, 4), leftArm = a(88, -36, 0, 0.1, 0.08, -0.5), rightArm = GUARD_RIGHT, leftLeg = s(16), rightLeg = s(-24) } },
+		{ 0.31, { torso = a(-6, -26, -2, 0, -0.2, -0.1), head = a(2, 22, 0), leftArm = a(80, -22, 0, 0.1, 0.05, -0.1), rightArm = GUARD_RIGHT, leftLeg = s(12), rightLeg = s(-14) }, ease = "settle" },
 	},
 	Uppercut = {
-		{ 0.07, { torso = a(-20, -30, 0, 0, -0.7, 0), head = a(10, 22, 0), rightArm = a(-14, -8, 0, 0, -0.1, 0.2), leftArm = GUARD_LEFT, leftLeg = a(26, 0, 0), rightLeg = a(-22, 0, 0) } },
+		{ 0.07, { torso = a(-24, -36, 0, 0, -0.85, 0), head = a(12, 28, 0), rightArm = a(-20, -8, 0, 0, -0.1, 0.25), leftArm = GUARD_LEFT, leftLeg = s(34), rightLeg = s(-30) }, ease = "settle" },
 		-- Off the ground, and down again.
-		{ 0.14, { torso = a(10, 40, 0, 0, 0.9, -0.35), head = a(14, -30, 0), rightArm = a(138, -22, 0, 0, 0.3, -0.55), leftArm = a(40, -10, 0, 0, 0, 0.2), leftLeg = a(42, 0, 0, 0, 0.45, 0), rightLeg = a(-26, 0, 0) }, ease = "snap", loose = 1 },
-		{ 0.24, { torso = a(14, 50, 0, 0, 1.15, -0.3), head = a(16, -36, 0), rightArm = a(168, -14, 0, 0, 0.35, -0.3), leftArm = a(20, -10, -10, 0, 0, 0.2), leftLeg = a(50, 0, 0, 0, 0.5, 0), rightLeg = a(-34, 0, 0) }, ease = "settle", loose = 1 },
-		{ 0.34, { torso = a(-8, 26, 0, 0, -0.5, -0.1), head = a(6, -18, 0), rightArm = a(92, 0, 0, 0, 0.1, -0.2), leftArm = a(50, -10, 0), leftLeg = s(24), rightLeg = s(-24) }, ease = "rush" },
+		{ 0.13, { torso = a(12, 44, 0, 0, 0.9, -0.4), head = a(14, -34, 0), rightArm = a(142, -24, 0, 0, 0.3, -0.6), leftArm = a(40, -10, 0, 0, 0, 0.2), leftLeg = a(46, 0, 0, 0, 0.5, 0), rightLeg = a(-28, 0, 0) }, ease = "snap", loose = 1 },
+		{ 0.25, { torso = a(18, 58, 0, 0, 1.25, -0.3), head = a(18, -44, 0), rightArm = a(172, -14, 0, 0, 0.38, -0.3), leftArm = a(14, -10, -16, 0, 0, 0.25), leftLeg = a(56, 0, 0, 0, 0.55, 0), rightLeg = a(-38, 0, 0) }, ease = "settle", loose = 1 },
+		{ 0.35, { torso = a(-12, 28, 0, 0, -0.6, -0.1), head = a(8, -20, 0), rightArm = a(88, 0, 0, 0, 0.1, -0.2), leftArm = a(56, -10, 0), leftLeg = s(28), rightLeg = s(-28) }, ease = "rush" },
+		{ 0.46, { torso = a(-6, 8, 0, 0, -0.25, 0), head = a(3, -6, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
+	},
+	-- The last punch with Light: a spinning kick, which the leg sweeps round for.
+	FlashKick = {
+		arms = "TwinPalm",
+		spin = Vector3.new(0, 360, 0), spinEnds = 0.3, spinLimbs = { "torso" },
+		{ 0.05, { torso = a(-14, -52, 0, 0, -0.6, 0), head = a(8, 42, 0), rightArm = a(40, -40, 0), leftArm = a(84, 20, 0), leftLeg = s(26), rightLeg = s(-28) }, ease = "settle" },
+		{ 0.13, { torso = a(-6, 86, -20, 0, 0.75, -0.3), head = a(0, -64, 10), rightArm = a(24, 0, 52), leftArm = a(70, -50, 0), rightLeg = a(0, 0, 94, 0.2, 0.75, 0), leftLeg = a(-14, 0, -8) }, ease = "snap", loose = 1 },
+		{ 0.19, { torso = a(-6, 150, -18, 0, 0.85, -0.2), head = a(0, -50, 8), rightArm = a(10, 0, 60), leftArm = a(60, -40, 0), rightLeg = a(-6, 0, 88, 0.2, 0.7, 0), leftLeg = a(-20, 0, -8) }, loose = 1 },
+		{ 0.299, { torso = a(-10, 360, 0, 0, -0.2, 0), head = a(4, 0, 0), rightArm = a(50, 0, 24), leftArm = a(60, -20, 0), rightLeg = a(-20, 0, 12), leftLeg = a(20, 0, 0) }, loose = 1 },
+		{ 0.3, { torso = a(-10, 0, 0, 0, -0.45, 0), head = a(4, 0, 0), rightArm = a(50, 0, 24), leftArm = a(60, -20, 0), rightLeg = s(-24), leftLeg = s(24) } },
+		{ 0.44, { torso = a(-6, 0, 0, 0, -0.2, 0), head = a(2, 0, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, rightLeg = s(-14), leftLeg = s(14) }, ease = "settle" },
+	},
+	TwinPalm = { -- the same moment in first person
+		{ 0.06, { torso = a(8, 0, 0, 0, 0, 0.3), rightArm = a(66, 16, 0, 0, 0, 0.4), leftArm = a(66, -16, 0, 0, 0, 0.4) }, ease = "settle" },
+		{ 0.125, { torso = a(-14, 0, 0, 0, 0, -0.5), rightArm = a(94, 14, 0, 0, 0.05, -0.75), leftArm = a(94, -14, 0, 0, 0.05, -0.75) }, ease = "snap" },
+		{ 0.22, { torso = a(-12, 0, 0, 0, 0, -0.4), rightArm = a(92, 12, 0, 0, 0.05, -0.6), leftArm = a(92, -12, 0, 0, 0.05, -0.6) } },
+		{ 0.42, { torso = a(-6, 0, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT }, ease = "settle" },
+	},
+	-- The last punch with Rock: both fists, straight down.
+	HammerFist = {
+		{ 0.075, { torso = a(20, 0, 0, 0, 0.5, 0.3), head = a(-6, 0, 0), rightArm = a(186, 0, -10, 0, 0.3, 0), leftArm = a(186, 0, 10, 0, 0.3, 0), rightLeg = a(-34, 0, 0), leftLeg = a(30, 0, 0, 0, 0.35, 0) }, ease = "settle", loose = 1 },
+		{ 0.13, { torso = a(-46, 0, 0, 0, -0.95, -0.7), head = a(24, 0, 0), rightArm = a(56, 10, 0, 0, -0.1, -0.7), leftArm = a(56, -10, 0, 0, -0.1, -0.7), rightLeg = s(-42), leftLeg = s(42) }, ease = "snap" },
+		{ 0.24, { torso = a(-50, 0, 0, 0, -1.1, -0.75), head = a(28, 0, 0), rightArm = a(48, 10, 0, 0, -0.15, -0.65), leftArm = a(48, -10, 0, 0, -0.15, -0.65), rightLeg = s(-44), leftLeg = s(44) } },
+		{ 0.46, { torso = a(-8, 0, 0, 0, -0.3, 0), head = a(4, 0, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, rightLeg = s(-16), leftLeg = s(16) }, ease = "settle" },
 	},
 	Charge = {
-		{ 0.22, { torso = a(-10, -56, 0, 0, -0.45, 0.25), head = a(4, 48, 0), rightArm = a(66, -62, 0, 0.1, 0.05, 0.4), leftArm = a(84, 40, 0, 0, 0, -0.35), leftLeg = a(26, 0, 0), rightLeg = a(-24, 0, 0) } },
-		{ 6, { torso = a(-12, -60, 0, 0, -0.5, 0.3), head = a(4, 52, 0), rightArm = a(70, -68, 0, 0.1, 0.05, 0.45), leftArm = a(84, 42, 0, 0, 0, -0.35), leftLeg = a(26, 0, 0), rightLeg = a(-24, 0, 0) } },
+		{ 0.16, { torso = a(-12, -62, 0, 0, -0.5, 0.28), head = a(4, 52, 0), rightArm = a(66, -66, 0, 0.1, 0.05, 0.45), leftArm = a(86, 42, 0, 0, 0, -0.4), leftLeg = s(30), rightLeg = s(-28) }, ease = "snap" },
+		{ 6, { torso = a(-14, -68, 0, 0, -0.56, 0.34), head = a(4, 58, 0), rightArm = a(70, -74, 0, 0.1, 0.05, 0.52), leftArm = a(86, 44, 0, 0, 0, -0.4), leftLeg = s(30), rightLeg = s(-28) } },
 	},
 	Haymaker = {
-		{ 0.09, { torso = a(-16, 62, 0, 0, -0.35, -0.9), head = a(6, -50, 0), rightArm = a(92, -56, 0, 0, 0.1, -1.05), leftArm = a(20, 30, -20, 0, 0, 0.4), leftLeg = a(38, 0, 0), rightLeg = a(-38, 0, 0) } },
-		{ 0.24, { torso = a(-18, 74, 0, 0, -0.4, -0.95), head = a(6, -58, 0), rightArm = a(84, -48, 0, 0, 0.05, -0.8), leftArm = a(4, 30, -26, 0, 0, 0.45), leftLeg = a(38, 0, 0), rightLeg = a(-38, 0, 0) } },
+		{ 0.085, { torso = a(-20, 72, 0, 0, -0.45, -1.05), head = a(8, -58, 0), rightArm = a(94, -64, 0, 0, 0.12, -1.2), leftArm = a(14, 30, -26, 0, 0, 0.45), leftLeg = s(46), rightLeg = s(-46) }, ease = "snap" },
+		{ 0.17, { torso = a(-22, 84, 0, 0, -0.5, -1.05), head = a(8, -66, 0), rightArm = a(88, -56, 0, 0, 0.08, -0.95), leftArm = a(-4, 30, -32, 0, 0, 0.5), leftLeg = s(46), rightLeg = s(-46) }, ease = "settle" },
+		{ 0.3, { torso = a(-24, 92, 4, 0, -0.55, -0.95), head = a(8, -72, 0), rightArm = a(66, -20, 0, 0, 0, -0.6), leftArm = a(-14, 30, -34, 0, 0, 0.45), leftLeg = s(44), rightLeg = s(-44) } },
+		{ 0.5, { torso = a(-8, 18, 0, 0, -0.25, -0.1), head = a(3, -14, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, leftLeg = s(18), rightLeg = s(-18) }, ease = "settle" },
 	},
+
+	-- The move of each element.
+	LightBarrage = {}, -- filled in below, like the one with a sword
+	LightFlurry = {},
+	FireThrow = {
+		{ 0.1, { torso = a(-6, -64, 0, 0, -0.4, 0.3), head = a(2, 54, 0), rightArm = a(84, -92, 0, 0.1, 0.1, 0.55), leftArm = a(92, 52, 0, 0, 0.05, -0.5), leftLeg = s(28), rightLeg = s(-26) }, ease = "snap" },
+		{ 0.16, { torso = a(-22, 60, 0, 0, -0.4, -0.85), head = a(8, -50, 0), rightArm = a(96, -52, 0, 0, 0.1, -1.05), leftArm = a(6, 10, -30, 0, 0, 0.4), leftLeg = s(42), rightLeg = s(-40) }, ease = "snap" },
+		{ 0.27, { torso = a(-24, 68, 0, 0, -0.44, -0.85), head = a(8, -56, 0), rightArm = a(88, -46, 0, 0, 0.05, -0.85), leftArm = a(-10, 10, -34, 0, 0, 0.4), leftLeg = s(42), rightLeg = s(-40) } },
+		{ 0.44, { torso = a(-6, 8, 0, 0, -0.2, 0), head = a(2, -6, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, leftLeg = s(16), rightLeg = s(-16) }, ease = "settle" },
+	},
+	RockBrace = { -- a leap in the air, down on one knee, and up again coated in stone
+		{ 0.13, { torso = a(16, 0, 0, 0, 0.7, 0.2), head = a(-4, 0, 0), rightArm = a(184, 0, -8, 0, 0.3, 0), leftArm = a(150, 0, -30, 0, 0.1, 0), rightLeg = a(-40, 0, 0), leftLeg = a(44, 0, 0, 0, 0.45, 0) }, ease = "settle", loose = 1 },
+		{ 0.21, { torso = a(-44, 16, 0, 0, -1.6, -0.3), head = a(14, -12, 0), rightArm = a(46, 10, 0, 0, -0.5, -0.6), leftArm = a(-40, 0, -34), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "snap" },
+		{ 0.36, { torso = a(-40, 14, 0, 0, -1.55, -0.3), head = a(20, -12, 0), rightArm = a(46, 10, 0, 0, -0.5, -0.6), leftArm = a(-34, 0, -30), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) } },
+		{ 0.6, { torso = a(4, -8, 0, 0, -0.1, 0), head = a(-4, 6, 0), rightArm = a(74, 40, 0, -0.1, 0, -0.1), leftArm = a(20, 0, -14), rightLeg = s(-12), leftLeg = s(12) }, ease = "settle" },
+	},
+
 	-- Dashes. Times fit a 0.2 second dash; longer ones play slower.
 	DashForward = {
 		{ 0.05, { torso = a(-46, 0, 0, 0, -0.85, -0.3), head = a(34, 0, 0), rightArm = a(-52, 0, 16), leftArm = a(-52, 0, -16), rightLeg = a(66, 0, 0, 0, 0.45, -0.2), leftLeg = a(-52, 0, 0, 0, 0.1, 0) } },
@@ -129,6 +182,11 @@ R6Poses.actions = {
 		{ 0.05, { torso = a(-14, 34, 26, -0.25, -0.6, 0), head = a(8, -30, -14), leftArm = a(24, 40, -40), rightArm = a(64, -44, 0, 0, 0, -0.2), leftLeg = a(48, 72, 0, 0, 0.35, 0), rightLeg = a(-50, 72, 0, 0, 0.05, 0) } },
 		{ 0.17, { torso = a(-16, 42, 32, -0.35, -0.75, 0), head = a(10, -36, -18), leftArm = a(-30, 0, -34), rightArm = a(76, -58, 0, 0, 0, -0.25), leftLeg = a(42, 76, 0, 0, 0.3, 0), rightLeg = a(-60, 76, 0, 0, 0.1, 0) } },
 		{ 0.27, { torso = a(-10, 14, -10, 0, -0.6, 0), head = a(6, -12, 4), leftArm = a(46, -6, -16), rightArm = a(40, 10, 10), leftLeg = a(24, 40, 0), rightLeg = a(-22, 30, 0) } },
+	},
+	Ram = { -- shoulder first
+		{ 0.05, { torso = a(-34, 62, 0, 0, -0.8, -0.4), head = a(20, -52, 0), rightArm = a(58, 66, 0, -0.2, 0, -0.1), leftArm = a(-36, 0, -22), rightLeg = s(52), leftLeg = s(-50) }, ease = "snap" },
+		{ 0.17, { torso = a(-40, 66, 0, 0, -0.9, -0.5), head = a(24, -56, 0), rightArm = a(58, 70, 0, -0.2, 0, -0.1), leftArm = a(-50, 0, -26), rightLeg = s(-48), leftLeg = s(50) } },
+		{ 0.24, { torso = a(-24, 30, 0, 0, -0.7, -0.2), head = a(14, -24, 0), rightArm = a(60, 30, 0, -0.1, 0, -0.2), leftArm = a(10, 0, -18), rightLeg = s(-34), leftLeg = s(36) }, ease = "settle" },
 	},
 	-- Evade Step spins the whole body once, towards the side it goes.
 	EvadeRight = {
@@ -155,26 +213,46 @@ R6Poses.actions = {
 		{ 0.34, { torso = a(-22, 0, 0, 0, -0.75, 0), head = a(12, 0, 0), rightArm = a(-10, 0, 20), leftArm = a(36, -10, 0), rightLeg = a(36, 0, 0), leftLeg = a(-30, 0, 0) } },
 	},
 	Leap = {
-		{ 0.12, { torso = a(-14, 0, 0, 0, 0.1, 0), rightArm = a(172, 0, -12), leftArm = a(172, 0, 12), rightLeg = a(34, 0, 0), leftLeg = a(-20, 0, 0) } },
-		{ 4, { torso = a(12, 0, 0), head = a(-12, 0, 0), rightArm = a(186, 0, -8), leftArm = a(186, 0, 8), rightLeg = a(-34, 0, 0), leftLeg = a(-46, 0, 0) } },
+		{ 0.12, { torso = a(-16, 0, 0, 0, 0.15, 0), head = a(16, 0, 0), rightArm = a(174, 0, -12), leftArm = a(174, 0, 12), rightLeg = a(44, 0, 0, 0, 0.4, 0), leftLeg = a(-24, 0, 0) }, ease = "snap", loose = 1 },
+		{ 4, { torso = a(12, 0, 0), head = a(-12, 0, 0), rightArm = a(186, 0, -8), leftArm = a(186, 0, 8), rightLeg = a(-34, 0, 0), leftLeg = a(-46, 0, 0) }, loose = 1 },
 	},
 	Plunge = {
-		{ 0.07, { torso = a(-42, 0, 0), head = a(24, 0, 0), rightArm = a(74, 10, 0, 0, 0, -0.4), leftArm = a(74, -10, 0, 0, 0, -0.4), rightLeg = a(-34, 0, 0), leftLeg = a(-12, 0, 0) } },
-		{ 4, { torso = a(-46, 0, 0), head = a(26, 0, 0), rightArm = a(70, 10, 0, 0, 0, -0.4), leftArm = a(70, -10, 0, 0, 0, -0.4), rightLeg = a(-34, 0, 0), leftLeg = a(-12, 0, 0) } },
+		{ 0.07, { torso = a(-46, 0, 0), head = a(28, 0, 0), rightArm = a(80, 10, 0, 0, 0, -0.55), leftArm = a(-40, 0, -26), rightLeg = a(-36, 0, 0), leftLeg = a(46, 0, 0, 0, 0.4, 0) }, ease = "snap", loose = 1 },
+		{ 4, { torso = a(-50, 0, 0), head = a(30, 0, 0), rightArm = a(78, 10, 0, 0, 0, -0.6), leftArm = a(-52, 0, -30), rightLeg = a(-38, 0, 0), leftLeg = a(50, 0, 0, 0, 0.4, 0) }, loose = 1 },
 	},
 	Land = {
-		{ 0.05, { torso = a(-38, 0, 0, 0, -1.25, -0.2), head = a(16, 0, 0), rightArm = a(48, 8, 0, 0, -0.3, -0.4), leftArm = a(48, -8, 0, 0, -0.3, -0.4), rightLeg = a(52, 0, 0), leftLeg = a(-40, 0, 0) } },
-		{ 0.3, { torso = a(-30, 0, 0, 0, -1, -0.15), head = a(14, 0, 0), rightArm = a(42, 8, 0, 0, -0.2, -0.3), leftArm = a(42, -8, 0, 0, -0.2, -0.3), rightLeg = a(44, 0, 0), leftLeg = a(-34, 0, 0) } },
+		{ 0.04, { torso = a(-46, 14, 0, 0, -1.6, -0.3), head = a(14, -12, 0), rightArm = a(46, 10, 0, 0, -0.5, -0.6), leftArm = a(-44, 0, -36), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "snap" },
+		{ 0.24, { torso = a(-42, 12, 0, 0, -1.5, -0.3), head = a(18, -10, 0), rightArm = a(44, 10, 0, 0, -0.4, -0.5), leftArm = a(-36, 0, -32), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) } },
+		{ 0.46, { torso = a(-6, 0, 0, 0, -0.2, 0), head = a(3, 0, 0), rightArm = a(50, 8, 0), leftArm = a(40, -8, 0), rightLeg = s(-16), leftLeg = s(16) }, ease = "settle" },
 	},
-	SlashLeft = { -- "/": from high right to low left
-		{ 0.11, { torso = a(2, -46, 0), head = a(0, 38, 0), rightArm = a(158, -26, 0, 0, 0.2, 0), leftArm = a(140, -46, 0, 0.3, 0.1, -0.1) } },
-		{ 0.18, { torso = a(-18, 50, 0, 0, -0.35, -0.4), head = a(6, -40, 0), rightArm = a(62, 34, 0, -0.1, 0, -0.5), leftArm = a(50, 20, 0, 0, 0, -0.2), leftLeg = a(30, 0, 0), rightLeg = a(-28, 0, 0) } },
-		{ 0.42, { torso = a(-20, 62, 0, 0, -0.4, -0.35), head = a(6, -48, 0), rightArm = a(44, 48, 0, -0.1, 0, -0.4), leftArm = a(24, 24, 0), leftLeg = a(30, 0, 0), rightLeg = a(-28, 0, 0) } },
+	-- Katana. The four swings follow on from each other: where one ends, the next
+	-- winds up.
+	SlashDown = { -- "/": from high right to low left
+		{ 0.095, { torso = a(8, -56, 0, 0, 0.05, 0.15), head = a(-2, 46, 0), rightArm = a(172, -32, 0, 0, 0.25, 0), leftArm = a(148, -52, 0, 0.3, 0.1, -0.1), leftLeg = s(16), rightLeg = s(-20) }, ease = "settle" },
+		{ 0.165, { torso = a(-28, 60, 0, 0, -0.5, -0.55), head = a(12, -48, 0), rightArm = a(50, 40, 0, -0.1, 0, -0.6), leftArm = a(40, 24, 0, 0, 0, -0.2), leftLeg = s(40), rightLeg = s(-36) }, ease = "snap" },
+		{ 0.25, { torso = a(-30, 74, 0, 0, -0.55, -0.5), head = a(12, -58, 0), rightArm = a(18, 60, 0, -0.15, 0, -0.4), leftArm = a(8, 20, -18), leftLeg = s(40), rightLeg = s(-36) } },
+		{ 0.46, { torso = a(-12, 38, 0, 0, -0.25, -0.1), head = a(5, -30, 0), rightArm = a(34, 46, 0, -0.15, 0, -0.3), leftArm = a(40, -20, 0, 0.1, 0, -0.1), leftLeg = s(20), rightLeg = s(-20) }, ease = "settle" },
 	},
-	SlashRight = { -- "\": from high left to low right
-		{ 0.11, { torso = a(2, 46, 0), head = a(0, -38, 0), rightArm = a(150, 52, 0, -0.2, 0.2, -0.1), leftArm = a(150, 24, 0) } },
-		{ 0.18, { torso = a(-18, -46, 0, 0, -0.35, -0.4), head = a(6, 38, 0), rightArm = a(66, -34, 0, 0, 0, -0.5), leftArm = a(56, -40, 0, 0.2, 0, -0.3), rightLeg = a(30, 0, 0), leftLeg = a(-28, 0, 0) } },
-		{ 0.42, { torso = a(-20, -58, 0, 0, -0.4, -0.35), head = a(6, 46, 0), rightArm = a(48, -52, 0, 0, 0, -0.4), leftArm = a(40, -30, 0, 0.2, 0, -0.2), rightLeg = a(30, 0, 0), leftLeg = a(-28, 0, 0) } },
+	SlashAcross = { -- "\": from high left to low right
+		{ 0.095, { torso = a(6, 58, 0, 0, 0.05, 0.1), head = a(-2, -46, 0), rightArm = a(156, 62, 0, -0.25, 0.2, -0.1), leftArm = a(150, 24, 0), rightLeg = s(16), leftLeg = s(-20) }, ease = "settle" },
+		{ 0.165, { torso = a(-26, -54, 0, 0, -0.5, -0.55), head = a(10, 45, 0), rightArm = a(54, -38, 0, 0, 0, -0.6), leftArm = a(44, -40, 0, 0.2, 0, -0.2), rightLeg = s(40), leftLeg = s(-36) }, ease = "snap" },
+		{ 0.25, { torso = a(-28, -70, 0, 0, -0.55, -0.5), head = a(10, 56, 0), rightArm = a(16, -50, 16, 0, 0, -0.35), leftArm = a(30, -30, 0, 0.2, 0, -0.1), rightLeg = s(40), leftLeg = s(-36) } },
+		{ 0.46, { torso = a(-12, -30, 0, 0, -0.25, -0.1), head = a(5, 24, 0), rightArm = a(30, -30, 10, 0, 0, -0.2), leftArm = a(50, -36, 0, 0.2, 0, -0.2), rightLeg = s(20), leftLeg = s(-20) }, ease = "settle" },
+	},
+	SlashRise = { -- "/" again, but from low left up to high right
+		{ 0.095, { torso = a(-30, 70, 0, 0, -0.85, 0), head = a(16, -56, 0), rightArm = a(16, 74, 0, -0.2, 0, -0.3), leftArm = a(-10, 0, -26), leftLeg = s(42), rightLeg = s(-40) }, ease = "settle" },
+		{ 0.165, { torso = a(8, -46, 0, 0, 0.25, -0.3), head = a(4, 38, 0), rightArm = a(134, -40, 0, 0, 0.2, -0.5), leftArm = a(-36, 0, -36), leftLeg = s(22), rightLeg = s(-30) }, ease = "snap" },
+		{ 0.25, { torso = a(14, -66, 0, 0, 0.3, -0.2), head = a(2, 54, 0), rightArm = a(170, -54, 0, 0, 0.25, -0.2), leftArm = a(-44, 0, -40), leftLeg = s(20), rightLeg = s(-28) } },
+		{ 0.46, { torso = a(-4, -30, 0, 0, -0.1, 0), head = a(2, 24, 0), rightArm = a(110, -20, 0, 0, 0.1, -0.1), leftArm = a(40, -40, 0, 0.2, 0, -0.2), leftLeg = s(14), rightLeg = s(-16) }, ease = "settle" },
+	},
+	SlashSpin = { -- "\" with the whole body behind it, once round
+		arms = "SlashAcross",
+		spin = Vector3.new(0, -360, 0), spinEnds = 0.23, spinLimbs = { "torso" },
+		{ 0.07, { torso = a(-8, 64, 0, 0, -0.55, 0), head = a(4, -50, 0), rightArm = a(130, 70, 0, -0.3, 0.1, -0.2), leftArm = a(70, 40, 0), leftLeg = s(-26), rightLeg = s(28) }, ease = "settle" },
+		{ 0.229, { torso = a(-24, -416, 8, 0, 0.45, -0.5), head = a(10, 46, 0), rightArm = a(58, -40, 0, 0, 0, -0.55), leftArm = a(20, 0, -64), leftLeg = a(-40, 0, -6), rightLeg = a(44, 0, 6, 0, 0.35, 0) }, ease = "settle", loose = 1 },
+		{ 0.23, { torso = a(-24, -56, 8, 0, 0.4, -0.5), head = a(10, 46, 0), rightArm = a(56, -40, 0, 0, 0, -0.55), leftArm = a(20, 0, -64), leftLeg = a(-40, 0, -6), rightLeg = a(44, 0, 6, 0, 0.35, 0) }, loose = 1 },
+		{ 0.32, { torso = a(-34, -74, 0, 0, -0.85, -0.5), head = a(14, 60, 0), rightArm = a(20, -52, 14, 0, 0, -0.4), leftArm = a(-20, 0, -50), leftLeg = s(-42), rightLeg = s(44) }, ease = "rush" },
+		{ 0.54, { torso = a(-8, -20, 0, 0, -0.2, 0), head = a(4, 16, 0), rightArm = a(44, 0, 0, 0, 0, -0.2), leftArm = a(54, -40, 0, 0.2, 0, -0.3), leftLeg = s(-16), rightLeg = s(16) }, ease = "settle" },
 	},
 
 	-- Ultimates, as acted by a stunt double. Times match Config.ThousandCuts and
@@ -258,7 +336,7 @@ R6Poses.actions = {
 		{ 3, { torso = a(-4, -48, 0, 0, -0.25, 0.25), head = a(2, 40, 0), rightArm = a(100, -78, 0, 0.1, 0.1, 0.4), leftArm = a(80, 14, 0) } },
 	},
 	MobStrike = {
-		{ 0.08, { torso = a(-14, 48, 0, 0, -0.25, -0.6), head = a(4, -40, 0), rightArm = a(90, -40, 0, 0, 0.05, -0.8), leftArm = a(40, 0, 0), leftLeg = a(28, 0, 0), rightLeg = a(-28, 0, 0) } },
+		{ 0.08, { torso = a(-18, 56, 0, 0, -0.35, -0.7), head = a(6, -46, 0), rightArm = a(92, -48, 0, 0, 0.05, -0.95), leftArm = a(30, 0, 0), leftLeg = s(34), rightLeg = s(-34) }, ease = "snap" },
 		{ 0.3, { torso = a(-14, 54, 0, 0, -0.25, -0.5), head = a(4, -44, 0), rightArm = a(78, -30, 0, 0, 0, -0.5), leftArm = a(30, 0, 0), leftLeg = a(26, 0, 0), rightLeg = a(-26, 0, 0) } },
 	},
 	SmashWindup = {
@@ -266,7 +344,7 @@ R6Poses.actions = {
 		{ 3, { torso = a(20, 0, 0, 0, 0.05, 0.3), head = a(-14, 0, 0), rightArm = a(192, 0, -10, 0, 0.2, 0), leftArm = a(192, 0, 10, 0, 0.2, 0) } },
 	},
 	Smash = {
-		{ 0.09, { torso = a(-46, 0, 0, 0, -0.75, -0.5), head = a(20, 0, 0), rightArm = a(58, 6, 0, 0, -0.1, -0.6), leftArm = a(58, -6, 0, 0, -0.1, -0.6), leftLeg = a(26, 0, 0), rightLeg = a(-26, 0, 0) } },
+		{ 0.09, { torso = a(-50, 0, 0, 0, -0.95, -0.6), head = a(24, 0, 0), rightArm = a(56, 6, 0, 0, -0.1, -0.7), leftArm = a(56, -6, 0, 0, -0.1, -0.7), leftLeg = s(38), rightLeg = s(-38) }, ease = "snap" },
 		{ 0.5, { torso = a(-42, 0, 0, 0, -0.7, -0.4), head = a(18, 0, 0), rightArm = a(50, 6, 0, 0, -0.1, -0.5), leftArm = a(50, -6, 0, 0, -0.1, -0.5), leftLeg = a(26, 0, 0), rightLeg = a(-26, 0, 0) } },
 	},
 	Rush = {
@@ -278,6 +356,41 @@ R6Poses.actions = {
 		{ 0.9, { torso = a(14, 0, 0), head = a(-14, 0, 0), rightArm = a(150, -70, 0), leftArm = a(150, 70, 0) } },
 	},
 }
+
+-- One fist after the other, or one thrust after the other, as fast as they land.
+do
+	local actions, move = R6Poses.actions, Elements.list.Light.move.evolved
+	local spread = { 0, 14, -12, 8, -18, 18 } -- where each one is aimed, up or down
+	for index = 1, move.strikes do
+		local side = if index % 2 == 0 then -1 else 1
+		local height = spread[(index - 1) % #spread + 1]
+		local out, back = a(92 + height, -34 * side, 0, 0, 0.05, -0.85), a(60, 20 * side, 0, 0, 0, 0.35)
+		local body = { torso = a(-14, 34 * side, 0, 0, -0.4, -0.4), head = a(6, -28 * side, 0), leftLeg = s(34), rightLeg = s(-32) }
+		local punch, thrust = table.clone(body), table.clone(body)
+		punch.rightArm, punch.leftArm = if side > 0 then out else back, if side > 0 then back else out
+		thrust.rightArm = a(66 + height * 1.6, -12 * side, 0, 0.05 * side, 0, if side > 0 then -0.85 else -0.1)
+		thrust.leftArm = a(-20, 0, -28)
+		table.insert(actions.LightBarrage, { index * move.every, punch, ease = "snap" })
+		table.insert(actions.LightFlurry, { index * move.every, thrust, ease = "snap" })
+	end
+end
+
+-- With a sword in the right hand, fire is thrown with the left.
+do
+	local function mirror(limb)
+		return { angles = limb.angles * Vector3.new(1, -1, -1), offset = limb.offset * Vector3.new(-1, 1, 1) }
+	end
+	local other = { torso = "torso", head = "head", rightArm = "leftArm", leftArm = "rightArm", rightLeg = "leftLeg", leftLeg = "rightLeg" }
+	local thrown = {}
+	for _, frame in R6Poses.actions.FireThrow do
+		local pose = {}
+		for limb, target in frame[2] do
+			pose[other[limb]] = mirror(target)
+		end
+		table.insert(thrown, { frame[1], pose, ease = frame.ease })
+	end
+	R6Poses.actions.FireThrowLeft = thrown
+end
 
 -- One cut after another, from alternating sides and changing heights.
 do

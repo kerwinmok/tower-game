@@ -24,7 +24,7 @@ local JOINTS = {
 	{ "rightLeg", "Right Leg", CFrame.new(1, -1, 0), CFrame.new(-0.5, -1, 0) },
 	{ "leftLeg", "Left Leg", CFrame.new(-1, -1, 0), CFrame.new(0.5, -1, 0) },
 }
-local ACTION_SPEED = 1.9 -- limbs react this much faster during an action
+local ACTION_SPEED = 2.4 -- limbs react this much faster during an action
 local STEP = 1 / 120
 local BLEND_OUT = 0.16
 local RUN_SPEED = 22 -- the speed the run is drawn for
@@ -79,7 +79,8 @@ end
 
 -- isSudden jumps straight into the first pose instead of moving there.
 function R6Animator:play(name, speed, isSudden)
-	self.action = R6Poses.actions[name]
+	local action = R6Poses.actions[name]
+	self.action = if action and action.arms and self.firstPerson then R6Poses.actions[action.arms] else action
 	self.isSudden = isSudden
 	self.actionName = name
 	self.actionTime = 0
