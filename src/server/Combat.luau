@@ -46,8 +46,27 @@ local function findStructure(origin, reach)
 	return Workspace:Raycast(origin, reach, params)
 end
 
-local function punchMove(step)
-	return if step == 0 then Weapons.Fists.heavy else Weapons.Fists.combo[step]
+-- A dash knocks a hole in each wall in its way, until one is too strong for it.
+local function breakThrough(use)
+	local breaks, direction = use.dash.breaks, use.direction
+	local damage = Damage.toBuilding(use.player, "Fists", breaks.damage, use.name)
+	for _, height in Dashes.HEIGHTS do
+		-- They are a little further on their own screen, so this starts behind them.
+		local from = use.root.Position + height - direction * 2
+		local left = use.dash.distance + 5
+		for _ = 1, breaks.walls do
+			local hit = findStructure(from, direction * left)
+			if not hit then
+				break
+			end
+			local report = Structure.strike(hit.Instance, hit.Position, direction, damage, breaks.splash, use.player, "Movement")
+			if #report.broken == 0 then
+				break
+			end
+			from = hit.Position + direction * 1.2
+			left -= hit.Distance + 1.2
+		end
+	end
 end
 
 -- step is 1 to 4 for the combo, or 0 for a heavy punch.
@@ -276,6 +295,9 @@ Abilities.define("Dash", {
 					Mobs.hurt(mob, amount, away * 46 + Vector3.yAxis * 18, player, { heavy = true, crit = isCrit })
 				end
 			end
+		end
+		if dash.breaks then
+			breakThrough(use)
 		end
 		Elemental.dashed(use)
 	end,

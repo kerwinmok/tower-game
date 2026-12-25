@@ -36,11 +36,11 @@ Catalog.list = {
 		ranks = "-5% energy, -4% cooldown", evolved = { "Phantom Step", "Dodging an attack gives its energy back" },
 	},
 	Burst = {
-		track = "Movement", dash = true, name = "Burst Dash", price = 900, mastery = 3, about = "Knocks smaller enemies out of the way.",
+		track = "Movement", dash = true, name = "Burst Dash", price = 900, mastery = 3, about = "Knocks smaller enemies out of the way, and holes in walls.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Breaker Dash", "Three times the damage, and big enemies move too" },
 	},
 	Long = {
-		track = "Movement", dash = true, name = "Long Dash", price = 2000, mastery = 5, about = "Crosses a whole street.",
+		track = "Movement", dash = true, name = "Long Dash", price = 2000, mastery = 5, about = "Crosses a whole street, and what stands in it.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Comet Dash", "Hits every enemy on the way" },
 	},
 	Blink = {

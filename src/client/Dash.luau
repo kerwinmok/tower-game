@@ -21,6 +21,7 @@ local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
 local Sfx = require(script.Parent.Sfx)
 local View = require(script.Parent.View)
+local Walls = require(script.Parent.Walls)
 
 local FLAT = Vector3.new(1, 0, 1)
 local VANISH = 0.07 -- seconds of wind-up before a blink
@@ -104,6 +105,30 @@ local function runBlink(body, root, to)
 	CameraFx.shake(0.25)
 end
 
+-- Straight through whatever is in the way, if the dash is strong enough for it.
+local function smash(root, name, dash, direction)
+	local breaks = dash.breaks
+	local damage, reach = Data.wallPower("Fists", name) * breaks.damage, dash.distance + 3
+	local walls, far = Walls.through(root.Position + Dashes.HEIGHTS[1], direction, reach, damage, breaks.walls)
+	if not walls[1] or not walls[1].breaks then
+		return
+	end
+	Walls.open(root.Position, direction, if far < reach and walls[#walls].breaks then far + 2 else far - 0.5, damage, dash.duration + 0.5)
+	for _, wall in walls do
+		task.delay(wall.distance / dash.distance * dash.duration * 0.8, function()
+			if not wall.breaks then
+				return
+			end
+			Glow.dust(wall.position, 10, 5, 20, Vector2.new(70, 70))
+			Glow.halo(wall.position, 7, 0.5, 0.22, Color3.new(1, 1, 1))
+			Sfx.play("thump", 1)
+			CameraFx.shake(0.4)
+			CameraFx.kick(-1.6, 0, (math.random() - 0.5) * 5)
+			CameraFx.punchZoom(-6)
+		end)
+	end
+end
+
 local function runDash(body, root, humanoid, name, direction, side)
 	local dash = Dashes.list[name]
 	local action = ActionState.begin("dash", { duration = dash.duration })
@@ -120,6 +145,7 @@ local function runDash(body, root, humanoid, name, direction, side)
 	end
 	CharacterFx.dash(body.model, name)
 	ElementFx.dash(root, name, direction)
+	smash(root, name, dash, direction)
 
 	-- Fast out of the gate, easing off so the total comes to the full distance.
 	-- The extra tenth is what the ground takes away.

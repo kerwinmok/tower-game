@@ -4,8 +4,9 @@
 	A blink moves you in an instant instead. Both sides work out where it ends
 	with Dashes.blinkTo, and the server's answer is the one that counts.
 
-	shoves is the damage to enemies in the way, in plain punches. evolved is what
-	changes at the top rank.
+	shoves is the damage to enemies in the way, in plain punches. breaks is what it
+	does to walls: it goes through as many as walls, if it is strong enough for them.
+	evolved is what changes at the top rank.
 
 	Each element has a dash too, which everyone uses until they choose another. It
 	may also leave something behind: a trail that burns whoever stands in it, a
@@ -21,6 +22,8 @@ local BODY = Vector3.new(2, 4.4, 1.6)
 local Dashes = {}
 
 -- Element stands for the dash of whichever element is in use.
+local BREAKS = { damage = 2.4, splash = 3, walls = 2 }
+
 Dashes.ORDER = { "Element", "Evade", "Burst", "Long", "Blink" }
 Dashes.list = {
 	LightDash = { name = "Flash Step", energy = 13, distance = 20, cooldown = 0.8, duration = 0.11, immune = 0.3, evolved = { charges = 2 } },
@@ -30,17 +33,24 @@ Dashes.list = {
 	},
 	RockDash = {
 		name = "Boulder Charge", energy = 20, distance = 17, cooldown = 1.4, duration = 0.32, immune = 0.4,
-		shoves = 1.4, movesAll = true, ram = { damage = 5, splash = 5 }, evolved = { burst = { damage = 1.8, radius = 13 } },
+		shoves = 1.4, movesAll = true, breaks = { damage = 5, splash = 4.4, walls = 4 }, ram = { damage = 5, splash = 5 }, evolved = { burst = { damage = 1.8, radius = 13 } },
 	},
 	Evade = { name = "Evade Step", energy = 16, distance = 17, cooldown = 1, duration = 0.26, immune = 0.5, cancels = true, evolved = { refunds = true } },
-	Burst = { name = "Burst Dash", energy = 24, distance = 28, cooldown = 1.8, duration = 0.26, immune = 0.34, shoves = 0.8, evolved = { shoves = 2.4, movesAll = true } },
-	Long = { name = "Long Dash", energy = 36, distance = 50, cooldown = 3.5, duration = 0.42, immune = 0.4, evolved = { shoves = 1.6 } },
+	Burst = { name = "Burst Dash", energy = 24, distance = 28, cooldown = 1.8, duration = 0.26, immune = 0.34, shoves = 0.8, breaks = { damage = 3.4, splash = 3.4, walls = 3 }, evolved = { shoves = 2.4, movesAll = true } },
+	Long = { name = "Long Dash", energy = 36, distance = 50, cooldown = 3.5, duration = 0.42, immune = 0.4, breaks = { damage = 3, splash = 3, walls = 4 }, evolved = { shoves = 1.6 } },
 	Blink = { name = "Instant Transmission", energy = 50, distance = 65, cooldown = 7, duration = 0.16, immune = 0.5, blink = true, evolved = { strikes = 2.5 } },
 }
 
 for _, dash in Dashes.list do
+	if not dash.blink then
+		dash.breaks = dash.breaks or BREAKS
+	end
 	dash.evolved = setmetatable(dash.evolved, { __index = dash })
 end
+
+-- Where walls are struck, from the middle of the body: at the chest, then at the knees for
+-- whatever is left of them.
+Dashes.HEIGHTS = { Vector3.new(0, 0.8, 0), Vector3.new(0, -1.7, 0) }
 
 -- The id of a dash someone has chosen.
 function Dashes.idOf(name, element)

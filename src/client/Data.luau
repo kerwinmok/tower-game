@@ -63,9 +63,10 @@ function Data.has(id)
 	return Data.rank(id) > 0
 end
 
--- Damage of a plain punch against a wall.
-function Data.wallPower()
-	return Levels.power(Data.level()) * Catalog.weaponPower(Data.rank("Fists")) * Data.stats().building
+-- What a move with a damage of 1 does to a wall. skill is the shop item whose rank adds
+-- to it, if there is one.
+function Data.wallPower(weapon, skill)
+	return Levels.power(Data.level()) * Catalog.weaponPower(Data.rank(weapon or "Fists")) * (if skill then Catalog.skillPower(Data.rank(skill)) else 1) * Data.stats().building
 end
 
 local function changed()
