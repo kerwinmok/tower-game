@@ -11,7 +11,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Gear = require(game:GetService("ReplicatedStorage").Shared.Gear)
+local ArmorStyles = require(game:GetService("ReplicatedStorage").Shared.ArmorStyles)
 local Bodies = require(script.Parent.Bodies)
 local Cinema = require(script.Parent.Cinema)
 local Glow = require(script.Parent.Glow)
@@ -65,15 +65,15 @@ end
 local FULL_SET = {
 	[ALLEY] = function(torso, color)
 		return emitter(torso, vec(0, -1.6, 0.4), {
-			Texture = SMOKE, Color = ColorSequence.new(rgb(38, 24, 58), color:Lerp(rgb(20, 14, 30), 0.6)), LightInfluence = 0.3,
-			Size = NumberSequence.new(1.1, 3.2), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+			Texture = SMOKE, Color = ColorSequence.new(rgb(34, 36, 42), color:Lerp(rgb(18, 19, 23), 0.85)), LightInfluence = 0.3,
+			Size = NumberSequence.new(1.1, 3.2), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.72), NumberSequenceKeypoint.new(1, 1) }),
 			Lifetime = NumberRange.new(0.8, 1.5), Rate = 14, Speed = NumberRange.new(0.5, 1.6), SpreadAngle = Vector2.new(180, 30),
 			Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-50, 50),
 		})
 	end,
 	[LANTERN] = function(torso, color)
 		return emitter(torso, vec(0, -0.6, 0.5), {
-			Texture = SPARK, Color = ColorSequence.new(rgb(255, 214, 120), color), LightEmission = 1, LightInfluence = 0, Brightness = 4,
+			Texture = SPARK, Color = ColorSequence.new(color:Lerp(WHITE, 0.5), color), LightEmission = 1, LightInfluence = 0, Brightness = 4,
 			Size = NumberSequence.new(0.13, 0), Lifetime = NumberRange.new(0.9, 1.8), Rate = 16, Speed = NumberRange.new(1, 3.5),
 			SpreadAngle = Vector2.new(70, 70), Acceleration = vec(0, 4, 0), Drag = 1, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200),
 		})
@@ -117,7 +117,7 @@ local function build(folder, gear)
 	local body = folder.Parent
 	local torso = body and body:FindFirstChild("Torso")
 	gear.isDirty, gear.torso = false, torso
-	gear.chains, gear.turbines, gear.pistons, gear.shards, gear.lights, gear.emitters, gear.boosters = {}, {}, {}, {}, {}, {}, {}
+	gear.chains, gear.turbines, gear.pistons, gear.lights, gear.emitters, gear.boosters = {}, {}, {}, {}, {}, {}
 	if not torso then
 		return
 	end
@@ -132,27 +132,27 @@ local function build(folder, gear)
 			table.insert(gear.turbines, joint)
 		elseif kind == "Piston" then
 			table.insert(gear.pistons, joint)
-		elseif kind == "Shard" then
-			table.insert(gear.shards, { joint = joint, turn = (part:GetAttribute("Index") or 1) * math.pi * 2 / 3, side = if joint.Part0 and joint.Part0.Name == "Left Arm" then -1 else 1 })
-		elseif kind == "Glow" and (folder:GetAttribute(slot .. "Rarity") or 0) >= EPIC then
-			table.insert(gear.lights, { part = part, color = part.Color })
+		elseif part:GetAttribute("Glow") and (folder:GetAttribute(slot .. "Rarity") or 0) >= EPIC then
+			table.insert(gear.lights, { part = part, color = part:GetAttribute("Glow") })
 		end
 	end
 	local spots = { Hat = { "Head", vec(0, 0.5, 0.2) }, Body = { "Torso", vec(0, 0, 0.6) }, Gloves = { "Right Arm", vec(0, -0.8, 0) }, Legs = { "Left Leg", vec(0, -0.4, 0) } }
 	for slot, spot in spots do
+	local trim = ArmorStyles.trim(folder:GetAttribute("Element"))
+	gear.trim = trim
 		local limb = body:FindFirstChild(spot[1])
 		if limb and (folder:GetAttribute(slot .. "Rarity") or 0) >= EPIC then
-			table.insert(gear.emitters, motes(limb, spot[2], Gear.SETS[folder:GetAttribute(slot)].glow))
+			table.insert(gear.emitters, motes(limb, spot[2], trim))
 		end
 	end
 	local full = folder:GetAttribute("FullSet")
 	gear.full = full
 	if full and FULL_SET[full] then
-		table.insert(gear.emitters, FULL_SET[full](torso, Gear.SETS[full].glow))
+		table.insert(gear.emitters, FULL_SET[full](torso, trim))
 	end
 	if folder:GetAttribute("Legs") == RAILBREAKER and folder:GetAttribute("LegsRarity") >= RARE then
 		for _, name in { "Left Leg", "Right Leg" } do
-			local flame = booster(body[name], Gear.SETS[RAILBREAKER].glow)
+			local flame = booster(body[name], trim)
 			flame.isBooster = true
 			table.insert(gear.emitters, flame)
 		end
@@ -191,10 +191,11 @@ local function arc(torso, color)
 		return (math.random() - 0.5) * size
 	end
 	local from = torso.CFrame * vec(random(3.4), random(4), random(1.8))
-	for _ = 1, 3 do
-		local to = from + vec(random(1.7), random(1.7), random(1.7))
+	local hot = color:Lerp(WHITE, 0.7) -- in a plain earthy color it would look like a stick
+	for _ = 1, 5 do
+		local to = from + vec(random(1), random(1), random(1))
 		if (to - from).Magnitude > 0.1 then
-			Glow.streak((from + to) / 2, to - from, (to - from).Magnitude, 0.05, 0.04, color)
+			Glow.streak((from + to) / 2, to - from, (to - from).Magnitude, 0.025, 0, hot)
 		end
 		from = to
 	end
@@ -236,10 +237,6 @@ local function move(gear, dt, now)
 	end
 	for _, joint in gear.pistons do -- the rods shoot out towards the fist, then slide back
 		joint.Transform = CFrame.new(0, 0.12 - 0.34 * math.sin(gear.kick * math.pi / 2) ^ 2, 0)
-	end
-	for _, shard in gear.shards do
-		local angle = shard.turn + now * 2.4 * shard.side
-		shard.joint.Transform = CFrame.Angles(0, angle, 0) * CFrame.new(0, math.sin(now * 2 + shard.turn) * 0.16, -1.05 - 0.25 * gear.kick) * CFrame.Angles(0.45, now * 3, 0)
 	end
 	return speed
 end
@@ -283,12 +280,12 @@ local function step(dt)
 			gear.waited = 0
 			if (frame + index) % 3 == 0 or every > 1 then
 				for _, light in gear.lights do
-					light.part.Color = light.color:Lerp(WHITE, 0.3 * pulse)
+					light.part.Color = light.color:Lerp(WHITE, 0.16 * pulse)
 				end
 			end
 			if gear.full == RAILBREAKER and now > (gear.nextArc or 0) then
 				gear.nextArc = now + 0.15 + math.random() * 0.7
-				arc(torso, Gear.SETS[RAILBREAKER].glow)
+				arc(torso, gear.trim)
 			end
 		elseif not isShown then
 			gear.waited = 0
@@ -301,16 +298,19 @@ end
 local function add(folder)
 	local gear = { isDirty = true, readyAt = os.clock() + 0.05, waited = 0, emitters = {} }
 	worn[folder] = gear
-	gear.connection = folder.ChildAdded:Connect(function()
+	local function changed()
 		gear.isDirty, gear.readyAt = true, os.clock() + 0.1
-	end)
+	end
+	gear.connections = { folder.ChildAdded:Connect(changed), folder:GetAttributeChangedSignal("Element"):Connect(changed) }
 end
 
 local function remove(folder)
 	local gear = worn[folder]
 	if gear then
 		worn[folder] = nil
-		gear.connection:Disconnect()
+		for _, connection in gear.connections do
+			connection:Disconnect()
+		end
 		letGo(gear)
 	end
 end
