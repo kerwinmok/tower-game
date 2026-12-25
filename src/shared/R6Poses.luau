@@ -546,10 +546,16 @@ R6Poses.actions = {
 
 	-- Ultimates, as acted by a stunt double. Times match Config.ThousandCuts and
 	-- Config.WorldEnder.
-	CutsReady = { -- low, with a hand on the sheathed sword, then perfectly still
-		{ 0.05, { torso = a(-10, 0, 0, 0, -0.3, 0), head = a(4, 0, 0), rightArm = a(40, 30, 0), leftArm = a(20, -8, 0), rightLeg = s(16), leftLeg = s(-16) } },
-		{ 0.4, { torso = a(-26, 28, 0, 0, -1.05, -0.15), head = a(20, -26, 0), rightArm = a(66, 56, 0, -0.5, -0.1, -0.45), leftArm = a(34, -4, 0, 0.1, 0, -0.1), rightLeg = s(52), leftLeg = s(-50) }, ease = "snap" },
-		{ 1, { torso = a(-29, 32, 0, 0, -1.15, -0.2), head = a(24, -30, 0), rightArm = a(66, 58, 0, -0.5, -0.1, -0.45), leftArm = a(34, -4, 0, 0.1, 0, -0.1), rightLeg = s(54), leftLeg = s(-52) }, ease = "settle" },
+	CutsReady = { -- a hand up for the falling sword, then down as low as they can get
+		{ 0.05, { torso = a(10, -16, 0, 0, -0.05, 0), head = a(30, 12, 0), rightArm = a(16, 0, 16), leftArm = a(4, 0, -14), rightLeg = s(-12), leftLeg = s(12) } },
+		{ 0.4, { torso = a(16, -26, 0, 0, 0.05, 0), head = a(34, 20, 0), rightArm = a(172, -10, 8, 0.05, 0.75, 0), leftArm = a(-14, 0, -34, -0.15, 0, 0.15), rightLeg = s(-14), leftLeg = s(14) }, ease = "settle" },
+		{ 0.52, { torso = a(-14, 10, 0, 0, -0.5, 0), head = a(26, -6, 0), rightArm = a(150, 4, 0, 0, 0.15, -0.1), leftArm = a(20, 0, -58, -0.4, 0.2, 0), rightLeg = s(-26), leftLeg = s(26) }, ease = "snap" }, -- the weight of it
+		{ 0.78, { torso = a(4, -10, 0, 0, -0.2, 0), head = a(14, 8, 0), rightArm = a(138, 0, 10, 0, 0.25, 0), leftArm = a(-6, 0, -30, -0.2, 0, 0.1), rightLeg = s(-20), leftLeg = s(20) }, ease = "settle" },
+		-- Far forward over a leg that is kicked right out, both arms swept back.
+		{ 0.88, { torso = a(-58, 40, -8, 0, -1.55, -0.5), head = a(44, -34, 6, 0, 0.35, -0.3), rightArm = a(-52, 0, 66, 0.55, 0.2, 0.5), leftArm = a(60, -40, -62, -0.65, 0.1, -0.5), leftLeg = s(72, -0.15, 0, -1), rightLeg = s(-60, 0.25, 0, 0.5) }, ease = "snap" },
+		{ 1.4, { torso = a(-52, 28, -6, 0, -1.5, -0.4), head = a(42, -24, 4, 0, 0.3, -0.25), rightArm = a(-66, 0, 84, 0.7, 0.35, 0.4), leftArm = a(44, -20, -84, -0.8, 0.2, -0.3), leftLeg = s(72, -0.15, 0, -1), rightLeg = s(-62, 0.25, 0, 0.55) }, ease = "settle" },
+		{ 1.5, { torso = a(-34, 24, 0, 0, -1.35, -0.3), head = a(28, -20, 0, 0, 0.15, -0.1), rightArm = a(118, 4, 16, 0.4, 0.1, -0.35), leftArm = a(20, 0, -70, -0.6, 0.1, 0.2), leftLeg = s(66, -0.1, 0, -0.8), rightLeg = s(-60, 0.2, 0, 0.5) }, ease = "snap" }, -- the blade, across the eyes
+		{ 2, { torso = a(-36, 28, 0, 0, -1.4, -0.35), head = a(30, -24, 0, 0, 0.15, -0.1), rightArm = a(118, 2, 20, 0.45, 0.1, -0.35), leftArm = a(16, 0, -74, -0.6, 0.1, 0.2), leftLeg = s(66, -0.1, 0, -0.8), rightLeg = s(-60, 0.2, 0, 0.5) } },
 	},
 	CutHigh = {
 		{ 0.01, { torso = a(16, -34, 0), head = a(8, 24, 0), rightArm = a(178, -20, 0, 0, 0.3, 0), leftArm = a(150, -34, 0), rightLeg = a(-44, 0, 0), leftLeg = a(56, 0, 0, 0, 0.3, 0) }, loose = 1 },
@@ -576,14 +582,13 @@ R6Poses.actions = {
 		{ 0.06, { torso = a(-62, 70, 0, 0, 0, -0.6), head = a(50, -50, 0), rightArm = a(120, -30, 0, 0, 0.1, -0.9), leftArm = a(-70, 0, -20), rightLeg = a(-20, 0, 0), leftLeg = a(-34, 0, 0) }, ease = "snap", loose = 1 },
 		{ 0.3, { torso = a(-66, 76, 0, 0, 0, -0.7), head = a(54, -54, 0), rightArm = a(124, -30, 0, 0, 0.1, -1), leftArm = a(-78, 0, -22), rightLeg = a(-24, 0, 0), leftLeg = a(-40, 0, 0) }, loose = 1 },
 	},
-	CutsSheathe = { -- a long landing, then the sword slides home
-		{ 0.01, { torso = a(-34, -70, 0, 0, -1.2, -0.3), head = a(18, 54, 0), rightArm = a(74, -84, 0, 0, 0, -0.2), leftArm = a(40, 40, 0, 0, 0, -0.2), leftLeg = s(56), rightLeg = s(-54) } },
-		{ 0.3, { torso = a(-30, -80, 0, 0, -1.15, -0.3), head = a(16, 62, 0), rightArm = a(66, -92, 0, 0, 0, -0.2), leftArm = a(36, 40, 0, 0, 0, -0.2), leftLeg = s(56), rightLeg = s(-54) }, ease = "settle" },
-		{ 0.34, { torso = a(-12, 6, 0, 0, -0.75, 0), head = a(-4, -8, 0), rightArm = a(82, 26, 0, -0.4, 0, -0.7), leftArm = a(34, -4, 0, 0.1, 0, -0.1), leftLeg = s(-38), rightLeg = s(38) }, ease = "snap" },
-		{ 0.8, { torso = a(-18, 28, 0, 0, -0.8, 0), head = a(-10, -24, 0), rightArm = a(66, 56, 0, -0.5, -0.1, -0.45), leftArm = a(34, -4, 0, 0.1, 0, -0.1), leftLeg = s(-40), rightLeg = s(40) } },
-		{ 1, { torso = a(-18, 28, 0, 0, -0.8, 0), head = a(-12, -24, 0), rightArm = a(66, 56, 0, -0.5, -0.1, -0.45), leftArm = a(34, -4, 0, 0.1, 0, -0.1), leftLeg = s(-40), rightLeg = s(40) } },
-		{ 1.35, { torso = a(2, 14, 0), head = a(-12, -10, 0), rightArm = a(8, 0, 8), leftArm = a(34, -4, 0, 0.1, 0, -0.1), leftLeg = s(-9), rightLeg = s(9) }, ease = "settle" },
-		{ 1.75, { torso = a(3, 14, 0), head = a(-14, -10, 0), rightArm = a(6, 0, 8), leftArm = a(34, -4, 0, 0.1, 0, -0.1), leftLeg = s(-9), rightLeg = s(9) } },
+	CutsReturn = { -- all in pieces, then low, and up with the blade on the shoulder
+		{ 0.01, { torso = a(-70, 120, 30, 0, -0.9, -0.3), head = a(50, -60, 20, 0.4, 0.6, -0.4), rightArm = a(150, -70, 50, 0.9, 0.5, -0.4), leftArm = a(-80, 30, -70, -0.9, 0.3, 0.5), leftLeg = a(84, 0, -20, -0.5, 0.3, -0.8), rightLeg = a(-70, 0, 26, 0.6, 0.2, 0.7) }, loose = 1 },
+		{ 0.13, { torso = a(-62, 58, -10, 0, -1.6, -0.6), head = a(40, -48, 6, 0, 0.3, -0.2), rightArm = a(20, 60, 20, 0.2, -0.1, -0.7), leftArm = a(-60, 0, -70, -0.7, 0.3, 0.4), leftLeg = s(-64, -0.3, 0, 0.6), rightLeg = s(70, 0.2, 0, -0.8) }, ease = "snap" },
+		{ 0.3, { torso = a(-54, 66, -8, 0, -1.5, -0.5), head = a(34, -54, 4, 0, 0.25, -0.2), rightArm = a(10, 66, 30, 0.25, -0.1, -0.6), leftArm = a(-70, 0, -86, -0.75, 0.35, 0.35), leftLeg = s(-64, -0.3, 0, 0.6), rightLeg = s(70, 0.2, 0, -0.8) }, ease = "settle" },
+		{ 0.44, { torso = a(6, -14, 3, 0, 0.1, 0.1), head = a(-2, 12, -3, 0, 0.12, 0), rightArm = a(150, 6, 14, 0.15, 0.35, 0), leftArm = a(30, 0, -44, -0.45, 0.15, -0.2), leftLeg = s(-16, -0.15, 0, 0), rightLeg = s(14, 0.15, 0, 0) }, ease = "snap" },
+		{ 0.72, { torso = a(3, -10, 2, 0, -0.05, 0.05), head = a(-6, 14, -5), rightArm = a(116, 12, 6, 0.05, -0.12, 0.2), leftArm = a(-8, 0, -14, -0.12, 0, 0.1), leftLeg = s(-13, -0.12, 0, 0), rightLeg = s(11, 0.12, 0, 0) }, ease = "settle" },
+		{ 1.8, { torso = a(4, -13, 2, 0, 0, 0.05), head = a(-8, 22, -7), rightArm = a(118, 12, 6, 0.05, -0.1, 0.2), leftArm = a(-4, 0, -12, -0.12, 0, 0.1), leftLeg = s(-13, -0.12, 0, 0), rightLeg = s(11, 0.12, 0, 0) } },
 	},
 	WorldEnder = {
 		travel = {
@@ -597,16 +602,18 @@ R6Poses.actions = {
 		-- One knee down, both hands on the planted sword.
 		{ 0.25, { torso = a(-18, 0, 0, 0, -1.55, 0.1), head = a(-20, 0, 0), rightArm = a(80, 36, 0, 0, -0.1, -0.35), leftArm = a(80, -36, 0, 0, -0.1, -0.35), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "snap" },
 		{ 0.68, { torso = a(-10, 0, 0, 0, -1.5, 0.1), head = a(14, 0, 0), rightArm = a(80, 36, 0, 0, -0.1, -0.35), leftArm = a(80, -36, 0, 0, -0.1, -0.35), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "settle" },
-		{ 0.8, { torso = a(-44, 0, 0, 0, -1.6, -0.2), head = a(40, 0, 0), rightArm = a(-34, 0, 18), leftArm = a(-34, 0, -18), rightLeg = s(-48), leftLeg = s(48) }, ease = "snap" },
-		{ 0.95, { torso = a(-4, 0, 0, 0, 0.2, 0), head = a(20, 0, 0), rightArm = a(172, 0, -8, 0, 0.2, 0), leftArm = a(172, 0, 8, 0, 0.2, 0), rightLeg = a(-30, 0, 0), leftLeg = a(-12, 0, 0) }, ease = "snap", loose = 1 },
-		{ 1.35, { torso = a(12, -16, 0), head = a(4, 12, 0), rightArm = a(184, -12, 0, 0, 0.3, 0.1), leftArm = a(178, -22, 0, 0.25, 0.25, 0.1), rightLeg = a(-38, 0, 0), leftLeg = a(46, 0, 0, 0, 0.4, 0) }, ease = "settle", loose = 1 },
-		{ 2.2, { torso = a(26, -34, 0), head = a(-6, 28, 0), rightArm = a(196, -16, 0, 0, 0.35, 0.15), leftArm = a(188, -28, 0, 0.25, 0.3, 0.15), rightLeg = a(-52, 0, 0), leftLeg = a(56, 0, 0, 0, 0.5, 0) }, loose = 1 },
-		{ 2.6, { torso = a(26, -34, 0), head = a(-10, 28, 0), rightArm = a(196, -16, 0, 0, 0.35, 0.15), leftArm = a(188, -28, 0, 0.25, 0.3, 0.15), rightLeg = a(-52, 0, 0), leftLeg = a(56, 0, 0, 0, 0.5, 0) }, loose = 1 },
-		{ 2.72, { torso = a(-40, 50, 0), head = a(24, -36, 0), rightArm = a(92, 20, 0, 0, 0.1, -0.7), leftArm = a(84, -10, 0, 0, 0, -0.5), rightLeg = a(60, 0, 0, 0, 0.6, 0), leftLeg = a(74, 0, 0, 0, 0.6, 0) }, ease = "snap", loose = 1 },
-		{ 2.78, { torso = a(-38, 70, 0, 0, -1.25, -0.6), head = a(24, -56, 0), rightArm = a(50, 44, 0, -0.1, 0, -0.8), leftArm = a(34, 14, 0, 0, 0, -0.4), leftLeg = s(-58), rightLeg = s(58) }, ease = "snap" },
-		{ 3.4, { torso = a(-40, 80, 0, 0, -1.3, -0.6), head = a(26, -64, 0), rightArm = a(36, 56, 0, -0.1, 0, -0.7), leftArm = a(4, 20, -24), leftLeg = s(-60), rightLeg = s(60) }, ease = "settle" },
-		{ 4.2, { torso = a(2, 6, 0), head = a(-4, -4, 0), rightArm = a(16, -12, 14), leftArm = a(4, 0, -8), leftLeg = s(-10), rightLeg = s(10) }, ease = "settle" },
-		{ 4.8, { torso = a(3, 4, 0), head = a(-2, -2, 0), rightArm = a(12, -12, 14), leftArm = a(4, 0, -8), leftLeg = s(-10), rightLeg = s(10) } },
+		{ 0.8, { torso = a(-56, 0, 0, 0, -1.8, -0.3), head = a(50, 0, 0, 0, 0.3, -0.2), rightArm = a(-60, 0, 40, 0.4, 0.1, 0.3), leftArm = a(-60, 0, -40, -0.4, 0.1, 0.3), rightLeg = s(-62, 0.2, 0, 0.4), leftLeg = s(64, -0.2, 0, -0.6) }, ease = "snap" },
+		{ 0.95, { torso = a(-4, 0, 0, 0, 0.4, 0), head = a(24, 0, 0, 0, -0.1, 0), rightArm = a(176, 0, -8, 0, 0.6, 0), leftArm = a(-40, 0, -30, -0.2, -0.3, 0.3), rightLeg = a(-34, 0, 0, 0, -0.4, 0.2), leftLeg = a(-12, 0, 0, 0, -0.3, 0) }, ease = "snap", loose = 1 },
+		{ 1.35, { torso = a(16, -26, 6), head = a(4, 18, 0), rightArm = a(186, -12, 0, 0, 0.6, 0.1), leftArm = a(40, 0, -96, -0.5, 0.25, 0), rightLeg = a(-52, 0, 8, 0.1, 0, 0.3), leftLeg = a(68, 0, 0, 0, 0.55, -0.3) }, ease = "settle", loose = 1 },
+		-- Bent back like a bow, the free arm flung out against the weight.
+		{ 2.2, { torso = a(38, -44, 8), head = a(-14, 36, 0, 0, 0.1, 0), rightArm = a(204, -18, 14, 0.25, 0.55, 0.3), leftArm = a(20, 0, -104, -0.7, 0.1, 0.25), rightLeg = a(-74, 0, 8, 0.1, 0, 0.45), leftLeg = a(78, 0, 0, 0, 0.7, -0.35) }, loose = 1 },
+		{ 2.6, { torso = a(42, -50, 8), head = a(-20, 40, 0, 0, 0.1, 0), rightArm = a(208, -18, 14, 0.25, 0.6, 0.35), leftArm = a(10, 0, -112, -0.8, 0.15, 0.3), rightLeg = a(-80, 0, 8, 0.1, 0, 0.5), leftLeg = a(82, 0, 0, 0, 0.72, -0.4) }, loose = 1 },
+		{ 2.72, { torso = a(-52, 60, -10), head = a(34, -44, 0, 0, 0.25, -0.2), rightArm = a(92, 20, 0, 0, 0.1, -0.95), leftArm = a(80, -10, -20, -0.2, 0, -0.6), rightLeg = a(78, 0, 0, 0, 0.7, -0.4), leftLeg = a(-60, 0, -10, -0.2, 0.3, 0.5) }, ease = "snap", loose = 1 },
+		{ 2.78, { torso = a(-54, 78, -6, 0, -1.6, -0.8), head = a(38, -62, 0, 0, 0.3, -0.2), rightArm = a(50, 48, 0, -0.1, 0, -0.9), leftArm = a(-40, 0, -80, -0.7, 0.3, 0.3), leftLeg = s(-66, -0.3, 0, 0.7), rightLeg = s(70, 0.2, 0, -0.9) }, ease = "snap" },
+		{ 3.4, { torso = a(-50, 88, -6, 0, -1.6, -0.75), head = a(34, -72, 0, 0, 0.25, -0.2), rightArm = a(36, 58, 0, -0.1, 0, -0.75), leftArm = a(-54, 0, -92, -0.75, 0.35, 0.3), leftLeg = s(-67, -0.3, 0, 0.7), rightLeg = s(70, 0.2, 0, -0.9) }, ease = "settle" },
+		{ 3.62, { torso = a(7, -16, 3, 0, 0.1, 0.1), head = a(-2, 14, -3, 0, 0.1, 0), rightArm = a(150, 6, 14, 0.15, 0.35, 0), leftArm = a(30, 0, -46, -0.45, 0.15, -0.2), leftLeg = s(-16, -0.15, 0, 0), rightLeg = s(14, 0.15, 0, 0) }, ease = "snap" }, -- up, and the blade onto the shoulder
+		{ 3.95, { torso = a(3, -10, 2, 0, -0.05, 0.05), head = a(-6, 14, -5), rightArm = a(116, 12, 6, 0.05, -0.12, 0.2), leftArm = a(-8, 0, -14, -0.12, 0, 0.1), leftLeg = s(-13, -0.12, 0, 0), rightLeg = s(11, 0.12, 0, 0) }, ease = "settle" },
+		{ 4.8, { torso = a(4, -13, 2, 0, 0, 0.05), head = a(-8, 20, -7), rightArm = a(118, 12, 6, 0.05, -0.1, 0.2), leftArm = a(-4, 0, -12, -0.12, 0, 0.1), leftLeg = s(-13, -0.12, 0, 0), rightLeg = s(11, 0.12, 0, 0) } },
 	},
 
 	RingFall = {
@@ -621,13 +628,13 @@ R6Poses.actions = {
 		{ 0.12, { torso = a(-10, 0, 0, 0, -0.3, 0), head = a(-24, 0, 0), rightArm = a(6, 0, 16), leftArm = a(6, 0, -16), rightLeg = a(0, 0, 10, 0.1, -0.03, 0), leftLeg = a(0, 0, -10, -0.1, -0.03, 0) }, ease = "settle" },
 		{ 0.6, { torso = a(6, 0, 0, 0, -0.12, 0), head = a(10, 0, 0), rightArm = a(20, 0, 98, 0, 0.1, 0), leftArm = a(20, 0, -98, 0, 0.1, 0), rightLeg = a(0, 0, 10, 0.1, -0.03, 0), leftLeg = a(0, 0, -10, -0.1, -0.03, 0) }, ease = "settle" },
 		{ 0.72, { torso = a(8, 0, 0, 0, -0.1, 0), head = a(14, 0, 0), rightArm = a(30, 0, 118, 0, 0.15, 0), leftArm = a(30, 0, -118, 0, 0.15, 0), rightLeg = a(0, 0, 10, 0.1, -0.03, 0), leftLeg = a(0, 0, -10, -0.1, -0.03, 0) } },
-		{ 0.84, { torso = a(-46, 0, 0, 0, -1.6, -0.2), head = a(40, 0, 0), rightArm = a(-50, 0, 26), leftArm = a(-50, 0, -26), rightLeg = s(-50), leftLeg = s(50) }, ease = "snap" },
-		{ 0.98, { torso = a(4, 0, 0, 0, 0.3, 0), head = a(16, 0, 0), rightArm = a(-18, 0, 20), leftArm = a(-18, 0, -20), rightLeg = a(-14, 0, 0), leftLeg = a(-6, 0, 0) }, ease = "snap", loose = 1 },
+		{ 0.84, { torso = a(-56, 0, 0, 0, -1.8, -0.3), head = a(50, 0, 0, 0, 0.3, -0.2), rightArm = a(-70, 0, 44, 0.5, 0.1, 0.4), leftArm = a(-70, 0, -44, -0.5, 0.1, 0.4), rightLeg = s(-62, 0.2, 0, 0.4), leftLeg = s(64, -0.2, 0, -0.6) }, ease = "snap" },
+		{ 0.98, { torso = a(4, 0, 0, 0, 0.4, 0), head = a(16, 0, 0), rightArm = a(-18, 0, 24, 0.2, -0.4, 0.2), leftArm = a(-18, 0, -24, -0.2, -0.4, 0.2), rightLeg = a(-20, 0, 4, 0.1, -0.5, 0.2), leftLeg = a(-6, 0, -4, -0.1, -0.35, 0) }, ease = "snap", loose = 1 },
 		-- Hanging in the air, open wide.
-		{ 1.4, { torso = a(16, 0, 0), head = a(8, 0, 0), rightArm = a(10, 0, 104, 0, 0.1, 0), leftArm = a(10, 0, -104, 0, 0.1, 0), rightLeg = a(-24, 0, 4), leftLeg = a(36, 0, -4, 0, 0.4, 0) }, ease = "settle", loose = 1 },
+		{ 1.4, { torso = a(24, 0, 0), head = a(12, 0, 0, 0, 0.15, 0), rightArm = a(10, 0, 112, 0.6, 0.25, 0), leftArm = a(10, 0, -112, -0.6, 0.25, 0), rightLeg = a(-38, 0, 8, 0.2, -0.1, 0.3), leftLeg = a(56, 0, -6, -0.1, 0.55, -0.3) }, ease = "settle", loose = 1 },
 		{ 1.85, { torso = a(-18, -30, 0), head = a(-10, 24, 0), rightArm = a(80, -70, 0, 0, 0.1, 0.4), leftArm = a(62, 14, 0, 0, 0, -0.5), rightLeg = a(-34, 0, 0), leftLeg = a(58, 0, 0, 0, 0.5, 0) }, ease = "settle", loose = 1 },
 		{ 2.45, { torso = a(-24, -52, 0), head = a(-12, 44, 0), rightArm = a(92, -88, 0, 0, 0.1, 0.6), leftArm = a(60, 34, 0, 0, 0, -0.6), rightLeg = a(-40, 0, 0), leftLeg = a(66, 0, 0, 0, 0.55, 0) }, loose = 1 },
-		{ 2.54, { torso = a(-96, 20, 0), head = a(50, -10, 0), rightArm = a(172, -14, 0, 0, 0.3, -0.2), leftArm = a(-10, 0, -20), rightLeg = a(-16, 0, 0), leftLeg = a(20, 0, 0, 0, 0.2, 0) }, ease = "snap", loose = 1 },
+		{ 2.54, { torso = a(-104, 20, 0), head = a(58, -10, 0, 0, 0.2, -0.2), rightArm = a(174, -14, 0, 0, 0.8, -0.2), leftArm = a(-20, 0, -30, -0.4, 0.2, 0.3), rightLeg = a(-24, 0, 8, 0.2, -0.3, 0.3), leftLeg = a(26, 0, -6, -0.2, 0.2, 0) }, ease = "snap", loose = 1 },
 		-- One knee down, the fist in the ground, and nothing moves for a while.
 		{ 2.64, { torso = a(-46, 58, 0, 0, -1.6, -0.5), head = a(6, -44, 0), rightArm = a(50, -14, 0, 0, -0.4, -0.8), leftArm = a(-52, 0, -46, 0, 0.1, 0.1), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "snap" },
 		{ 3.25, { torso = a(-42, 54, 0, 0, -1.55, -0.45), head = a(22, -44, 0), rightArm = a(48, -14, 0, 0, -0.4, -0.75), leftArm = a(-46, 0, -44, 0, 0.1, 0.1), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "settle" },
@@ -747,7 +754,7 @@ do
 		} })
 	end
 	local sheathed = { torso = a(-8, -30, 0, 0, -0.3, 0), head = a(-16, 20, 0), rightArm = a(44, 62, 0, -0.2, 0, -0.2), leftArm = a(34, -34, 0) }
-	table.insert(arms, { Config.ThousandCuts.SheatheAt, { torso = a(4, -20, 0, 0, -0.1, 0), head = a(-10, 14, 0), rightArm = a(96, -30, 0, 0, 0, -0.2), leftArm = a(40, -30, 0) } })
+	table.insert(arms, { Config.ThousandCuts.RestAt, { torso = a(4, -20, 0, 0, -0.1, 0), head = a(-10, 14, 0), rightArm = a(96, -30, 0, 0, 0, -0.2), leftArm = a(40, -30, 0) } })
 	table.insert(arms, { Config.ThousandCuts.BurstAt, sheathed })
 	table.insert(arms, { Config.ThousandCuts.Duration - 0.1, sheathed })
 end
