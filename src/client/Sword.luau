@@ -104,7 +104,7 @@ function Sword.new(parent, anchored, scale, owner)
 			part.Color, part.Reflectance = look.blade, 0.12
 			if look.isStone then
 				part.Size *= STONE
-				part.Material, part.Color, part.Reflectance = Enum.Material.Slate, ROCK.dark:Lerp(ROCK.color, 0.3), 0
+				part.Material, part.Color, part.Reflectance = Enum.Material.Basalt, rgb(46, 41, 43), 0
 			end
 		elseif name == "Edge" then
 			part.Color = look.edge

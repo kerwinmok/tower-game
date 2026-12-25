@@ -15,6 +15,7 @@ local StoneCoat = require(script.Parent.StoneCoat)
 local Sword = require(script.Parent.Sword)
 
 local FULL_DETAIL = 90 -- studs; further away, bodies move at half the frame rate
+local STONE_SIZE = Vector3.new(1.42, 1.1, 1.42) -- compared with an arm, to fit over gauntlets
 local BEHIND = -0.2 -- how far off to the side still counts as in view
 
 local Bodies = {}
@@ -70,7 +71,7 @@ local function refreshCoats(model)
 		for _, name in { "Right Arm", "Left Arm" } do
 			local arm = model:FindFirstChild(name)
 			if arm then
-				local coat = StoneCoat.new(model, false, Vector3.one)
+				local coat = StoneCoat.new(model, false, STONE_SIZE)
 				coat:weldTo(arm)
 				table.insert(coats[model], coat)
 			end

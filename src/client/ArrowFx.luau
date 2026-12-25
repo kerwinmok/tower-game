@@ -62,9 +62,9 @@ local function take(element, isHeavy)
 	local isRock = element.name == "Rock"
 	item.shaft.Color, item.shaft.Transparency, item.head.Transparency = element.neon, 0, 0
 	item.shaft.Size = if isRock then vec(2.2, 0.26, 0.26) else vec(3, 0.11, 0.11)
-	item.shaft.Material = if isRock then Enum.Material.Slate else Enum.Material.Neon
+	item.shaft.Material = if isRock then Enum.Material.Basalt else Enum.Material.Neon
 	item.head.Size = if isRock then vec(0.85, 1.7, 0.85) else vec(0.3, 0.9, 0.3)
-	item.head.Material = if isRock then Enum.Material.Slate else Enum.Material.Neon
+	item.head.Material = if isRock then Enum.Material.Basalt else Enum.Material.Neon
 	item.head.Color = if isRock then element.color else element.pale
 	item.trail.Color = ColorSequence.new(element.pale, element.color)
 	item.trail.WidthScale = NumberSequence.new(if isHeavy then 3 else 1.5, 0)
@@ -99,7 +99,7 @@ local function land(shot, position, direction, hit)
 	else
 		ElementFx.hit(position, element, spec.isHeavy or element.name == "Rock", direction)
 		if element.name == "Rock" and not isMob then
-			WorldFx.chips(CFrame.new(position), Vector3.one * 2, element.dark:Lerp(element.color, 0.4), Enum.Material.Slate, -direction, 8)
+			WorldFx.chips(CFrame.new(position), Vector3.one * 2, Color3.fromRGB(58, 52, 54), Enum.Material.Basalt, -direction, 8)
 			Glow.dust(position, 6, 4, 16)
 		end
 		Sfx.playAt("bowHit", position, if isMob then 0.8 else 0.6)
