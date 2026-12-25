@@ -117,6 +117,13 @@ function Abilities.use(name, options, ...)
 	return true
 end
 
+-- Makes something ready this soon, if it would have taken longer.
+function Abilities.hasten(key, seconds)
+	if readyAt[key] then
+		readyAt[key] = math.min(readyAt[key], os.clock() + seconds)
+	end
+end
+
 function Abilities.clearCooldowns()
 	table.clear(readyAt)
 end

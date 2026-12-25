@@ -86,7 +86,8 @@ local function check(player, name, handler, args)
 		return "energy"
 	end
 
-	record.readyAt[key] = now + Catalog.cooldown(use.cooldown, use.rank, Progression.stats(player), info.charge ~= nil)
+	-- Whatever it came early is added on, so a stream of them is never too fast.
+	record.readyAt[key] = math.max(now, record.readyAt[key] or 0) + Catalog.cooldown(use.cooldown, use.rank, Progression.stats(player), info.charge ~= nil)
 	Vitals.spend(player, use.cost)
 	if info.charge then
 		Vitals.useCharge(player, info.charge)

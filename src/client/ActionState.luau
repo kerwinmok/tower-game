@@ -1,6 +1,7 @@
 --[[
 	What the player's body is busy with. Only one action runs at a time, and a
-	stronger one interrupts a weaker one: attack < dash < skill < ultimate.
+	stronger one interrupts a weaker one: attack < weave < dash < skill < ultimate.
+	Once an action has done its work (see frees), anything can take over from it.
 
 	Everything stops when they are knocked out, get a new body or leave, so no
 	charge, freeze or camera can be left over for the next life.
@@ -9,7 +10,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local RANKS = { attack = 1, dash = 2, skill = 3, ultimate = 4 }
+local RANKS = { attack = 1, weave = 2, dash = 3, skill = 4, ultimate = 5 }
 
 local player = Players.LocalPlayer
 
@@ -33,8 +34,8 @@ end
 
 --[[
 	Starts an action, or returns nil if something as strong is still going on.
-	options: duration (leave out to end it yourself), holds (cannot walk),
-	onStop (always runs once, however it ends).
+	options: duration (leave out to end it yourself), frees (seconds until its work
+	is done), strikes (an attack that has yet to land), holds (cannot walk), onStop (always runs once, however it ends).
 	Check action.alive after every wait.
 ]]
 function ActionState.begin(rank, options)
@@ -48,6 +49,8 @@ function ActionState.begin(rank, options)
 		rank = RANKS[rank],
 		alive = true,
 		ends = options.duration and os.clock() + options.duration,
+		frees = options.frees and os.clock() + options.frees,
+		strikes = options.strikes,
 		holds = options.holds,
 		onStop = options.onStop,
 	}
@@ -56,7 +59,12 @@ function ActionState.begin(rank, options)
 end
 
 function ActionState.canBegin(rank)
-	return not ActionState.isDown() and (not current or RANKS[rank] > current.rank)
+	return not ActionState.isDown() and (not current or RANKS[rank] > current.rank or (current.frees ~= nil and os.clock() >= current.frees))
+end
+
+-- Like canBegin, but lets an attack land first. Only a dash calls that off.
+function ActionState.isFree(rank)
+	return ActionState.canBegin(rank) and not (current and current.strikes and RANKS[rank] < RANKS.ultimate and rank ~= "dash")
 end
 
 function ActionState.finish(action)
