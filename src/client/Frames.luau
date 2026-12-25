@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Frames = {}
 
 local active = {}
+local late = {}
 
 --[[
 	Calls step(progress) every frame, with progress going from 0 to 1, then
@@ -21,8 +22,13 @@ function Frames.stop(entry)
 	entry.duration = 0
 end
 
+-- Calls step(dt) every frame, once everything above has moved.
+function Frames.always(step)
+	table.insert(late, step)
+end
+
 function Frames.start()
-	RunService.PreRender:Connect(function()
+	RunService.PreRender:Connect(function(dt)
 		local now = os.clock()
 		for index = #active, 1, -1 do
 			local entry = active[index]
@@ -42,6 +48,9 @@ function Frames.start()
 					warn("[Frames] " .. tostring(problem))
 				end
 			end
+		end
+		for _, step in late do
+			step(dt)
 		end
 	end)
 end
