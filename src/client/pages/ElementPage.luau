@@ -120,6 +120,9 @@ return function(frame)
 
 	return {
 		refresh = refresh,
+		focus = function(name)
+			selected = name
+		end,
 		hidden = function()
 			selected = nil
 		end,

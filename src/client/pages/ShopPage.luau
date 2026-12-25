@@ -71,5 +71,10 @@ return function(frame)
 			UpgradeRow.refresh(row)
 		end
 	end
-	return { refresh = refresh }
+	return {
+		refresh = refresh,
+		focus = function(track)
+			showing = if tracks[track] then track else Catalog.list[track].track
+		end,
+	}
 end

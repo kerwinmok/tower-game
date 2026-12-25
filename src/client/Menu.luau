@@ -54,8 +54,9 @@ local function close()
 	end
 end
 
--- Opens a page by its name, or whichever was open last.
-function Menu.open(name)
+-- Opens a page by its name, or whichever was open last. detail is for that page: which of
+-- its tabs to start on.
+function Menu.open(name, detail)
 	if ActionState.isHeld() then
 		return
 	end
@@ -64,6 +65,9 @@ function Menu.open(name)
 		if other.name == name then
 			page = other
 		end
+	end
+	if detail and page.focus then
+		page.focus(detail)
 	end
 	Ui.closeAll()
 	Sfx.play("button", 1, 0.85)
@@ -109,7 +113,8 @@ end
 
 --[[
 	build(frame) fills the page and returns functions: refresh, called when it is
-	shown, and hidden, called when the menu closes. Both are optional.
+	shown, hidden, called when the menu closes, and focus(detail), called before it is
+	opened with one. All are optional.
 ]]
 function Menu.addPage(sectionName, name, title, build)
 	local section = sectionOf(sectionName)
@@ -120,7 +125,7 @@ function Menu.addPage(sectionName, name, title, build)
 	create("UIPadding", { PaddingLeft = UDim.new(0, 18) }, tab)
 	local mark = Ui.frame({ Position = UDim2.fromOffset(-18, 0), Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = Ui.BLUE, Visible = false }, tab)
 	local actions = build(frame) or {}
-	local page = { name = name, section = section, frame = frame, tab = tab, mark = mark, refresh = actions.refresh, hidden = actions.hidden }
+	local page = { name = name, section = section, frame = frame, tab = tab, mark = mark, refresh = actions.refresh, hidden = actions.hidden, focus = actions.focus }
 	section.last = section.last or page
 	table.insert(pages, page)
 	tab.Activated:Connect(function()
