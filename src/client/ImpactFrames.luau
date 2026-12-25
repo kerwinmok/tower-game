@@ -5,6 +5,9 @@
 	Flash safety: each use is a single white-to-black change. Within 1.5 seconds
 	of the last one, with Reduced Motion on, or with flashes turned off in the
 	settings, only the line is shown.
+
+	A stamp is the smaller one for the middle of a cutscene: two frames in black, white and
+	the element's colour, with the body as a cut-out.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -30,6 +33,9 @@ local startTime
 local calm = false -- this one plays without its flashes
 local lastFlash = -math.huge
 local dimFrom, dimUntil = 0, 0
+local STAMP_TURN, STAMP_END = 0.05, 0.15 -- seconds; when it goes from dark to bright, and when it is over
+local STAMP_GAP = 0.7
+local stamp, stamped, stampedAt = nil, nil, -math.huge
 
 local function newLine(thickness, tint, order)
 	local frame = create("Frame", {
@@ -69,8 +75,21 @@ local function update()
 	dimmer.Brightness, dimmer.Saturation, dimmer.Contrast = -0.05 * dim, -0.7 * dim, 0.14 * dim
 
 	if not startTime then
+		if stampedAt + STAMP_END > now then
+			local age = now - stampedAt
+			local isDark = age < STAMP_TURN
+			local fade = math.clamp((age - 0.1) / (STAMP_END - 0.1), 0, 1)
+			stamp.Enabled, stamped.Enabled = true, age < 0.1
+			stamp.Saturation, stamp.Contrast, stamp.Brightness = -1, (if isDark then 2.6 else 2.2) * (1 - fade), (if isDark then -0.12 else 0.3) * (1 - fade)
+			stamp.TintColor = stamp:GetAttribute("Tint"):Lerp(Color3.new(1, 1, 1), if isDark then 0 else 0.7 + 0.3 * fade)
+			stamped.FillColor = if isDark then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+			stamped.OutlineColor = if isDark then Color3.new(0, 0, 0) else Color3.new(1, 1, 1)
+		elseif stamp.Enabled then
+			stamp.Enabled, stamped.Enabled, stamped.Adornee = false, false, nil
+		end
 		return
 	end
+	stamp.Enabled, stamped.Enabled = false, false
 	local elapsed = (now - startTime) / pace
 	if elapsed >= END then
 		finish()
@@ -111,6 +130,17 @@ function ImpactFrames.clear()
 	dimUntil = 0
 end
 
+-- model is the body that stands out from it.
+function ImpactFrames.stamp(model, tint)
+	if GuiService.ReducedMotionEnabled or not Settings.get("flashes") or math.min(os.clock() - lastFlash, os.clock() - stampedAt) < STAMP_GAP then
+		return
+	end
+	stampedAt = os.clock()
+	stamp:SetAttribute("Tint", tint)
+	stamped.Adornee = model
+	update()
+end
+
 -- models are the buildings to turn into silhouettes.
 function ImpactFrames.play(side, models, slowness)
 	pace = slowness or 1
@@ -140,6 +170,9 @@ function ImpactFrames.start()
 		DisplayOrder = 10,
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	stamp = create("ColorCorrectionEffect", { Name = "Stamp", Enabled = false }, Lighting)
+	stamp:SetAttribute("Tint", Color3.new(1, 1, 1))
+	stamped = create("Highlight", { Name = "Stamped", FillTransparency = 0.08, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.Occluded, Enabled = false }, gui.Parent)
 	line = newLine(26, Color3.fromRGB(150, 235, 255), 1)
 	core = newLine(9, Color3.new(1, 1, 1), 2)
 	for index = 1, 2 do
