@@ -306,7 +306,7 @@ local function breakOff(mob, name)
 end
 
 -- What a shield and armor leave of a hit, and what to say about it on screen.
-local function guard(mob, damage, player, how)
+local function guard(mob, damage, player, how, cracks)
 	local origin, direction, isAimed = wayOf(mob, player, how)
 	local kind, note = mob.kind, nil
 	if findsWeak(mob, origin, direction, isAimed) then
@@ -315,7 +315,7 @@ local function guard(mob, damage, player, how)
 	end
 	local isFacing = -mob.root.CFrame.LookVector:Dot(direction) > math.cos(math.rad(if kind.shield then kind.shield.arc / 2 else 0))
 	if mob.shield > 0 and isFacing and not isStunned(mob) then
-		mob.shield -= damage * (how.cracks or 1)
+		mob.shield -= damage * cracks
 		damage *= if how.piercing then PIERCED_SHIELD else Weapons.ShieldLeak
 		note = "blocked"
 		if mob.shield <= 0 then
@@ -325,7 +325,7 @@ local function guard(mob, damage, player, how)
 			mob.model:SetAttribute("Shield", mob.shield / (mob.humanoid.MaxHealth * kind.shield.health))
 		end
 	elseif mob.plates > 0 and not how.piercing and note ~= "weak" then
-		mob.plates -= damage * (how.cracks or 1)
+		mob.plates -= damage * cracks
 		damage *= 1 - kind.plates.cut
 		note = "armor"
 		if mob.plates <= 0 then
@@ -355,8 +355,13 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	how = how or {}
 	knock = knock or Vector3.zero
 	local most = mob.humanoid.MaxHealth
+	local cracks, staggers = how.cracks or 1, nil
 	if player and not how.isPlain and not how.isBurn then
 		local stats = Progression.stats(player)
+		cracks, staggers = cracks * stats.cracks, stats.staggers
+		if how.heavy then
+			Progression.plate(player)
+		end
 		knock *= stats.knock
 		local left = if how.ignites and mob.burn then mob.burn.left * how.ignites else 0
 		if left > 0 then
@@ -370,9 +375,9 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	end
 	local note
 	if not how.isBurn then
-		damage, note = guard(mob, damage, player, how)
+		damage, note = guard(mob, damage, player, how, cracks)
 		if note == "blocked" then
-			knock *= 0.15
+			knock *= if staggers then 0.5 else 0.15
 		end
 	end
 	if player then
@@ -407,8 +412,8 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		mob.root.AssemblyLinearVelocity = knock / mob.scale * (if isStunned(mob) and not how.heavy then HELD else 1)
 		if how.stagger then
 			stagger(mob, how.stagger)
-		elseif note ~= "blocked" and (how.heavy or not mob.kind.steady) then
-			stagger(mob, if how.heavy then HEAVY_STAGGER else STAGGER)
+		elseif note ~= "blocked" and (how.heavy or staggers or not mob.kind.steady) then
+			stagger(mob, (if how.heavy then HEAVY_STAGGER else STAGGER) * (staggers or 1))
 		end
 	end
 	if how.stun then

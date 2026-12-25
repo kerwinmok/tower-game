@@ -64,6 +64,8 @@ function Stats.compute(level, points, gear, grasp)
 		knock = element.knock,
 		reach = element.reach,
 		burn = element.burn,
+		cracks = element.cracks,
+		staggers = element.staggers,
 
 		critChance = math.min(0.05 + points.Focus * 0.004 + bonus("critChance") + element.critChance, 0.5),
 		critDamage = 1.5 + bonus("critDamage") + element.critDamage,
