@@ -13,6 +13,7 @@ local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Levels = require(ReplicatedStorage.Shared.Levels)
+local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Broadcast = require(script.Parent.Broadcast)
 local Profile = require(script.Parent.Profile)
@@ -26,6 +27,7 @@ Progression.onStats = nil
 
 local computed = {} -- [player] = finished stats
 local stone = {} -- [player] = { power, defense, till } while their weapon is coated in stone
+local wards = {} -- [player] = { defense } while the rings circle them
 local starter = Stats.compute(1, Stats.none())
 local nothing = {}
 
@@ -79,7 +81,9 @@ function Progression.share(player, key)
 	for _, name in if type(key) == "string" then { key } else SHARED do
 		values[name] = data[name]
 	end
-	player:SetAttribute("KatanaRank", Catalog.rank(data.owned, "Katana")) -- everyone can see how good the blade is
+	for _, weapon in Loadout.ORDER do
+		player:SetAttribute(weapon .. "Rank", Catalog.rank(data.owned, weapon)) -- everyone can see how good it is
+	end
 	if not key then
 		values.saving = if Profile.isTemporary() then "temporary" elseif Profile.canSave(player) then "on" else "off"
 	end
@@ -99,11 +103,13 @@ function Progression.refresh(player, heal)
 	)
 	local coat = stone[player]
 	if coat then
-		for _, kind in { "Fists", "Katana", "Bow", "building" } do
-			stats[kind] *= coat.power
+		for _, weapon in Loadout.ORDER do
+			stats[weapon] *= coat.power
 		end
+		stats.building *= coat.power
 		stats.defense += coat.defense
 	end
+	stats.defense += if wards[player] then wards[player].defense else 0
 	computed[player] = stats
 	if Progression.onStats then
 		Progression.onStats(player, heal)
@@ -133,7 +139,7 @@ function Progression.setUp(player)
 end
 
 function Progression.forget(player)
-	computed[player], stone[player] = nil, nil
+	computed[player], stone[player], wards[player] = nil, nil, nil
 end
 
 -- Coats their weapon in stone for a while: harder hits, and more defense. Ends
@@ -152,16 +158,45 @@ function Progression.reinforce(player, power, defense, seconds)
 	end
 end
 
--- Changes the element their attacks are imbued with, to another they own.
+-- Adds defense while the rings circle them, or ends that when seconds is 0. Returns
+-- something to ask isWarded about.
+function Progression.ward(player, defense, seconds)
+	local ward = if seconds > 0 then { defense = defense } else nil
+	wards[player] = ward
+	player:SetAttribute("Orbit", if ward then Workspace:GetServerTimeNow() + seconds else nil) -- until when, for every screen
+	refresh(player, false)
+	return ward
+end
+
+function Progression.isWarded(player, ward)
+	return ward ~= nil and wards[player] == ward
+end
+
+-- The weapon to take in hand again when they get a new body.
+function Progression.weapon(player)
+	local data = Profile.get(player)
+	return if data and Loadout.weapons[data.weapon] and Progression.has(player, data.weapon) then data.weapon else Loadout.START
+end
+
+function Progression.setWeapon(player, name)
+	local data = Profile.get(player)
+	if data then
+		data.weapon = name
+	end
+end
+
+-- Changes the element their attacks are imbued with, to another they own. Only Loadouts
+-- calls this. Returns whether it did.
 function Progression.imbue(player, name)
 	local data = Profile.get(player)
 	if not data or not Elements.list[name] or data.element == name or not Progression.has(player, name) then
-		return
+		return false
 	end
 	data.element = name
 	player:SetAttribute("Element", name)
 	Progression.reinforce(player, 1, 0, 0) -- the stone falls off, and the stats are worked out again
 	Progression.share(player, "element")
+	return true
 end
 
 local function setLevel(player, data, level, xp)
