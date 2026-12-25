@@ -11,15 +11,17 @@ local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local AttackShape = require(ReplicatedStorage.Shared.AttackShape)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Broadcast = require(script.Parent.Broadcast)
 local Characters = require(script.Parent.Characters)
-local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Collapse = require(script.Parent.Collapse)
 local Goals = require(script.Parent.Goals)
 local Hits = require(script.Parent.Hits)
@@ -35,7 +37,7 @@ local Training = require(script.Parent.Training)
 local Vitals = require(script.Parent.Vitals)
 local Wallet = require(script.Parent.Wallet)
 
-local NOTICE = 55
+local NOTICE, FAR_NOTICE = 55, 100 -- marksmen see farther
 local GIVE_UP = 130 -- from where it was spawned
 local MAX_ATTACKERS = 3 -- at once on one player; the rest wait their turn
 local THINK = 0.08
@@ -48,13 +50,13 @@ local FINISH_BELOW, FINISH_BONUS = 0.3, 1.4 -- the Executioner gloves
 local HARVEST = 10 -- energy from the Soul Harvest hat
 local BURN_FOR, BURN_TICKS = 3, 6 -- seconds, and how many times it hurts in that time
 
-local FLAT = Vector3.new(1, 0, 1)
-
 local BROKEN = 1.6 -- seconds an enemy reels for when its shield or armor breaks
 local PIERCED_SHIELD = 0.6 -- of a hit that ignores armor gets through a shield
 
 local STAGGER, HEAVY_STAGGER = 0.38, 0.8 -- seconds a hit interrupts an enemy for
 local HELD = 0.45 -- how much of a push still moves a stunned enemy, so it stays in reach
+
+local FLAT = Vector3.new(1, 0, 1)
 
 local random = Random.new()
 
@@ -68,7 +70,8 @@ local byModel = {}
 local pathTokens = PATHS_PER_SECOND
 
 --[[
-	options: onDeath(mob, players), leash (false for bosses), and for a boss made
+	options: onDeath(mob, players), leash (false for bosses), stays (keeps its post, for the
+	ones up on catwalks), and for a boss made
 	from a normal enemy: title, size and toughness.
 	Returns nil if its body could not be made.
 ]]
@@ -90,14 +93,14 @@ function Mobs.spawn(typeName, level, position, options)
 	model:SetAttribute("Title", options.title or kind.name)
 	model:SetAttribute("Level", level)
 	model:SetAttribute("Boss", kind.boss or options.title ~= nil)
-	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3 * size) * CFrame.Angles(0, random:NextNumber(0, 6), 0))
-	MobBodies.wake(model)
-
 	model:SetAttribute("Role", kind.role)
 	model:SetAttribute("Shield", if kind.shield then 1 else nil)
 	model:SetAttribute("Plates", if kind.plates then 1 else nil)
 	MobBodies.showPieces(model, "Shield", true)
 	MobBodies.showPieces(model, "Plate", true)
+	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3 * size) * CFrame.Angles(0, random:NextNumber(0, 6), 0))
+	MobBodies.wake(model)
+
 	local mob = {
 		type = typeName, kind = kind, level = level,
 		model = model, humanoid = humanoid, root = model.HumanoidRootPart,
@@ -105,11 +108,11 @@ function Mobs.spawn(typeName, level, position, options)
 		boss = model:GetAttribute("Boss"), home = position, area = Floors.areaAt(position), options = options,
 		state = "idle", untilTime = 0, nextWander = 0, nextThink = 0, lastThink = os.clock(),
 		readyAt = {}, attackers = {},
+		shield = if kind.shield then humanoid.MaxHealth * kind.shield.health else 0,
+		plates = if kind.plates then humanoid.MaxHealth * kind.plates.health else 0,
 		lastSpot = position, stuckFor = 0,
 	}
 	for index in kind.attacks do
-		shield = if kind.shield then humanoid.MaxHealth * kind.shield.health else 0,
-		plates = if kind.plates then humanoid.MaxHealth * kind.plates.health else 0,
 		mob.readyAt[index] = os.clock() + random:NextNumber(0.4, 1.4)
 	end
 	byModel[model] = mob
@@ -120,12 +123,12 @@ end
 local function forget(mob)
 	byModel[mob.model] = nil
 	mob.model:SetAttribute("Burning", nil)
-	local index = table.find(Mobs.all, mob)
-	if index then
-		table.remove(Mobs.all, index)
 	mob.model:SetAttribute("Stunned", nil)
 	mob.model:SetAttribute("Shield", nil)
 	mob.model:SetAttribute("Plates", nil)
+	local index = table.find(Mobs.all, mob)
+	if index then
+		table.remove(Mobs.all, index)
 	end
 	mob.gone = true
 end
@@ -241,10 +244,6 @@ local function smoulder(mob, now)
 	Mobs.hurt(mob, share, nil, by, { isBurn = true, track = burn.track, noCharge = true })
 end
 
---[[
-	how: heavy (staggers for longer), stun (seconds it cannot do anything), ignites
-	(sets off what is left to burn, this much harder), crit, noCharge (does not fill the Ultimate),
-	track (the mastery this hit trains), isBurn (only hurts), and isPlain (not a hit
 local function isStunned(mob)
 	return mob.stunnedUntil ~= nil and os.clock() < mob.stunnedUntil
 end
@@ -339,14 +338,18 @@ local function guard(mob, damage, player, how)
 	return damage, note
 end
 
+--[[
+	how: heavy (staggers for longer), stun (seconds it cannot do anything), ignites
+	(sets off what is left to burn, this much harder), crit, noCharge (does not fill the Ultimate),
+	track (the mastery this hit trains), isBurn (only hurts), and isPlain (not a hit
 	of the player's own, so their element has no part in it).
-]]
-function Mobs.hurt(mob, damage, knock, player, how)
-	if mob.gone then
 
 	Against protection: piercing (ignores armor), cracks (times the damage to shields and
 	armor), stagger (seconds, whoever it is), weak (times the damage to a weak point), and
 	origin and direction for anything that was aimed.
+]]
+function Mobs.hurt(mob, damage, knock, player, how)
+	if mob.gone then
 		return
 	end
 	how = how or {}
@@ -355,17 +358,14 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	if player and not how.isPlain and not how.isBurn then
 		local stats = Progression.stats(player)
 		knock *= stats.knock
-		if stats.burn > 0 then
-			ignite(mob, damage * stats.burn, player, how.track)
-		end
 		local left = if how.ignites and mob.burn then mob.burn.left * how.ignites else 0
 		if left > 0 then
 			mob.burn = nil
 			mob.model:SetAttribute("Burning", nil)
 		end
-	end
-	if player then
-		if mob.humanoid.Health < most * FINISH_BELOW and Progression.special(player, "Gloves") then
+		if stats.burn > 0 then
+			ignite(mob, damage * stats.burn, player, how.track)
+		end
 		damage += left
 	end
 	local note
@@ -374,6 +374,9 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		if note == "blocked" then
 			knock *= 0.15
 		end
+	end
+	if player then
+		if mob.humanoid.Health < most * FINISH_BELOW and Progression.special(player, "Gloves") then
 			damage *= FINISH_BONUS
 		end
 		if how.track then
@@ -412,12 +415,12 @@ function Mobs.hurt(mob, damage, knock, player, how)
 			stagger(mob, if how.heavy then HEAVY_STAGGER else STAGGER)
 		end
 	end
-end
-
--- The nearest player in the mob's area, and how far away they are.
 	if how.stun then
 		stun(mob, how.stun)
 	end
+end
+
+-- The nearest player in the mob's area, and how far away they are.
 local function nearestPlayer(mob)
 	local best, bestDistance = nil, math.huge
 	for _, player in Players:GetPlayers() do
@@ -466,12 +469,16 @@ end
 local function beginAttack(mob, index)
 	local attack = mob.kind.attacks[index]
 	mob.state = "windup"
-	mob.attack = attack
+	mob.attack, mob.aim = attack, nil
 	mob.readyAt[index] = os.clock() + attack.cooldown + attack.delay
 	mob.untilTime = os.clock() + attack.delay
 	mob.aimUntil = os.clock() + attack.delay * 0.55 -- then it commits to a direction
 	mob.humanoid:MoveTo(mob.root.Position)
 	animate(mob, attack.windup, 1)
+	if attack.shot then
+		Broadcast.area(mob.area, "aim", mob.model, mob.target.Character, attack.delay, attack.shot)
+		return
+	end
 	local travel = (attack.lunge or 0) * (attack.lungeTime or 0)
 	Broadcast.area(mob.area, "warn", mob.model, AttackShape.of(attack, mob.grow, travel), attack.delay)
 end
@@ -487,6 +494,46 @@ local function caught(mob)
 		end
 	end
 	return found
+end
+
+-- Where bolts leave from.
+local function muzzleOf(mob)
+	return (mob.root.CFrame * CFrame.new(Vector3.new(0.4, 0.7, -2.4) * mob.scale)).Position
+end
+
+-- One bolt, from the gun until it meets a player, a wall or the end of its reach.
+local function fly(mob, at, direction)
+	local attack, area, power = mob.attack, mob.area, Levels.health(mob.level)
+	local shot, gone = attack.shot, 0
+	while gone < shot.reach do
+		local step = math.min(shot.speed * RunService.Heartbeat:Wait(), shot.reach - gone)
+		for _, target in Hits.playersIn(area, Characters.rootOf) do
+			local offset = target.root.Position - at
+			local nearest = direction * math.clamp(offset:Dot(direction), 0, step)
+			if (offset - nearest).Magnitude < shot.width + 1.7 then
+				Characters.hurt(target.player, attack.damage * power, (direction * FLAT + Vector3.yAxis * 0.35) * attack.knock)
+				return
+			end
+		end
+		if not Hits.clear(at, at + direction * step) then
+			return
+		end
+		at += direction * step
+		gone += step
+	end
+end
+
+local function shoot(mob)
+	local attack = mob.attack
+	local shot, muzzle = attack.shot, muzzleOf(mob)
+	local aim = CFrame.lookAlong(Vector3.zero, mob.aim or mob.root.CFrame.LookVector)
+	mob.state = "recover"
+	mob.untilTime = os.clock() + attack.recover
+	for index = 1, shot.count do
+		local direction = (aim * CFrame.Angles(0, math.rad((index - (shot.count + 1) / 2) * (shot.fan or 0)), 0)).LookVector
+		Broadcast.area(mob.area, "bolt", mob.model, muzzle, direction, shot)
+		task.spawn(Safe.call, "Bolt", fly, mob, muzzle, direction)
+	end
 end
 
 local function land(mob)
@@ -559,10 +606,10 @@ local think = {}
 
 function think.idle(mob, now)
 	local nearest, distance = nearestPlayer(mob)
-	if nearest and distance < (if mob.boss then 140 else NOTICE) then
+	if nearest and distance < (if mob.boss then 140 elseif mob.kind.keeps then FAR_NOTICE else NOTICE) then
 		mob.target = nearest
 		mob.state = "chase"
-	elseif now > mob.nextWander then
+	elseif now > mob.nextWander and not mob.options.stays then
 		mob.nextWander = now + random:NextNumber(3, 7)
 		mob.humanoid.WalkSpeed = mob.kind.walk * 0.45
 		mob.humanoid:MoveTo(mob.home + Vector3.new(random:NextNumber(-12, 12), 0, random:NextNumber(-12, 12)))
@@ -600,14 +647,22 @@ function think.chase(mob, now, dt)
 		return
 	end
 	mob.humanoid.WalkSpeed = mob.kind.walk
+	if mob.options.stays and mob.root.Position.Y < mob.home.Y - 3 then
+		mob.options.stays = nil -- knocked off its post
+	end
 
 	local offset = root.Position - mob.root.Position
 	local distance = offset.Magnitude
+	local keeps = mob.kind.keeps
 	local index = chooseAttack(mob, distance)
 	if index and (mob.boss or attackersOn(target) < MAX_ATTACKERS) and Hits.reaches(mob.root.Position, root) then
 		beginAttack(mob, index)
-	elseif distance > mob.kind.attacks[1].range * mob.grow * 0.75 then
+	elseif mob.options.stays then
+		face(mob, root.Position)
+	elseif distance > (if keeps then keeps * 1.9 else mob.kind.attacks[1].range * mob.grow * 0.75) then
 		moveTowards(mob, root.Position, dt)
+	elseif keeps and distance < keeps then
+		mob.humanoid:MoveTo(mob.root.Position - (offset * FLAT).Unit * 8) -- backs away
 	else
 		-- Close enough: shuffle sideways instead of standing still.
 		mob.side = mob.side or (if random:NextNumber() < 0.5 then -1 else 1)
@@ -620,6 +675,7 @@ function think.windup(mob, now)
 	local root = mob.target and Characters.rootOf(mob.target)
 	if root and now < mob.aimUntil then
 		face(mob, root.Position)
+		mob.aim = (root.Position - muzzleOf(mob)).Unit
 	end
 	if now >= mob.untilTime then
 		animate(mob, mob.attack.strike, 1)
@@ -627,6 +683,8 @@ function think.windup(mob, now)
 			mob.state = "lunge"
 			mob.untilTime = now + mob.attack.lungeTime
 			mob.lungeDirection = mob.root.CFrame.LookVector
+		elseif mob.attack.shot then
+			shoot(mob)
 		else
 			land(mob)
 		end
