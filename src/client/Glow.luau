@@ -52,7 +52,7 @@ end
 
 -- Curves ------------------------------------------------------------------------
 
-local curves = Pool.new(56, function()
+local curves = Pool.new(112, function()
 	local from, to = create("Attachment", {}, holder), create("Attachment", {}, holder)
 	local beam = create("Beam", {
 		Attachment0 = from, Attachment1 = to, FaceCamera = true, Segments = 14,
@@ -151,9 +151,11 @@ local SHARD = "rbxasset://textures/particles/SquareParticle.png"
 local STAR = "rbxasset://textures/particles/sparkles_main.dds"
 local EVERYWHERE = Vector2.new(180, 180)
 
+local GREY = ColorSequence.new(rgb(190, 180, 168))
+
 local STYLES = {
 	dust = {
-		Texture = SMOKE, Color = ColorSequence.new(rgb(190, 180, 168)),
+		Texture = SMOKE, Color = GREY,
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) }),
 		Lifetime = NumberRange.new(0.8, 2), Drag = 3, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-40, 40), LightInfluence = 1,
 	},
@@ -201,12 +203,13 @@ local function emit(style, position, count, setUp)
 	end)
 end
 
-function Glow.dust(position, count, size, speed, spread)
+function Glow.dust(position, count, size, speed, spread, color)
 	-- Thin it out right in front of the player, or it hides everything.
 	if (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < size * 1.6 then
 		count = math.ceil(count * 0.25)
 	end
 	emit("dust", position, count, function(emitter)
+		emitter.Color = color or GREY
 		emitter.Size = NumberSequence.new(size * 0.4, size)
 		emitter.Speed = NumberRange.new(speed * 0.3, speed)
 		emitter.SpreadAngle = spread or EVERYWHERE
@@ -226,6 +229,7 @@ function Glow.shards(position, count)
 end
 
 function Glow.motes(position, color, count, size, speed)
+	size *= math.clamp((Workspace.CurrentCamera.CFrame.Position - position).Magnitude / 12, 0.2, 1) -- tiny right in front of the eyes
 	emit("mote", position, count, function(emitter)
 		emitter.Color = ColorSequence.new(color)
 		emitter.Size = NumberSequence.new(size, size * 0.1)
