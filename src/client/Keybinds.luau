@@ -54,8 +54,11 @@ function Keybinds.keyOf(action, device)
 	return nil
 end
 
+-- Empty for an action that has no key.
 function Keybinds.nameOf(key)
-	if NAMES[key] then
+	if key == "Unknown" then
+		return ""
+	elseif NAMES[key] then
 		return NAMES[key]
 	end
 	local typed = UserInputService:GetStringForKeyCode(Enum.KeyCode[key]) -- respects the keyboard's language

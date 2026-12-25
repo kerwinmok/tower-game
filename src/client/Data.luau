@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
@@ -13,7 +14,9 @@ local player = Players.LocalPlayer
 
 local Data = {
 	points = Stats.none(),
-	dash = "Normal",
+	dash = "Element",
+	element = "Light", -- until the real one arrives
+	innate = "",
 	owned = Catalog.FREE,
 	bag = {},
 	worn = {},
@@ -31,8 +34,15 @@ function Data.level()
 	return player:GetAttribute("Level") or 1
 end
 
+-- The finished stats with this gear worn.
+function Data.statsWith(worn)
+	local element = Data.element
+	local grasp = Elements.grasp(element, Data.innate, Data.rank(element), Catalog.isEvolved(Data.owned, element))
+	return Stats.compute(Data.level(), Data.points, Gear.sum(Data.bag, worn), grasp)
+end
+
 function Data.stats()
-	stats = stats or Stats.compute(Data.level(), Data.points, Gear.sum(Data.bag, Data.worn))
+	stats = stats or Data.statsWith(Data.worn)
 	return stats
 end
 
@@ -63,6 +73,12 @@ local function changed()
 	for _, fn in listeners do
 		task.spawn(fn)
 	end
+end
+
+-- Changes something here right away, when the server is about to agree.
+function Data.set(key, value)
+	Data[key] = value
+	changed()
 end
 
 function Data.start()
