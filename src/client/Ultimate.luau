@@ -488,11 +488,17 @@ function scenes.WorldEnder(stage, at)
 	at(tuning.SwingAt + 0.05, function()
 		Glow.ghost(actor.model, color, 0.35)
 	end)
+	at(tuning.ImpactAt, function()
+		actor:scatter(0.9)
+	end)
 	at(tuning.ImpactAt + 0.04, function()
 		actor:freeze(0.16)
 	end)
 	at(tuning.ImpactAt + 0.12, function()
 		actor:hold("hand")
+	end)
+	at(tuning.ReleaseAt + 0.2, function()
+		actor:hold("shoulder")
 	end)
 	return worldEnderShots(ground, lift, actor)
 end
@@ -559,6 +565,9 @@ function scenes.RingFall(stage, at)
 		glint(actor.head.Position + ground.LookVector * 0.75 + vec(0, 0.18, 0), ground)
 		Sfx.playAt("glint", actor.head.Position, 1)
 	end)
+	at(tuning.ImpactAt, function()
+		actor:scatter(0.9)
+	end)
 	at(tuning.ImpactAt + 0.03, function()
 		actor:freeze(0.14)
 	end)
@@ -568,11 +577,18 @@ end
 -- What only the person using it sees and feels.
 local personal = {}
 
-function personal.ThousandCuts(at)
+function personal.ThousandCuts(at, action, color)
 	local tuning = Config.ThousandCuts
-	at(0.45, function()
-		Music.hush(tuning.StartAt - 0.45)
+	local function stamp()
+		if Cinema.isPlaying() and action.actor then
+			ImpactFrames.stamp(action.actor.model, color)
+		end
+	end
+	at(tuning.CrouchAt, function()
+		Music.hush(tuning.StartAt - tuning.CrouchAt)
 	end)
+	at(tuning.StareAt + 0.16, stamp)
+	rushOfCuts(at, tuning.VanishAt, tuning.ReturnAt - 0.3, color)
 	for index = 1, tuning.Cuts do
 		at(tuning.StartAt + (index - 1) * tuning.Interval, function()
 			local side = if index % 2 == 0 then 1 else -1
@@ -583,9 +599,10 @@ function personal.ThousandCuts(at)
 			end
 		end)
 	end
-	at(tuning.ReturnAt, function()
-		Music.hush(tuning.BurstAt - tuning.ReturnAt)
+	at(tuning.ReturnAt - 0.15, function()
+		Music.hush(tuning.BurstAt - tuning.ReturnAt + 0.15)
 	end)
+	at(tuning.ReturnAt + 0.02, stamp)
 	at(tuning.BurstAt, function()
 		ImpactFrames.play(-1, {}, 1.3)
 		CameraFx.punchZoom(14)
@@ -716,15 +733,24 @@ function Ultimate.started(player, name, isEvolved, position, direction)
 	local actor = if needsDouble then Actor.new(character, root.CFrame, tuning.Duration + 0.1, UNARMED[name]) else nil
 	local shots = scenes[name]({
 		root = root, actor = actor, isAlive = isAlive, isEvolved = isEvolved,
-		position = position, direction = direction, color = ElementFx.of(player).color,
+		position = position, direction = direction, color = ElementFx.of(player).glow,
 		sees = player == Players.LocalPlayer or distance < 150,
 	}, at)
 
 	if action then
 		action.actor = actor
 		action.ends = os.clock() + tuning.Duration -- from now, to match the server
-		personal[name](at)
+		personal[name](at, action, ElementFx.of(player).glow)
 		if shots and isFilmed then
+			for _, shot in shots do
+				if shot.smear then
+					at((shot.after or shot.start) - Smear.LEAD, function()
+						if Cinema.isPlaying() then
+							Smear.play(ElementFx.of(player).glow, shot.smear)
+						end
+					end)
+				end
+			end
 			local key = Keybinds.label(KEYS[name])
 			Cinema.play(shots, groundFrame(root, if direction then direction else position - root.Position), {
 				hint = if key ~= "" then "Hold " .. key .. " to skip" else nil,

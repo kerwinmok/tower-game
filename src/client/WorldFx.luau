@@ -474,12 +474,12 @@ function WorldFx.thousandCuts(centre, radius, spots, color)
 			Glow.arc(swing, math.rad(68), 2.5, 12, 0.9, 0.22, WHITE)
 			-- One long cut straight through, and two more across the area. Every
 			-- line hangs in the air until the blade is sheathed.
-			Glow.streak(spot.Position + spot.LookVector * 22, (spot.LookVector + spot.UpVector * (math.random() - 0.5) * 0.7).Unit, 60, 0.36, tuning.BurstAt - at, WHITE)
+			Glow.streak(spot.Position + spot.LookVector * 22, (spot.LookVector + spot.UpVector * (math.random() - 0.5) * 0.7).Unit, 60, 0.24, tuning.BurstAt - at, WHITE)
 			for _ = 1, 2 do
 				local spread = radius * 0.55
 				local position = centre + vec((math.random() - 0.5) * 2 * spread, 6 + math.random() * 26, (math.random() - 0.5) * 2 * spread)
 				local along = vec(math.random() - 0.5, (math.random() - 0.5) * 0.9, math.random() - 0.5).Unit
-				Glow.streak(position, along, 45 + math.random() * 40, 0.26, tuning.BurstAt - at, color)
+				Glow.streak(position, along, 45 + math.random() * 40, 0.17, tuning.BurstAt - at, color)
 			end
 			Glow.flash(spot.Position, color, 40, 3, 0.12)
 			Sfx.playAt(if index % 3 == 0 then "slice" else "swing", spot.Position, 1.1)
