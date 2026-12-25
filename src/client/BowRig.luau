@@ -202,6 +202,30 @@ local function isHolding(model)
 	return model:GetAttribute("Weapon") == "Bow" and not model:GetAttribute("Down") and model:FindFirstChild("Left Arm") ~= nil and model:FindFirstChild("Torso") ~= nil
 end
 
+-- A bow that nobody holds. Returns { [part] = where it is from the middle }.
+function BowRig.display(parent, element)
+	Shapes.load()
+	local pieces = {}
+	local function add(shape, size, color, material, frame)
+		if type(color) == "string" then
+			color = if color == "trim" then element.color:Lerp(element.neon, 0.5) else element.accent
+		end
+		pieces[Shapes.part(shape, size, { Name = "BowPart", Material = material, Color = color, Parent = parent })] = frame
+	end
+	for _, piece in PIECES do
+		add(piece[1], piece[2], piece[4], piece[5], piece[3])
+		if piece.limb or piece.both then
+			add(piece[1], piece[2], piece[4], piece[5], mirrored(piece[3]))
+		end
+	end
+	local nock = vec(0, 0, STRING_AT)
+	local string = CFrame.lookAt((TIP + nock) / 2, TIP)
+	for _, frame in { string, mirrored(string) } do
+		add("block", vec(0.04, 0.04, (TIP - nock).Magnitude), "trim", NEON, frame)
+	end
+	return pieces
+end
+
 function BowRig.start()
 	local isReady = false
 	task.spawn(function()

@@ -600,6 +600,25 @@ function RingRig.start()
 	RunService:BindToRenderStep("Rings", Enum.RenderPriority.Camera.Value + 3, step)
 end
 
+-- Six rings in a circle that nobody wears. Returns { [part] = where it is from the middle }.
+function RingRig.display(parent, element)
+	while not lineShape do
+		task.wait(0.1)
+	end
+	local pieces = {}
+	for index = 1, COUNT do
+		local place = CFrame.Angles(0, 0, index / COUNT * TAU) * CFrame.new(0, 1.42, 0) * FACING
+		for _, shape in { bandShape, lineShape } do
+			local part = shape:Clone()
+			part.Size *= 0.78
+			part.Color = if shape == bandShape then IRON else element.color
+			part.Parent = parent
+			pieces[part] = place
+		end
+	end
+	return pieces
+end
+
 -- What is thrown is let go long before this, which then says how long is left.
 RingRig.LASTS = { shot = 1, sixfold = 1, step = 0.68 }
 
