@@ -161,56 +161,72 @@ end
 local function thousandCutsShots(ground, centre, radius, actor)
 	local tuning = Config.ThousandCuts
 	local ending = tuning.Duration - Cinema.LEAVE
-	local area = CFrame.new(centre) * ground.Rotation
-	local function hilt()
-		return actor:hiltPosition()
+	local function hand()
+		return actor:handPosition()
 	end
 	local function face()
 		return CFrame.new(actor.head.Position) * ground.Rotation
 	end
 	local shots = {
-		{ -- low, in on the hand and the hilt
-			start = 0, finish = 0.5, ease = "out", fov = { 50, 40 }, roll = { -6, -2 },
-			from = vec(-8, 1, -7.8), to = vec(-6, 1.3, -6.2), lookAt = vec(-0.3, 1.9, -0.4),
+		{ -- looking straight up at the sword as it falls past the lens
+			start = 0, finish = tuning.CatchAt, ease = "even", fov = { 46, 92 }, roll = { -40, 12 }, shake = 0.5,
+			from = vec(1.5, 6.6, -1.7), to = vec(1.2, 6.9, -1.4),
+			lookAt = function()
+				return actor:swordPosition()
+			end,
 		},
-		{ -- the eyes, perfectly still
-			start = 0.5, finish = tuning.VanishAt, ease = "even", fov = { 27, 24 },
-			on = face, from = vec(-1.6, -0.1, -5.4), lookAt = vec(0, 0, 0),
+		{ -- caught
+			start = tuning.CatchAt, finish = tuning.CrouchAt, ease = "whip", fov = { 88, 58 }, roll = { 22, 6 }, shake = 1.2,
+			from = vec(-1.1, 5.3, -2.1), to = vec(-1.9, 4.7, -3), lookAt = hand,
 		},
-		{ -- high above, circling
-			start = tuning.VanishAt, finish = tuning.ReturnAt, ease = "even", fov = { 72, 66 }, roll = { 4, -4 },
-			on = area, orbit = { -20, 95 }, radius = { radius * 1.25, radius * 1.1 }, height = { 58, 40 },
-			lookAt = vec(0, 9, 0), seesThrough = true,
+		{ -- a small figure far off, down in the dust
+			start = tuning.CrouchAt, finish = tuning.CrouchAt + 0.24, ease = "even", fov = { 25, 23 }, smear = -14,
+			from = vec(5, 0.8, -33), to = vec(4.6, 0.8, -32), lookAt = vec(0, 1.9, 0),
+		},
+		{ -- and right up to it
+			start = tuning.CrouchAt + 0.24, finish = tuning.StareAt, ease = "rush", fov = { 25, 98 }, roll = { 0, -15 }, shake = 0.6,
+			from = vec(4.6, 0.8, -32), to = vec(1.5, 0.9, -4.4), lookAt = vec(0, 2, -0.4),
+		},
+		{ -- the eyes, and the blade across them
+			start = tuning.StareAt, finish = tuning.VanishAt, ease = "whip", fov = { 104, 90 }, roll = { -20, -9 }, shake = 0.5,
+			on = face, from = vec(-1.3, -0.5, -3.3), to = vec(-0.7, -0.3, -2.85), lookAt = vec(0, 0.05, 0),
 		},
 	}
-	-- Going back to the circling between the close shots is a cut as well.
-	local circling = shots[3]
-	for index, hero in HEROES do
-		local start = tuning.StartAt + (index - 1) * tuning.Interval
-		local side = hero.side
+	-- Through the cuts, as the one who makes them sees it.
+	local from = tuning.VanishAt
+	local flights = openFlights(centre, radius, 3)
+	local function fly(number, finish)
+		local flight, side = flights[number], if number % 2 == 0 then 1 else -1
 		table.insert(shots, {
-			start = start, finish = start + tuning.Interval * 2, ease = "even", fov = { 64, 56 }, roll = { side * 14, side * 9 }, isBusy = true,
+			start = from, finish = finish, ease = "even", fov = { 108, 92 }, roll = { side * 34, side * -18 }, shake = 1.3, smear = number == 1 and -24, seesThrough = true,
+			on = flight.frame, from = Vector3.zero, to = vec(0, 1.5, -math.clamp(flight.long, 6, 62)), lookAt = vec(0, 0, -300),
+		})
+	end
+	for number, index in { 5, 12 } do
+		local hero, start = HEROES[index], tuning.StartAt + (index - 1) * tuning.Interval
+		fly(number, start)
+		table.insert(shots, {
+			start = start, finish = start + tuning.Interval * 2, ease = "whip", fov = { 112, 94 }, roll = { hero.side * 26, hero.side * 12 }, isBusy = true, shake = 1,
 			on = function()
 				return actor.base
 			end,
-			from = vec(side * 5.4, 1.6, -7), to = vec(side * 6, 1.3, -7.6), lookAt = vec(0, 0.3, 0),
+			from = vec(hero.side * 2.6, 1, -4), to = vec(hero.side * 3.4, 0.7, -4.6), lookAt = vec(0, 0.4, 0),
 		})
-		local back = table.clone(circling)
-		back.after = start + tuning.Interval * 2
-		table.insert(shots, back)
+		from = start + tuning.Interval * 2
 	end
+	fly(3, tuning.ReturnAt - 0.17)
 	table.move({
-		{ -- back on the ground, the target behind them
-			start = tuning.ReturnAt, finish = tuning.SheatheAt, ease = "out", fov = { 58, 52 }, roll = { 3, 0 },
-			from = vec(2.4, 1.1, 9.5), to = vec(1.8, 1.2, 8.2), lookAt = vec(0, 3.1, 0),
+		{ -- nothing. Then, all at once, they are there
+			start = tuning.ReturnAt - 0.17, finish = tuning.ReturnAt + 0.17, ease = "even", fov = { 62, 58 },
+			from = vec(3.4, 1.1, -8), to = vec(3.2, 1.1, -7.6), lookAt = vec(0, 2.4, 0),
 		},
-		{ -- the blade sliding home
-			start = tuning.SheatheAt, finish = tuning.BurstAt, ease = "even", fov = { 36, 30 },
-			from = vec(5.6, 3, 6.6), to = vec(5, 2.9, 6.2), lookAt = hilt,
+		{ -- close behind their back, with the target in front of them
+			start = tuning.ReturnAt + 0.17, finish = tuning.BurstAt, ease = "whip", fov = { 104, 78 }, roll = { 24, -3 }, shake = 0.4,
+			from = vec(-3, 0.9, 3.4), to = vec(1.9, 2.5, 6.4), lookAt = vec(0.1, 3.4, -1),
 		},
-		{ -- everything behind them falls apart
-			start = tuning.BurstAt, finish = ending, ease = "out", fov = { 60, 74 },
-			from = vec(2.2, 2.6, 9), to = vec(3, 4.4, 16), lookAt = vec(0, 5, -6),
+		{ -- everything in front of them falls apart
+			start = tuning.BurstAt, finish = ending, ease = "out", fov = { 66, 82 }, roll = { -3, 0 }, shake = 0.8,
+			from = vec(1.9, 2.5, 6.4), to = vec(3.4, 3.4, 12), lookAt = vec(0.1, 3.6, -1), lookTo = vec(0, 6.5, -12),
 		},
 	}, 1, 3, #shots + 1, shots)
 	return shots
