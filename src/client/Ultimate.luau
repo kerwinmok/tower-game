@@ -243,37 +243,37 @@ local function worldEnderShots(ground, lift, actor)
 		return CFrame.new(actor.head.Position) * ground.Rotation
 	end
 	return {
-		{ -- from the ground, looking up, slowly rolling
-			start = 0, finish = tuning.LeapAt, ease = "even", fov = { 60, 50 }, roll = { -10, 6 },
-			from = vec(-4.4, 0.5, -8.4), to = vec(-3, 0.5, -7.2), lookAt = vec(0, 2.9, 0),
+		{ -- on the ground, right in front of the planted blade
+			start = 0, finish = tuning.LeapAt, ease = "out", fov = { 100, 84 }, roll = { -20, 5 }, shake = 0.5,
+			from = vec(-3.6, 0.5, -6.4), to = vec(-1.5, 0.6, -4.7), lookAt = vec(0, 2.3, 0),
 		},
-		{ -- up they go
-			start = tuning.LeapAt, finish = tuning.RaiseAt, ease = "out", fov = { 60, 58 }, roll = { 6, 0 },
-			from = vec(-3, 0.6, -9), to = vec(-4, top * 0.35, -12), lookAt = body,
+		{ -- up they go, over the lens
+			start = tuning.LeapAt, finish = tuning.RaiseAt, ease = "whip", fov = { 108, 72 }, roll = { 26, 0 }, smear = -82, shake = 0.8,
+			from = vec(-1.4, 0.6, -5), to = vec(-4.5, top * 0.4, -11), lookAt = body,
 		},
 		{ -- round behind and away, for the whole blade and the city
-			start = tuning.RaiseAt, finish = tuning.StillAt, ease = "both", fov = { 62, 78 }, roll = { -6, 0 },
-			on = ground * CFrame.new(0, top, 0), orbit = { 120, 18 }, radius = { 10, 46 }, height = { -4, 5 },
+			start = tuning.RaiseAt, finish = tuning.StillAt, ease = "both", fov = { 74, 88 }, roll = { -14, 0 }, shake = 0.3,
+			on = ground * CFrame.new(0, top, 0), orbit = { 150, 16 }, radius = { 7, 42 }, height = { -4, 5 },
 			lookAt = vec(0, 1.5, 0), lookTo = vec(0, 15, -10),
 		},
 		{ -- the face, and silence
-			start = tuning.StillAt, finish = tuning.SwingAt, ease = "even", fov = { 30, 25 },
-			on = face, from = vec(-1.8, 1, -5.6), to = vec(-1.6, 0.9, -5.2), lookAt = vec(0, 0.1, 0),
+			start = tuning.StillAt, finish = tuning.SwingAt, ease = "even", fov = { 92, 78 }, roll = { -10, -4 },
+			on = face, from = vec(0.9, 1.75, -2.9), to = vec(0.55, 1.55, -2.45), lookAt = vec(0, 0.1, 0), -- from above: they are bent over backwards
 		},
 		{ -- from the side as it comes down
-			start = tuning.SwingAt, finish = tuning.ImpactAt + 0.05, ease = "out", fov = { 84, 100 }, roll = { -16, 4 },
-			from = vec(17, top * 0.75, -3), to = vec(14, 4, -8),
+			start = tuning.SwingAt, finish = tuning.ImpactAt + 0.05, ease = "rush", fov = { 86, 112 }, roll = { -30, 8 }, smear = 64, shake = 1.4,
+			from = vec(15, top * 0.75, -5), to = vec(6, 1.4, -8),
 			lookAt = function()
-				return actor.root.Position + ground.LookVector * 5
+				return actor.root.Position + ground.LookVector * 2
 			end,
 		},
 		{ -- far in front, looking back; nothing has fallen yet
-			start = tuning.ImpactAt + 0.05, finish = tuning.ReleaseAt, ease = "out", fov = { 40, 36 },
-			from = vec(5, 1.4, -24), to = vec(5.6, 1.6, -27), lookAt = vec(0, 3.2, 0),
+			start = tuning.ImpactAt + 0.05, finish = tuning.ReleaseAt, ease = "whip", fov = { 58, 34 }, roll = { 7, 0 },
+			from = vec(3.4, 1, -11), to = vec(5.6, 1.2, -24), lookAt = vec(0, 2.3, 0),
 		},
 		{ -- behind them, as the city slides apart
-			start = tuning.ReleaseAt, finish = ending, ease = "both", fov = { 66, 76 },
-			from = vec(1.8, 2.6, 9), to = vec(2.8, 5, 15), lookAt = vec(0, 7, -14),
+			start = tuning.ReleaseAt, finish = ending, ease = "whip", fov = { 102, 84 }, roll = { 20, -2 }, shake = 0.5,
+			from = vec(-3, 1, 3.6), to = vec(2.2, 3, 9), lookAt = vec(0.1, 3.4, -1), lookTo = vec(0, 6.5, -12),
 		},
 	}
 end
