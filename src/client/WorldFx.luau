@@ -291,9 +291,16 @@ end
 
 -- Fighting -------------------------------------------------------------------
 
+local flashedAt = 0
+
 function WorldFx.hitSpark(position, isHeavy, color)
 	Glow.sparks(position, color or rgb(255, 244, 214), if isHeavy then 26 else 12)
-	Glow.halo(position, if isHeavy then 5 else 2.6, if isHeavy then 0.5 else 0.25, 0.16, WHITE)
+	-- Five arrows that land together would add up to a white screen.
+	if os.clock() - flashedAt < 0.06 then
+		return
+	end
+	flashedAt = os.clock()
+	Glow.halo(position, if isHeavy then 3.8 else 2.4, if isHeavy then 0.2 else 0.14, 0.14, WHITE)
 	if isHeavy then
 		Glow.flash(position, rgb(255, 230, 180), 18, 4, 0.18)
 	end

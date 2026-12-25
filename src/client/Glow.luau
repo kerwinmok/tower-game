@@ -240,17 +240,27 @@ local lights = Pool.new(6, function()
 	return { spot = spot, light = create("PointLight", { Enabled = false, Shadows = false }, spot) }
 end)
 local litNow = 0
+local lit = {} -- [flash] = true while it shines
 
 -- A burst of light that throws its colour on everything around it.
 function Glow.flash(position, color, range, brightness, duration)
 	if litNow >= Quality.now.lights then
 		return
 	end
+	-- What lands together lights up once: lights that overlap are slow, and look like one.
+	local now = os.clock()
+	for other in lit do
+		if now - other.began < 0.1 and range < other.range * 1.5 and (other.position - position).Magnitude < other.range * 0.5 then
+			return
+		end
+	end
 	local flash = lights:take()
 	if not flash then
 		return
 	end
 	litNow += 1
+	flash.began, flash.range, flash.position = now, range, position
+	lit[flash] = true
 	flash.spot.WorldPosition = position
 	flash.light.Color = color
 	flash.light.Range = range
@@ -259,6 +269,7 @@ function Glow.flash(position, color, range, brightness, duration)
 		flash.light.Brightness = brightness * (1 - progress) ^ 2
 	end, function()
 		litNow -= 1
+		lit[flash] = nil
 		flash.light.Enabled = false
 		lights:give(flash)
 	end)
