@@ -5,7 +5,8 @@ Turns a list of what Studio imported into src/shared/GearMeshes.luau.
 
 imported.txt has a line for each mesh, "M name id size x y z middle x y z", and
 for each bone, "B name parent x y z r00,r01,...", all from the pivot of the model.
-list_import.luau in this folder prints it.
+list_import.luau in this folder prints it. Sets that were not in the export keep the
+lines they already have.
 """
 
 import json
@@ -49,5 +50,14 @@ for name in sorted(meshes):
             parent = bones[bone]["parent"]
             lines.append('\t\t{ "%s", %s, CFrame.new(%s) },' % (bone, '"%s"' % parent if parent in bones else "nil", short(bones[bone]["at"])))
         lines.append("\t} },")
+
+# What the last table had of other sets.
+new, keep = {name.split("_")[0] for name in expected}, False
+for line in open(out, encoding="utf-8").read().split("\n"):
+    start = re.match(r"\t([A-Za-z]+)_\w+ = \{", line)
+    if start:
+        keep = start[1] not in new
+    if keep and line != "}" and line:
+        lines.append(line)
 lines.append("}")
 open(out, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")

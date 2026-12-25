@@ -17,7 +17,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit
 
-ALL = ["alley", "lantern", "railbreaker", "extras", "katana"]
+ALL = ["alley", "lantern", "railbreaker", "katana"]
 
 
 def main():
