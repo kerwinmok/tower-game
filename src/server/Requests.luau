@@ -56,7 +56,7 @@ local kinds = {
 
 	reset = { 0.2, 1, function(player)
 		if Characters.rootOf(player) then
-			Characters.knockOut(player)
+			Characters.knockOut(player, nil, true)
 		end
 	end },
 
@@ -92,7 +92,6 @@ if RunService:IsStudio() then
 			Outfit.dress(player, player.Character)
 			Abilities.refresh(player)
 			Vitals.fill(player)
-			Vitals.addCharge(player, 100)
 		end
 	end }
 	-- As if they had been born with another element.

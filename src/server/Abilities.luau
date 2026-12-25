@@ -81,18 +81,13 @@ local function check(player, name, handler, args)
 	local key = use.cooldownKey or name
 	if now < (record.readyAt[key] or 0) - GRACE then
 		return "cooldown"
-	elseif info.charge and Vitals.charge(player) < info.charge then
-		return "charge"
 	elseif not Vitals.canSpend(player, use.cost) then
 		return "energy"
 	end
 
 	-- Whatever it came early is added on, so a stream of them is never too fast.
-	record.readyAt[key] = math.max(now, record.readyAt[key] or 0) + Catalog.cooldown(use.cooldown, use.rank, Progression.stats(player), info.charge ~= nil)
+	record.readyAt[key] = math.max(now, record.readyAt[key] or 0) + Catalog.cooldown(use.cooldown, use.rank, Progression.stats(player), info.isUltimate)
 	Vitals.spend(player, use.cost)
-	if info.charge then
-		Vitals.useCharge(player, info.charge)
-	end
 	if info.draws then
 		Loadouts.borrow(player, info.weapon, info.draws)
 	end

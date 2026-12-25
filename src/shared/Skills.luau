@@ -3,8 +3,8 @@
 	the client reads the same numbers to know what to show.
 
 	unlock is the shop item it comes with, and ranked the one whose rank shortens
-	its cooldown. energy is spent on use. charge is how much of the Ultimate meter
-	it takes. perSecond and burst limit how often the server even listens.
+	its cooldown. energy is spent on use. isUltimate ones cost none and take much longer
+	to come back. perSecond and burst limit how often the server even listens.
 
 	weapon is the one that has to be held. With draws, using it takes that weapon in
 	hand for this many seconds, and then gives back the one before.
@@ -18,8 +18,8 @@ return {
 	Element = { energy = 30, cooldown = 6, perSecond = 3, burst = 3 }, -- so does the move of each element
 	Slam = { energy = 35, cooldown = 6, perSecond = 2, burst = 3, unlock = "Slam", ranked = "Slam" },
 	SlamLand = { energy = 0, cooldown = 0, perSecond = 2, burst = 3 },
-	ThousandCuts = { energy = 0, charge = 100, cooldown = 60, perSecond = 1, burst = 2, weapon = "Katana", draws = 4.6, unlock = "ThousandCuts", ranked = "ThousandCuts" },
-	WorldEnder = { energy = 0, charge = 100, cooldown = 90, perSecond = 1, burst = 2, weapon = "Katana", draws = 4.7, unlock = "WorldEnder", ranked = "WorldEnder" },
+	ThousandCuts = { energy = 0, isUltimate = true, cooldown = 60, perSecond = 1, burst = 2, weapon = "Katana", draws = 4.6, unlock = "ThousandCuts", ranked = "ThousandCuts" },
+	WorldEnder = { energy = 0, isUltimate = true, cooldown = 90, perSecond = 1, burst = 2, weapon = "Katana", draws = 4.7, unlock = "WorldEnder", ranked = "WorldEnder" },
 
 	-- While the rings are worn these take the place of the katana's and the slam's keys.
 	RingStrike = { energy = 0, cooldown = 0, perSecond = 9, burst = 6, weapon = "Rings", unlock = "Rings" },
@@ -31,5 +31,5 @@ return {
 	BowShot = { energy = 0, cooldown = 0, perSecond = 5, burst = 5, weapon = "Bow", unlock = "Bow" },
 	BowVolley = { energy = 28, cooldown = 6, perSecond = 2, burst = 3, weapon = "Bow", unlock = "BowVolley", ranked = "BowVolley" },
 	BowRain = { energy = 38, cooldown = 13, perSecond = 2, burst = 3, weapon = "Bow", unlock = "BowRain", ranked = "BowRain" },
-	BowHorizon = { energy = 0, charge = 100, cooldown = 75, perSecond = 1, burst = 2, weapon = "Bow", unlock = "BowHorizon", ranked = "BowHorizon" },
+	BowHorizon = { energy = 0, isUltimate = true, cooldown = 75, perSecond = 1, burst = 2, weapon = "Bow", unlock = "BowHorizon", ranked = "BowHorizon" },
 }

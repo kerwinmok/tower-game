@@ -1,4 +1,4 @@
--- Energy and the Ultimate charge. Health lives on the body, in Characters.
+-- Energy. Health lives on the body, in Characters.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -83,21 +83,6 @@ function Vitals.isFast(player)
 	return state ~= nil and (state.running or os.clock() - (state.ranAt or 0) < 1)
 end
 
-function Vitals.charge(player)
-	return player:GetAttribute("Charge") or 0
-end
-
-function Vitals.addCharge(player, amount)
-	if states[player] then
-		local gained = amount * Progression.stats(player).chargeRate
-		player:SetAttribute("Charge", math.min(Vitals.charge(player) + gained, 100))
-	end
-end
-
-function Vitals.useCharge(player, amount)
-	player:SetAttribute("Charge", math.max(Vitals.charge(player) - amount, 0))
-end
-
 -- Fills the bar, for a fresh start after a knock-out or a level up.
 function Vitals.fill(player)
 	local state = states[player]
@@ -120,7 +105,6 @@ end
 
 function Vitals.setUp(player)
 	states[player] = { value = 100, rate = 0, from = 0, running = false }
-	player:SetAttribute("Charge", 0)
 	Vitals.fill(player)
 end
 

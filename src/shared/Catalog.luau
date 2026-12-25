@@ -255,7 +255,7 @@ end
 -- The real cooldown of anything, after its rank and the player's stats.
 function Catalog.cooldown(seconds, rank, stats, isUltimate)
 	local result = seconds * (1 - 0.04 * past(rank)) * stats.cooldown
-	return if isUltimate then math.max(result, Catalog.LEAST_ULTIMATE) else result
+	return if isUltimate then math.max(result * stats.ultimate, Catalog.LEAST_ULTIMATE) else result
 end
 
 function Catalog.runSpeed(owned)

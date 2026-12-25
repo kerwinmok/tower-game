@@ -56,7 +56,7 @@ local SUBS = {
 	critDamage = { 0.05, 0.11 },
 	cooldown = { 0.012, 0.028 },
 	energyRate = { 0.5, 1.2 },
-	charge = { 0.03, 0.07 },
+	charge = { 0.015, 0.035 }, -- off the wait for ultimates
 	building = { 0.04, 0.09 },
 	healthPercent = { 0.02, 0.05 },
 	fists = { 0.03, 0.06 },
@@ -77,10 +77,10 @@ Gear.SPECIALS = {
 local LABELS = {
 	energy = "energy", health = "health", defense = "defense", damage = "damage", speed = "move speed", dashCost = "dash cost",
 	critChance = "critical chance", critDamage = "critical damage", cooldown = "cooldowns", energyRate = "energy per second",
-	charge = "ultimate charge", building = "building damage", healthPercent = "health", fists = "fist damage", katana = "katana damage", rings = "ring damage", bow = "bow damage",
+	charge = "ultimate cooldowns", building = "building damage", healthPercent = "health", fists = "fist damage", katana = "katana damage", rings = "ring damage", bow = "bow damage",
 }
 local WHOLE = { energy = true, health = true, defense = true }
-local LESS = { dashCost = true, cooldown = true } -- these take away
+local LESS = { dashCost = true, cooldown = true, charge = true } -- these take away
 
 function Gear.nameOf(item)
 	return Gear.SETS[item.set][item.slot]

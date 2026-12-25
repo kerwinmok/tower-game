@@ -18,7 +18,7 @@ Stats.ABOUT = {
 	Strength = "+2% fist, +1.2% katana and ring, +1.5% building damage",
 	Agility = "+0.4% speed, +1.2% katana, +0.8% bow damage",
 	Focus = "+1.4% bow, +1.2% ring damage, +0.4% critical chance",
-	Spirit = "+3 max energy, faster energy and ultimates",
+	Spirit = "+3 max energy, faster energy, -0.5% ultimate cooldowns",
 }
 
 function Stats.none()
@@ -52,7 +52,7 @@ function Stats.compute(level, points, gear, grasp)
 		defense = bonus("defense") + element.defense,
 		maxEnergy = 100 + points.Spirit * 3 + bonus("energy"),
 		energyRate = 14 + points.Spirit * 0.15 + bonus("energyRate"),
-		chargeRate = 1 + points.Spirit * 0.01 + bonus("charge"),
+		ultimate = 1 - math.min(points.Spirit * 0.005 + bonus("charge"), 0.35), -- times the wait for ultimates
 
 		Fists = (1 + points.Strength * 0.02 + damage + bonus("fists")) * power,
 		Katana = (1 + points.Strength * 0.012 + points.Agility * 0.012 + damage + bonus("katana")) * power,
