@@ -5,6 +5,7 @@
 		octo    a block with its four long edges cut off, standing along Y
 		taper   the same, but narrower at the bottom
 		spike   a splinter of rock standing along Y, that comes to a point away from the middle
+		stone   a rough boulder with flat faces all around
 ]]
 
 local GeometryService = game:GetService("GeometryService")
@@ -16,6 +17,13 @@ local EDGE = 1.17 -- how far the cut edges are from the middle, where 1.41 is a 
 local NARROW = 0.72 -- the bottom of a taper, compared with its top
 -- How high up each side of a spike breaks off, how much it narrows, and where its point is.
 local SPIKE = { breaks = { 0.3, 0.12, 0.44, 0.2 }, narrows = 0.12, point = vec(0.1, 0, -0.07) }
+-- The blocks that a boulder is what is left of: how they are turned, and their size.
+local STONE = {
+	{ turn = vec(38, 24, 12), size = vec(0.98, 0.9, 1.02) },
+	{ turn = vec(-29, 52, 40), size = vec(1.04, 0.96, 0.9) },
+	{ turn = vec(14, -33, 61), size = vec(0.94, 1.03, 0.98) },
+	{ turn = vec(63, 71, -18), size = vec(1.02, 0.95, 1) },
+}
 local AWAY = CFrame.new(0, -400, 0)
 
 local Shapes = {}
@@ -61,6 +69,12 @@ local function make()
 		end
 	end
 	local spike = GeometryService:SubtractAsync(octo, shards, OPTIONS)[1]
+	local stone = block(Vector3.one * BASE)
+	for _, info in STONE do -- one after the other, since what is left has to be inside them all
+		local turn = CFrame.Angles(math.rad(info.turn.X), math.rad(info.turn.Y), math.rad(info.turn.Z))
+		stone = GeometryService:IntersectAsync(stone, { block(info.size * BASE, turn) }, OPTIONS)[1]
+	end
+	finish("stone", stone)
 	finish("octo", octo)
 	finish("taper", taper)
 	finish("spike", spike)
