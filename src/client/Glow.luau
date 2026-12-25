@@ -6,6 +6,7 @@
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local R6Animator = require(game:GetService("ReplicatedStorage").Shared.R6Animator)
 local Frames = require(script.Parent.Frames)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
@@ -241,7 +242,7 @@ end
 
 local LIMBS = { "Head", "Torso", "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
 
-local ghosts = Pool.new(8, function()
+local ghosts = Pool.new(14, function()
 	local ghost = {}
 	for _, name in LIMBS do
 		ghost[name] = create("Part", {
@@ -253,15 +254,13 @@ local ghosts = Pool.new(8, function()
 	return ghost
 end)
 
--- Leaves a fading copy of a body where it is right now.
-function Glow.ghost(model, color, duration)
-	local ghost = model and ghosts:take()
+local function showGhost(frameOf, color, duration)
+	local ghost = ghosts:take()
 	if not ghost then
 		return
 	end
 	for name, part in ghost do
-		local limb = model:FindFirstChild(name)
-		part.CFrame = if limb then limb.CFrame else AWAY
+		part.CFrame = frameOf(name)
 		part.Color = color
 	end
 	Frames.run(duration, function(progress)
@@ -275,6 +274,24 @@ function Glow.ghost(model, color, duration)
 		end
 		ghosts:give(ghost)
 	end)
+end
+
+-- Leaves a fading copy of a body where it is right now.
+function Glow.ghost(model, color, duration)
+	if model then
+		showGhost(function(name)
+			local limb = model:FindFirstChild(name)
+			return if limb then limb.CFrame else AWAY
+		end, color, duration)
+	end
+end
+
+-- A fading body in a pose from R6Poses, anywhere.
+function Glow.ghostAt(rootFrame, pose, color, duration)
+	local placed = R6Animator.placed(pose, rootFrame)
+	showGhost(function(name)
+		return placed[name]
+	end, color, duration)
 end
 
 -- Numbers -----------------------------------------------------------------------------

@@ -64,7 +64,7 @@ local function update()
 	local now = os.clock()
 	local dim = math.clamp(math.min((now - dimFrom) / 0.25, (dimUntil - now) / 0.12), 0, 1)
 	dimmer.Enabled = dim > 0
-	dimmer.Brightness, dimmer.Saturation, dimmer.Contrast = -0.16 * dim, -0.75 * dim, 0.25 * dim
+	dimmer.Brightness, dimmer.Saturation, dimmer.Contrast = -0.05 * dim, -0.7 * dim, 0.14 * dim
 
 	if not startTime then
 		return

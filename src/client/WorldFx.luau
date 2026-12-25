@@ -3,6 +3,7 @@
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CutPlane = require(ReplicatedStorage.Shared.CutPlane)
@@ -437,22 +438,31 @@ end
 
 -- Ultimates -------------------------------------------------------------------
 
-function WorldFx.thousandCuts(centre, radius)
+-- spots are where each cut is made from, facing the middle.
+function WorldFx.thousandCuts(centre, radius, spots)
 	local tuning = Config.ThousandCuts
-	Glow.ring(centre + Vector3.yAxis * 0.4, radius, 1, tuning.StartAt, BLADE_COLOR)
-	for index = 1, tuning.Cuts do
+	task.delay(tuning.VanishAt - 0.4, function()
+		Glow.ring(centre + Vector3.yAxis * 0.4, radius, 1, tuning.StartAt - tuning.VanishAt + 0.4, BLADE_COLOR)
+	end)
+	for index, spot in spots do
 		local at = tuning.StartAt + (index - 1) * tuning.Interval
 		task.delay(at, function()
-			for _ = 1, 3 do
+			local tilt = (index * 67) % 180
+			local swing = spot * CFrame.Angles(0, 0, math.rad(tilt))
+			Glow.arc(swing, math.rad(74), 2.5, 13, 2.4, 0.2, BLADE_COLOR)
+			Glow.arc(swing, math.rad(68), 2.5, 12, 0.9, 0.22, WHITE)
+			-- One long cut straight through, and two more across the area. Every
+			-- line hangs in the air until the blade is sheathed.
+			Glow.streak(spot.Position + spot.LookVector * 22, (spot.LookVector + spot.UpVector * (math.random() - 0.5) * 0.7).Unit, 60, 0.36, tuning.BurstAt - at, WHITE)
+			for _ = 1, 2 do
 				local spread = radius * 0.55
 				local position = centre + vec((math.random() - 0.5) * 2 * spread, 6 + math.random() * 26, (math.random() - 0.5) * 2 * spread)
 				local along = vec(math.random() - 0.5, (math.random() - 0.5) * 0.9, math.random() - 0.5).Unit
-				-- Every line hangs in the air until the blade is sheathed.
-				Glow.streak(position, along, 45 + math.random() * 40, 0.3, tuning.BurstAt - at, if math.random() < 0.4 then WHITE else BLADE_COLOR)
+				Glow.streak(position, along, 45 + math.random() * 40, 0.26, tuning.BurstAt - at, BLADE_COLOR)
 			end
-			Glow.flash(centre + Vector3.yAxis * 12, BLADE_COLOR, 50, 3, 0.12)
-			Sfx.playAt(if index % 3 == 0 then "slice" else "swing", centre + Vector3.yAxis * 8, 1.1)
-			CameraFx.shakeFrom(centre, 0.16, 130)
+			Glow.flash(spot.Position, BLADE_COLOR, 40, 3, 0.12)
+			Sfx.playAt(if index % 3 == 0 then "slice" else "swing", spot.Position, 1.1)
+			CameraFx.shakeFrom(centre, 0.12, 130)
 		end)
 	end
 	task.delay(tuning.BurstAt, function()
@@ -484,45 +494,84 @@ local function gather(origin, count, spacing, color)
 	end
 end
 
-function WorldFx.worldEnder(root, origin, direction, halfAngle)
+--[[
+	ground is where they stand, facing the way they cut. wielder tells where the
+	hand holding the blade is, and turns the sword in it: { hand, point, isAlive }.
+]]
+function WorldFx.worldEnder(ground, origin, halfAngle, wielder)
 	local tuning = Config.WorldEnder
-	local ahead = vec(direction.X, 0, direction.Z).Unit
-	local across = ahead:Cross(Vector3.yAxis)
+	local feet = ground.Position
+	local ahead, across = ground.LookVector, ground.RightVector
+	local function at(time, fn)
+		task.delay(time, function()
+			if wielder.isAlive() then
+				fn()
+			end
+		end)
+	end
 
-	Glow.ring(origin - Vector3.yAxis * 4, 26, 1.3, 0.8, BLADE_COLOR)
-	Sfx.playAt("leap", origin, 1.2)
-	gather(origin, 26, 0.045, BLADE_COLOR)
+	-- Kneeling: light streams in and the ground gives way
+	Glow.ring(feet + Vector3.yAxis * 0.4, 26, 1.3, 0.7, BLADE_COLOR)
+	Sfx.playAt("burst", feet, 0.8)
+	gather(feet, 24, 0.028, BLADE_COLOR)
+	at(0.28, function()
+		groundCracks(feet, 26, BLADE_COLOR)
+		dust(feet, 14, 5, 16, Vector2.new(80, 80))
+		Sfx.playAt("crack", feet, 1.2)
+		CameraFx.shakeFrom(feet, 0.4, 90)
+	end)
+
+	at(tuning.LeapAt, function()
+		Glow.ring(feet + Vector3.yAxis * 0.4, 20, 2, 0.35, WHITE)
+		dust(feet, 24, 8, 26, Vector2.new(80, 80))
+		if ((Workspace.CurrentCamera.CFrame.Position - feet) * vec(1, 0, 1)).Magnitude > 5 then -- not from inside it
+			Glow.streak(feet + Vector3.yAxis * 14, Vector3.yAxis, 30, 0.5, 0.12, BLADE_COLOR)
+		end
+		Sfx.playAt("leap", feet, 1.4)
+		CameraFx.shakeFrom(feet, 0.55, 120)
+	end)
+	at(tuning.RaiseAt, function()
+		local hand = wielder.hand()
+		gather(hand - Vector3.yAxis * 3, 18, 0.04, BLADE_COLOR)
+		Glow.flash(hand, BLADE_COLOR, 55, 5, 1)
+		Glow.ring(hand, 18, 1.2, 0.4, BLADE_COLOR)
+		Sfx.playAt("burst", hand, 1.1)
+		CameraFx.shakeFrom(hand, 0.5, 140)
+	end)
 
 	local blade, edge = Glow.part(BLADE_COLOR), Glow.part(WHITE)
 	if blade and edge then
-		blade.Transparency = 0.35
-		local lasts = tuning.ImpactAt + 0.2
-		Frames.run(lasts, function(progress)
+		local lasts = tuning.ImpactAt + 0.5
+		local handle
+		handle = Frames.run(lasts, function(progress)
 			local now = progress * lasts
-			local growth = math.clamp((now - 0.45) / 0.95, 0, 1) ^ 2
-			local swing = math.clamp((now - tuning.SwingAt + 0.06) / 0.16, 0, 1) ^ 1.6
+			if not wielder.isAlive() then
+				Frames.stop(handle)
+				return
+			end
+			local growth = math.clamp((now - tuning.RaiseAt) / (tuning.StillAt - tuning.RaiseAt - 0.1), 0, 1) ^ 1.6
+			local swing = math.clamp((now - tuning.SwingAt) / (tuning.ImpactAt - tuning.SwingAt), 0, 1) ^ 1.6
+			local fade = math.clamp((now - tuning.ImpactAt - 0.2) / 0.3, 0, 1)
 			local length = 0.1 + 78 * growth
 			-- Starts leaning back over the shoulder, ends level with the ground.
-			local angle = math.rad(105 - 112 * swing)
+			local angle = math.rad(105 - 110 * swing)
 			local along = (ahead * math.cos(angle) + Vector3.yAxis * math.sin(angle) + across * 0.35 * (1 - 2 * swing)).Unit
-			local hilt = root.Position + Vector3.yAxis * 3
-			local width = 1.4 + math.sin(now * 40) * 0.12
+			if now > tuning.LeapAt + 0.1 and now < tuning.ImpactAt + 0.1 then
+				wielder.point(along)
+			end
+			local width = (1.4 + math.sin(now * 40) * 0.12) * (1 - fade)
 			blade.Size, edge.Size = vec(width * 0.4, width * 2.2 * growth, length), vec(width * 0.5, width * 0.9 * growth, length * 1.03)
-			blade.CFrame = CFrame.lookAlong(hilt + along * (length / 2 + 2), along)
+			blade.CFrame = CFrame.lookAlong(wielder.hand() + along * (length / 2 + 1.2), along)
 			edge.CFrame = blade.CFrame
+			blade.Transparency = 0.35 + 0.65 * fade
+			edge.Transparency = fade
 		end, function()
 			Glow.give(blade)
 			Glow.give(edge)
 		end)
 	end
-	task.delay(0.5, function()
-		CameraFx.shakeFrom(origin, 0.5, 120)
-		Glow.flash(origin + Vector3.yAxis * 6, BLADE_COLOR, 50, 4, 1.1)
-		Sfx.playAt("burst", origin, 1)
-	end)
-	task.delay(1, CameraFx.shakeFrom, origin, 0.6, 120)
 
-	task.delay(tuning.SwingAt, function()
+	at(tuning.SwingAt, function()
 		local normal = CutPlane.normalFromAim(ahead, -1)
 		local frame = CFrame.lookAlong(origin, ahead, normal)
 		Glow.arc(frame, math.rad(halfAngle), 6, tuning.Range, 14, 0.6, BLADE_COLOR)
@@ -530,8 +579,11 @@ function WorldFx.worldEnder(root, origin, direction, halfAngle)
 		Sfx.playAt("swing", origin, 1.6)
 		Sfx.playAt("boom", origin, 1.8)
 	end)
-	task.delay(tuning.ImpactAt, function()
+	at(tuning.ImpactAt, function()
 		CameraFx.shakeFrom(origin, 1, 400)
+		groundCracks(feet, 40, WHITE)
+		dust(feet, 24, 8, 30, Vector2.new(80, 80))
+		Glow.ring(feet + Vector3.yAxis * 0.4, 34, 2.4, 0.4, WHITE)
 		Glow.flash(origin + ahead * 40 + Vector3.yAxis * 10, WHITE, 60, 8, 0.5)
 		-- The sky splits open, then closes.
 		Glow.streak(origin + ahead * 170 + Vector3.yAxis * 105, (across + Vector3.yAxis * 0.18).Unit, 520, 3.2, 0.9, WHITE)
