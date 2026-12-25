@@ -87,4 +87,26 @@ local function checkPads()
 	end
 end
 
+-- Training -------------------------------------------------------------------------------
+
+local tally = { from = 0, last = 0, total = 0, best = 0 }
+local board
+
+-- Called with every hit of your own.
+function Lobby.hit(model, damage)
+	local kind = MobTypes[model.Name]
+	if not (kind and kind.dummy and board) then
+		return
+	end
+	local now = os.clock()
+	if now - tally.last > FORGET then
+		tally.from, tally.total = now, 0
+	end
+	tally.last = now
+	tally.total += damage
+	local rate = tally.total / math.max(now - tally.from, 1)
+	tally.best = math.max(tally.best, rate)
+	board.Text = string.format("%s PER SECOND\nBest %s\nTotal %s", Ui.number(rate), Ui.number(tally.best), Ui.number(tally.total))
+end
+
 return Lobby
