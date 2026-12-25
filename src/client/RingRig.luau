@@ -17,10 +17,13 @@ local Catalog = require(Shared.Catalog)
 local Config = require(Shared.Config)
 local Elements = require(Shared.Elements)
 local RingPool = require(Shared.RingPool)
+local Shapes = require(Shared.Shapes)
 local Actor = require(script.Parent.Actor)
 local Glow = require(script.Parent.Glow)
+local Longsword = require(script.Parent.Longsword)
 local Quality = require(script.Parent.Quality)
 local Sfx = require(script.Parent.Sfx)
+local Sword = require(script.Parent.Sword)
 local View = require(script.Parent.View)
 local ViewModel = require(script.Parent.ViewModel)
 local create = require(script.Parent.Create)
@@ -43,7 +46,10 @@ local IRON, OLD_IRON = rgb(168, 124, 74), rgb(104, 94, 96) -- the second once ev
 local TAU = math.pi * 2
 local HANG = RingPool.HANG
 
-local RingRig = {}
+local RingRig = {
+	-- Set by Rings: called when somebody's rings turn into the longsword, or back.
+	onFormed = function(_player, _isBlade) end,
+}
 
 local rigs = {} -- [model] = rig
 local bandShape, lineShape
@@ -82,11 +88,11 @@ end
 
 local function newRig(model, player)
 	local folder = create("Model", { Name = "Rings" }, Glow.folder)
-	local rig = { model = model, player = player, folder = folder, rings = {} }
-	rig.hand = create("Attachment", {}, create("Part", {
-		Name = "Hand", Transparency = 1, Size = Vector3.one * 0.1, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = AWAY,
-	}, folder))
-	local last = rig.hand
+	local rig = { model = model, player = player, folder = folder, rings = {}, isBlade = false, formedAt = 0 }
+	-- It stays at the middle of the world, so what is attached to it is where it says.
+	local anchor = create("Part", {
+		Name = "Anchor", Transparency = 1, Size = Vector3.one * 0.1, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = CFrame.identity,
+	}, folder)
 	for index = 1, COUNT do
 		local band, line = bandShape:Clone(), lineShape:Clone()
 		band.Parent, line.Parent = folder, folder
@@ -242,12 +248,18 @@ local function worn(stage, side, place, now, index)
 		* AXIS
 end
 
+-- Where the longsword is held.
+local function gripOf(stage)
+	return stage.grip or stage.right * Sword.gripOf(stage.length)
+end
+
 -- Paths ------------------------------------------------------------------------------
 
 --[[
 	Each gets the act, the ring, the stage and the time since it began, and returns the
 	ring's frame, how far it has grown (0 fits the arm, 1 is full size, more is
-	bigger), and how much it glows.
+	bigger), how much it glows, and how fast it spins. A size after that takes the place
+	of how far it has grown. No frame at all means the ring itself is not to be seen.
 ]]
 local paths = {}
 
@@ -260,6 +272,12 @@ end
 local function wound(act, ring, stage, now, time)
 	local ready = smooth(time / act.hitAt)
 	return worn(stage, ring.side, ring.place + (2.2 - ring.place) * 0.5 * ready, now, ring.index), 0.05 * ready, 0.3 + 0.7 * ready, 6 + 50 * ready
+end
+
+-- Part of the longsword.
+function paths.blade(_, ring, stage)
+	local slot, size = Longsword.slot(ring.index, gripOf(stage), stage.blade)
+	return slot * FACING, 0, 0.45, 2.4, size
 end
 
 --[[
@@ -449,8 +467,45 @@ local function drawRing(rig, ring, frame, scale, glow, element, body)
 		ring.trail.Color = ColorSequence.new(element.color)
 	end
 	-- Around a first-person arm the trails would be right in front of the eyes.
-	ring.trail.Enabled = isBright and scale > 0.3 and Quality.now.particles > 0
-	ring.tether.Enabled = isTethered == true
+	set(ring.trail, "Enabled", glow > 0.3 and scale > 0.3 and not ring.isBlade and Quality.now.particles > 0)
+end
+
+-- The rings turn into the longsword, or back. Whatever is still out there comes at once.
+local function reform(rig, isBlade, now)
+	rig.isBlade, rig.formedAt = isBlade, now
+	rig.held = nil
+	for _, ring in rig.rings do
+		ring.isBlade = isBlade
+		local act = ring.act
+		if act and act.path == "home" then
+			act.seconds = math.min(act.seconds, now - act.started + 0.1)
+		elseif act and act.released and ring.frame then
+			sendHome(ring, act, ring.frame.Position, 0.14)
+		elseif act and not act.released and act.path ~= "fall" then
+			ring.act = nil
+		end
+	end
+	if isBlade and not rig.blade then
+		rig.blade = Longsword.new(rig.folder)
+	end
+	RingRig.onFormed(rig.player, isBlade)
+end
+
+local function drawBlade(rig, stage, element, now)
+	local since = now - rig.formedAt
+	local grown = if rig.isBlade then out((since - 0.06) / GROWS) else 1 - since / SHRINKS
+	if grown <= 0 and not rig.isBlade then
+		rig.blade:destroy()
+		rig.blade = nil
+		return
+	end
+	-- The ultimate needs every ring, and leaves nothing to hold.
+	local first = rig.rings[1].act
+	if stage.actor or (first and first.path == "fall") then
+		grown = 0
+	end
+	rig.blade:dress(element, rig.player:GetAttribute("Stone") ~= nil, stage.blade)
+	rig.blade:place(if grown > 0 then gripOf(stage) else AWAY, stage.blade, math.clamp(math.round(grown * 24) / 24, 0.02, 1), rig.parts, rig.frames)
 end
 
 local function stepRig(rig, now, dt)
@@ -459,6 +514,10 @@ local function stepRig(rig, now, dt)
 	if rig.isShown ~= isShown then
 		rig.isShown = isShown
 		rig.folder.Parent = if isShown then Glow.folder else nil
+	end
+	local isBlade = rig.model:GetAttribute("Form") == "Blade"
+	if rig.isBlade ~= isBlade then
+		reform(rig, isBlade, now)
 	end
 	if not isShown then
 		return
@@ -475,20 +534,34 @@ local function stepRig(rig, now, dt)
 		end
 		local act = ring.act or rig.held
 		local time = if act then (now - act.started) * act.pace else 0
-		local frame, grown, glow, turning, isTethered = paths[if act then act.path else base](act, ring, stage, now, time)
-		local scale = stage.scale + (1 - stage.scale) * math.min(grown, 1) + math.max(grown - 1, 0)
-		local key = act or base
-		if ring.path ~= key then
-			ring.path, ring.from, ring.fromScale, ring.slidAt = key, ring.frame, ring.scale, now
+		local frame, grown, glow, turning, size = paths[if act then act.path else base](act, ring, stage, now, time)
+		local scale = 0
+		if frame then
+			scale = size or stage.scale + (1 - stage.scale) * math.min(grown, 1) + math.max(grown - 1, 0)
+			local key = act or base
+			if ring.path ~= key then
+				ring.path, ring.from, ring.fromScale, ring.slidAt = key, ring.frame, ring.scale, now
+			end
+			local slid = (now - ring.slidAt) / SLIDE
+			if ring.from and slid < 1 then
+				frame, scale = ring.from:Lerp(frame, smooth(slid)), ring.fromScale + (scale - ring.fromScale) * smooth(slid)
+			end
+			ring.spin = (ring.spin + (turning or 0) * dt) % TAU
 		end
-		local slid = (now - ring.slidAt) / SLIDE
-		if ring.from and slid < 1 then
-			frame, scale = ring.from:Lerp(frame, smooth(slid)), ring.fromScale + (scale - ring.fromScale) * smooth(slid)
-		end
-		ring.spin = (ring.spin + (turning or 0) * dt) % TAU
-		drawRing(rig, ring, frame, scale, glow, isTethered, element, body)
+		drawRing(rig, ring, frame, scale, glow, element, body)
+	end
+	if rig.blade then
+		drawBlade(rig, stage, element, now)
 	end
 	Workspace:BulkMoveTo(rig.parts, rig.frames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Light behind the longsword, if that is what they are.
+function RingRig.swish(model, duration)
+	local rig = RingRig.of(model)
+	if rig and rig.blade then
+		rig.blade:swish(duration)
+	end
 end
 
 local function isWearing(model)
@@ -519,7 +592,10 @@ local function step(dt)
 end
 
 function RingRig.start()
-	task.spawn(makeShapes)
+	task.spawn(function()
+		Shapes.load()
+		makeShapes()
+	end)
 	-- Once the arms are where they will be drawn.
 	RunService:BindToRenderStep("Rings", Enum.RenderPriority.Camera.Value + 3, step)
 end
