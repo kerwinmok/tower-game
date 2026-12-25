@@ -461,7 +461,7 @@ local function buildOutside()
 	local gate = newPart("Gate", vec(34, 38, 0.4), front * CFrame.new(0, 19, 3.8), rgb(110, 180, 230), Enum.Material.ForceField, folder)
 	gate.Transparency = 0.2
 	gate.CanCollide, gate.CastShadow = false, false
-	local prompt = addPrompt(gate, "Choose a floor", "The Spire", function(player)
+	local prompt = Fixtures.prompt(gate, "Choose a floor", "The Spire", function(player)
 		Broadcast.to(player, "gate")
 	end)
 	prompt.MaxActivationDistance = 30

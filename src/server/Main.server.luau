@@ -7,6 +7,7 @@ local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Config = require(ReplicatedStorage.Shared.Config)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local Abilities = require(script.Parent.Abilities)
+local Bastion = require(script.Parent.Bastion)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local BurnZones = require(script.Parent.BurnZones)
@@ -35,7 +36,7 @@ local STOREY = 12
 
 Characters.spawnPoint = function(player)
 	local floor = player:GetAttribute("Area") or 0
-	return if floor == 0 then City.spawnPoint() else Tower.spawnPoint(floor)
+	return if floor == 0 then Bastion.spawnPoint() else Tower.spawnPoint(floor)
 end
 Guard.rootOf = Characters.rootOf
 Guard.place = Characters.place
@@ -48,8 +49,9 @@ end
 GearModel.load()
 Profile.start()
 City.start()
+Bastion.start()
 Collapse.start()
-Tower.start(City.spawnPoint)
+Tower.start(Bastion.spawnPoint)
 Vitals.start()
 Wallet.start()
 Training.start()

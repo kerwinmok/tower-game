@@ -218,4 +218,48 @@ local function buildDressing()
 	end
 end
 
+local function updateBoard()
+	local players = Players:GetPlayers()
+	table.sort(players, function(a, b)
+		local floorA, floorB = a:GetAttribute("Highest") or 1, b:GetAttribute("Highest") or 1
+		if floorA ~= floorB then
+			return floorA > floorB
+		end
+		return (a:GetAttribute("Level") or 1) > (b:GetAttribute("Level") or 1)
+	end)
+	local lines = { "TOP CLIMBERS" }
+	for place = 1, math.min(#players, 5) do
+		local player = players[place]
+		table.insert(lines, string.format("%d. %s   Floor %d   Lv %d", place, player.DisplayName, player:GetAttribute("Highest") or 1, player:GetAttribute("Level") or 1))
+	end
+	board.Text = table.concat(lines, "\n")
+end
+
+-- Just inside the gate, facing the Spire.
+function Bastion.spawnPoint()
+	return CFrame.new(Layout.SPAWN + vec(random:NextNumber(-8, 8), 0, 0))
+end
+
+function Bastion.start()
+	Shapes.load()
+	folder = Instance.new("Folder")
+	folder.Name = "Bastion"
+	kit = FloorKit.new(folder, Vector3.zero, INFO, WALL)
+	buildGround()
+	buildFront(-1)
+	buildFront(1)
+	buildGatehouse()
+	buildSides()
+	buildBoard()
+	buildDressing()
+	Halls.build(folder)
+	Yard.build(folder)
+	folder.Parent = Buildings.map
+	-- These wait for the armor's models to load.
+	task.spawn(Safe.call, "Statues", Statues.build, folder)
+	task.spawn(Safe.call, "Keepers", Keepers.build, folder)
+	Yard.start()
+	Safe.loop("Bastion", 2, updateBoard)
+end
+
 return Bastion
