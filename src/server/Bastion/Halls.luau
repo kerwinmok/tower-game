@@ -140,4 +140,41 @@ local function buildForge()
 	station(kit, STATIONS.Forge + vec(0, 3, 1), "Forge your gear", "Smith", "Forge")
 end
 
+local function buildSanctum()
+	local pale = rgb(253, 226, 150)
+	local kit = kitOf(GOLD)
+	local spot = STATIONS.Enchant
+	local x, z = spot.X, spot.Z
+	for step, across in { 34, 29, 24 } do
+		kit.drum(x, step * 0.35 - 0.17, z, across, step * 0.7 - 0.36, if step % 2 == 1 then rgb(70, 75, 84) else rgb(96, 102, 112), SLATE, true)
+	end
+	kit.ring(x, z, 16.2, GOLD)
+	-- Standing stones around it, each with one line of script.
+	for index = 0, 7 do
+		if index ~= 6 and index ~= 5 then -- open towards the middle of the lobby
+			local angle = index / 8 * math.pi * 2 + math.rad(22.5)
+			local stone = at(x, 0, z) * CFrame.Angles(0, -angle, 0) * at(0, 0, -13.4)
+			local high = if index % 2 == 0 then 15 else 11.5
+			kit.solid(vec(3.4, high, 2), stone * at(0, high / 2, 0) * CFrame.Angles(math.rad(-4), 0, 0), rgb(58, 62, 71), SLATE)
+			kit.trim("spike", vec(3.4, 4, 2), stone * at(0, high + 1.6, -0.5) * CFrame.Angles(math.rad(-4), 0, 0), rgb(58, 62, 71), SLATE)
+			for mark = 0, 3 do
+				kit.glow(vec(if mark % 2 == 0 then 1.2 else 0.24, 0.24, 0.2), stone * at((mark % 3 - 1) * 0.4, high * (0.3 + mark * 0.14), 1.2))
+			end
+		end
+	end
+	kit.solid(vec(4.4, 3, 4.4), at(x, 2.4, z), rgb(52, 56, 64), SLATE)
+	kit.trim("octo", vec(5.4, 0.7, 5.4), at(x, 4, z), kit.darker)
+	kit.glow(vec(3.4, 0.16, 3.4), at(x, 4.36, z))
+	local crystal = kit.trim("block", Vector3.one, at(x, 8.4, z))
+	crystal.Name, crystal.Transparency = "Crystal", 1 -- client/Lobby makes it float
+	kit.light(vec(x, 9, z), 36, 1.6, pale)
+	local sign = kit.trim("block", vec(17, 3, 0.6), at(x, 22, z - 13.4), BLACK)
+	Fixtures.text(sign, FACE, "ENCHANT", 1.7, PALE)
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(0.7, 23.6, 0.7), at(x + side * 8.9, 11.8, z - 13.6), kit.darker, METAL)
+	end
+	kit.glow(vec(17, 0.18, 0.7), at(x, 20.4, z - 13.4))
+	station(kit, vec(x - 3.4, 4, z), "Enchant your gear", "Archivist", "Enchant")
+end
+
 return Halls
