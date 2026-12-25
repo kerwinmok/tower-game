@@ -103,9 +103,10 @@ Catalog.list = {
 		ranks = "+6% katana damage", evolved = { "Moonlit Katana", "Slashes reach half as far again" },
 	},
 	Severing = {
-		track = "Katana", name = "Severing Slash", after = "Katana", about = "What your katana can cut clean through.",
+		track = "Katana", name = "World Cutting Slash", after = "Katana",
+		about = "Switch it on, and your next cut goes through everything ahead. Costs energy and has to recharge.",
 		steps = {
-			{ 600, 3, "Cuts through walls" },
+			{ 600, 3, "Cuts through walls and enemies far ahead" },
 			{ 2500, 6, "Cuts small buildings in half, up to 2 floors" },
 			{ 8000, 10, "Cuts any building in half" },
 		},

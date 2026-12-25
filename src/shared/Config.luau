@@ -10,9 +10,8 @@ return {
 		MinTopHeight = 6, -- or leaves less building than this above it
 		MaxCuts = 3, -- per building, until it is rebuilt
 		Damage = 5,
-		WallDamage = 9, -- to walls, once Severing Slash is owned
+		WallDamage = 9, -- to walls
 		WallSplash = 4.5,
-		WallRange = 40,
 		MobRange = 16,
 		SwingAt = 0.12,
 		ImpactAt = 0.18,

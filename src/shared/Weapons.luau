@@ -27,8 +27,15 @@ Weapons.Katana = {
 		{ anim = "SlashRise", rest = 0.46, power = 0.32, knock = 7 },
 		{ anim = "SlashSpin", rest = 1.2, power = 0.86, knock = 38, isLast = true },
 	},
-	cutEvery = 1.5, -- between two cuts through a whole building
 	reset = 0.9, -- pause, after it could be used again, that goes back to the first
+
+	-- The one cut that goes through everything, in the katana's other form. What of a
+	-- building it goes through depends on Catalog.cutsFloors. reach is for enemies and
+	-- loose walls, and angle how far to each side of the middle.
+	world = {
+		anim = "WorldCut", hitAt = 0.2, duration = 0.9, frees = 0.55, damage = 8, knock = 60, lift = 10, reach = 60, angle = 40, most = 14,
+		wallDamage = 14, splash = 6, kick = 5, recoil = 26,
+	},
 }
 
 --[[
