@@ -11,9 +11,11 @@ local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
 local TestStages = require(ReplicatedStorage.Shared.TestStages)
 local Abilities = require(script.Parent.Abilities)
+local Bow = require(script.Parent.Bow)
 local Characters = require(script.Parent.Characters)
 local Guard = require(script.Parent.Guard)
 local Inventory = require(script.Parent.Inventory)
+local Loadouts = require(script.Parent.Loadouts)
 local Outfit = require(script.Parent.Outfit)
 local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
@@ -42,11 +44,8 @@ local kinds = {
 		end
 	end },
 
-	hold = { 5, 5, function(player, weapon)
-		if player.Character and (weapon == "Fists" or weapon == "Katana") and Progression.has(player, weapon) then
-			player.Character:SetAttribute("Weapon", weapon)
-		end
-	end },
+	hold = { 5, 5, Loadouts.hold },
+	draw = { 8, 8, Bow.draw },
 
 	travel = { 2, 3, function(player, number)
 		local root = Characters.rootOf(player)
@@ -64,7 +63,7 @@ local kinds = {
 	spend = { 8, 12, Progression.spendPoints },
 	respec = { 1, 2, Progression.resetPoints },
 	dash = { 5, 5, Progression.chooseDash },
-	imbue = { 3, 4, Progression.imbue },
+	imbue = { 3, 4, Loadouts.imbue },
 
 	buy = { 4, 4, Shop.buy },
 	wear = { 5, 5, Inventory.wear },
@@ -102,7 +101,7 @@ if RunService:IsStudio() then
 		if data and Elements.list[name] then
 			data.innate = name
 			Catalog.awaken(data.owned, name)
-			Progression.imbue(player, name)
+			Loadouts.imbue(player, name)
 			Progression.refresh(player, false)
 			Progression.share(player)
 		end
