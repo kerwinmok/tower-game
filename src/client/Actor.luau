@@ -25,6 +25,7 @@ local HIP = CFrame.lookAlong(vec(-0.15, -0.1, -2), vec(-0.42, -0.26, 0.87))
 local PLANTED = CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(24), math.pi, 0) -- held point down
 local FIST = vec(0, -1, 0) -- on an arm
 local LONGEST_SLIDE = 4.2 -- how far the blade comes out of the sheath
+local OVER_SHOULDER = vec(0.44, 0.24, 0.86).Unit -- the way the blade points while it rests there, seen from the chest
 local TOO_CLOSE = 2.4 -- studs from the face at which its owner looks through it
 local FADES = NumberRange.new(5, 10) -- the same, on the way back into first person
 
@@ -172,10 +173,13 @@ function Actor:freeze(duration)
 end
 
 -- How the sword is held: "hand", "hip" (sheathed), "sliding" (into the sheath,
--- as far as the hand has come) or "planted" (point down).
+-- as far as the hand has come), "planted" (point down) or "shoulder" (swung up to
+-- rest there).
 function Actor:hold(way)
-	self.way, self.along = way, nil
-	if way == "hip" then
+	self.way, self.along, self.flight = way, nil, nil
+	if way == "shoulder" then
+		self.restedAt, self.restFrom = os.clock(), self.arm.CFrame:VectorToWorldSpace(self.sword.grip.LookVector)
+	elseif way == "hip" then
 		self.sword:weldTo(self.torso, HIP)
 	else
 		self.sword:weldTo(self.arm, if way == "planted" then PLANTED else nil)
@@ -187,8 +191,25 @@ function Actor:point(along)
 	self.along = along
 end
 
+-- Lets go of the sword. where(seconds since then) says where its handle is in the world.
+-- Holding it again catches it.
+function Actor:throw(where)
+	self.way, self.along, self.flight, self.thrownAt = "thrown", nil, where, os.clock()
+	self.sword:weldTo(self.root, self.root.CFrame:ToObjectSpace(where(0)))
+end
+
+-- Throws its limbs off the body; they come back by themselves.
+function Actor:scatter(distance)
+	self.animator:scatter(distance)
+end
+
 function Actor:handPosition()
 	return self.arm.CFrame * FIST
+end
+
+-- Where the handle of the sword is, in the hand or not.
+function Actor:swordPosition()
+	return if self.flight then self.flight(os.clock() - self.thrownAt).Position else self:handPosition()
 end
 
 function Actor:hiltPosition()
@@ -235,7 +256,14 @@ function Actor:step(dt)
 	if self.travel then
 		self.root.CFrame = self.base * travelled(self.travel, time, self.lift, self.room)
 	end
-	if self.along then
+	if self.flight then
+		self.sword:weldTo(self.root, self.root.CFrame:ToObjectSpace(self.flight(now - self.thrownAt)))
+	elseif self.way == "shoulder" then
+		local progress = R6Poses.eases.snap(math.clamp((now - self.restedAt) / 0.3, 0, 1))
+		local rest = self.torso.CFrame:VectorToWorldSpace(OVER_SHOULDER)
+		local along = self.restFrom:Lerp(rest, progress) + self.torso.CFrame.UpVector * math.sin(progress * math.pi) -- over the top, not through the body
+		self.sword:weldTo(self.arm, self.arm.CFrame:ToObjectSpace(CFrame.lookAlong(self:handPosition(), along, self.torso.CFrame.LookVector)))
+	elseif self.along then
 		self.sword:weldTo(self.arm, self.arm.CFrame:ToObjectSpace(CFrame.lookAlong(self:handPosition(), self.along)))
 	elseif self.way == "sliding" then
 		local hand = self.torso.CFrame:PointToObjectSpace(self:handPosition())
