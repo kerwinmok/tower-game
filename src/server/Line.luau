@@ -83,13 +83,12 @@ end
 --[[
 	shot has a reach, width, speed, damage, walls (how many it goes through), splash and
 	weapon, and may have wallDamage where walls take another share, topples (floors),
-	most (enemies), tires (what is left of it after a wall) and skill. felt(mob, strength)
-	is each enemy it goes through. knocked(building), if there is one, says whether a
-	building small enough to fall does.
+	most (enemies), tires (what is left of it after a wall), skill, and isGoing(), which
+	can stop it anywhere. felt(mob, strength) is each enemy it goes through.
 
 	Returns how far it got.
 ]]
-function Line.shoot(use, origin, direction, shot, felt, knocked)
+function Line.shoot(use, origin, direction, shot, felt)
 	local player, began = use.player, os.clock()
 	local at, walls, strength, struck, count = -1, shot.walls, 1, {}, 0
 	local tires = shot.tires or through.tires
@@ -99,12 +98,12 @@ function Line.shoot(use, origin, direction, shot, felt, knocked)
 		if left > 0.004 then -- as good as instant otherwise
 			task.wait(left)
 		end
-		return Line.isUp(use)
+		return Line.isUp(use) and (not shot.isGoing or shot.isGoing())
 	end
 	local function topple(to)
 		while ahead[1] and ahead[1].distance < to do
 			local building = table.remove(ahead, 1).building
-			if building.floors <= shot.topples and (not knocked or knocked(building)) then
+			if building.floors <= shot.topples then
 				Structure.topple(building, direction, TOPPLE_SPEED, player)
 			end
 		end
