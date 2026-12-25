@@ -1,6 +1,6 @@
 # The Spire: handoff notes
 
-Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the stances and the Rock rework. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
+Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the Bastion, the new lobby. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
 **Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" below first: it replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
@@ -8,7 +8,7 @@ Written on 24 December 2026, at the end of Phase 4, and last updated on 25 Decem
 
 A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
 
-- `src/` is the real source: 151 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 173 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -80,6 +80,24 @@ Later on 25 December the user asked for six fixes: cooldowns instead of a charge
 Tested in Studio with no console errors: taps and holds with the rings give exactly one attack each; switching with three rings in the air; pressing E again at once does nothing; World Cut ready, on cooldown and without energy; both stances ending on a new weapon and a new life; ultimates ready again after a knock-out, but not after the reset button; the sword with all three elements; Fault Line breaking a Bulwark's shield; fists and bow. About 60 fps, 99% of frames under 23 ms; one frame of 130 ms in one run and one of 36 ms in another, neither repeated.
 
 Not tested: how others see the stances and Rock, controllers, phones, the new sounds by ear, and a boss.
+
+### The Bastion
+
+The user asked for a spawn lobby with shops for weapons and upgrades and a place to forge and enchant, then for floors that differ more and have more to use in them. **The lobby is built. The floors are next.**
+
+The Bastion is a walled yard between the city and the Spire. Everyone starts there and comes back there from a floor. Enemies don't chase into it, nobody takes damage in it, and nothing in it breaks.
+
+- **Armory** (left): each weapon turns on its own stand with its price. A stand opens the shop on that weapon, and Voss opens the loadout.
+- **Training yard** (far left): Hale opens the skills. Three dummies take the level of whoever hits them, heal after 4 seconds and never go down. They give no XP, Shards or mastery. The board on the wall shows your own damage per second.
+- **Forge** (right): *Temper* raises an item to at most +10, 5% on its main stats each time. *Fuse* melts three items of one rarity into one of the next.
+- **Enchant** (far right): twelve enchants, three for each slot, with three ranks. An item holds one, and a second click confirms replacing it.
+- **Element shrine**, a **supply cache** every 15 minutes, **jump pads** onto the wall and from there out over the city, and a **table with the Spire on it** that sends you to a floor like the gate does.
+
+The menu shows the Forge and Enchant pages anywhere, but the buttons only work at the station. The server checks that, the price and the level the player meant to buy (`server/Smithy.luau`), so two quick clicks never pay twice.
+
+Tested in Studio with no errors of its own: every shop by walking up and pressing F; tempering, fusing and enchanting; asking for them from far away, with wrong values and with the same item three times (all refused); the cache; both kinds of pads; the dummies and an ultimate in the yard; the table, the gate's page and the door back; an enemy that chased a player to the entrance and turned around there; Briar and Siphon in a real fight. A walk through all of it held 60 fps, and its slowest frame was 32 ms. It has about 1,000 parts.
+
+Not tested: how others see it, phones, controllers, and the sounds by ear.
 
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
@@ -248,6 +266,8 @@ No other packages are needed.
 | Stances | `shared/Loadout.luau`, `server/Forms.luau`, `client/Blade.luau`, `client/Longsword.luau`, `client/Slash.luau` |
 | First-person arms | `client/ViewModel.luau` |
 | Enemies | `shared/MobTypes.luau`, `server/Mobs.luau`, `server/MobArmor.luau` |
+| Lobby | `shared/Bastion.luau` (where everything is), `server/Bastion/`, `client/Lobby.luau`, `client/Exhibits.luau` |
+| Forging and enchants | `shared/Forging.luau`, `shared/Enchants.luau`, `server/Smithy.luau`, `client/pages/ForgePage.luau`, `client/pages/EnchantPage.luau` |
 | Rings | `shared/Weapons.luau`, `server/Rings.luau`, `client/Rings.luau`, `client/RingRig.luau` |
 | Walls that things go through | `server/Structure.luau`, `client/Walls.luau` |
 | Sounds | `client/Sfx.luau` |
