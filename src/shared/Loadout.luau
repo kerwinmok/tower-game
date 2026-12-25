@@ -22,6 +22,9 @@ Loadout.START = "Fists"
 	castsLeft the right hand is full, so elements are cast with the left
 	slots     what each key does. skill is an entry in Skills; the name comes from the
 	          shop item that unlocks it, unless there is a title.
+	usual     what its normal form is called, for a weapon that has another
+	forms     the other forms it can be switched to. skill is what switches it, and
+	          anything else in there takes the place of what the weapon itself says.
 ]]
 Loadout.weapons = {
 	Fists = {
@@ -37,18 +40,39 @@ Loadout.weapons = {
 		name = "Katana", track = "Katana", keys = { "Two", "DPadRight" }, stance = "Katana", hold = "Katana", reticle = "Blade", castsLeft = true,
 		slots = {
 			Attack = { title = "Slash", icon = "Katana", skill = "Slash" },
-			Skill1 = { icon = "Slam", skill = "Slam" },
+			Skill1 = { icon = "WorldCut", skill = "WorldStance" },
 			Skill2 = { icon = "ThousandCuts", skill = "ThousandCuts" },
 			Ultimate = { icon = "WorldEnder", skill = "WorldEnder" },
+		},
+		usual = "Normal cuts",
+		forms = {
+			World = {
+				title = "World Cut", skill = "WorldStance", stance = "KatanaWorld",
+				-- cast is what the attack key uses while it is ready, shown on this key.
+				slots = {
+					Attack = { title = "World Cutting Slash", icon = "WorldCut", skill = "WorldCut" },
+					Skill1 = { title = "World Cut: on", icon = "WorldCut", skill = "WorldStance", cast = "WorldCut", isOn = true },
+				},
+			},
 		},
 	},
 	Rings = {
 		name = "Rings", track = "Rings", keys = { "Three", "Unknown" }, stance = "Rings", hold = "Rings", reticle = "Rings",
 		slots = {
 			Attack = { title = "Throw, hold for all six", icon = "Rings", skill = "RingStrike" },
-			Skill1 = { icon = "RingVolley", skill = "RingVolley" },
+			Skill1 = { icon = "RingBlade", skill = "RingBlade" },
 			Skill2 = { icon = "RingOrbit", skill = "RingOrbit" },
 			Ultimate = { icon = "RingFall", skill = "RingFall" },
+		},
+		usual = "Ranged",
+		forms = {
+			Blade = {
+				title = "Longsword", skill = "RingBlade", stance = "RingBlade", hold = "RingBlade", reticle = "Longsword",
+				slots = {
+					Attack = { title = "Cut, hold to lunge", icon = "RingBlade", skill = "BladeStrike" },
+					Skill1 = { title = "Back to rings", icon = "Rings", skill = "RingBlade", isOn = true },
+				},
+			},
 		},
 	},
 	Bow = {
@@ -75,7 +99,7 @@ Loadout.pairs = {
 		-- tires what is left of their strength after each.
 		Light = { recall = 1.7, walls = 2, tires = 1, how = { weak = 1.3 } },
 		Fire = { recall = 1, burns = 0.45, how = { piercing = true } },
-		Rock = { recall = 0.82, knock = 1.45, how = { cracks = 3, stagger = 1 } },
+		Rock = { recall = 0.82, knock = 1.45, how = { cracks = 1.8, stagger = 1.1 } },
 	},
 	Bow = {
 		Light = {
@@ -89,7 +113,7 @@ Loadout.pairs = {
 			rain = { count = 11, every = 0.13, radius = 5, damage = 1, zone = { radius = 5.5, lasts = 4, damage = 0.18 }, zoneEvery = 2 },
 		},
 		Rock = {
-			shot = { kind = "arrow", speed = 0.82, drop = 1.5, width = 1.6, knock = 1.8, wallDamage = 2, how = { cracks = 3.5, stagger = 1.1 } },
+			shot = { kind = "arrow", speed = 0.82, drop = 1.5, width = 1.6, knock = 1.8, wallDamage = 2, how = { cracks = 1.8, stagger = 1.2 } },
 			volley = { kind = "shard", count = 9, spread = 46, reach = 75, width = 1.8, damage = 1.35, knock = 40 },
 			rain = { count = 9, every = 0.16, radius = 6, damage = 1.7, knock = 24 },
 		},
@@ -98,8 +122,17 @@ Loadout.pairs = {
 
 local NOTHING = {}
 
-function Loadout.of(weapon)
-	return Loadout.weapons[weapon] or Loadout.weapons[Loadout.START]
+for _, weapon in Loadout.weapons do
+	for _, form in weapon.forms or NOTHING do
+		setmetatable(form.slots, { __index = weapon.slots })
+		setmetatable(form, { __index = weapon })
+	end
+end
+
+-- form is the other form the weapon is in, or nil for its usual one.
+function Loadout.of(weapon, form)
+	local info = Loadout.weapons[weapon] or Loadout.weapons[Loadout.START]
+	return form and info.forms and info.forms[form] or info
 end
 
 function Loadout.pair(weapon, element)
@@ -108,8 +141,8 @@ function Loadout.pair(weapon, element)
 end
 
 -- What a key does while this weapon is held.
-function Loadout.slot(weapon, slot)
-	return Loadout.of(weapon).slots[slot]
+function Loadout.slot(weapon, slot, form)
+	return Loadout.of(weapon, form).slots[slot]
 end
 
 -- The hit options of a pair, with more added to them.

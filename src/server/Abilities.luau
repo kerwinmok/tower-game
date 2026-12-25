@@ -56,6 +56,8 @@ local function check(player, name, handler, args)
 		return "locked"
 	elseif info.weapon and Loadouts.weapon(player) ~= info.weapon and not info.draws then
 		return "weapon"
+	elseif info.form ~= nil and (Loadouts.form(player) or false) ~= info.form then
+		return "form"
 	end
 	local record = Abilities.recordOf(player)
 	local now = os.clock()
