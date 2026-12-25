@@ -10,8 +10,8 @@ local Data = require(Client.Data)
 local Ui = require(Client.Ui)
 
 local LEFT = Enum.TextXAlignment.Left
-local USED = Color3.fromRGB(40, 92, 116)
-local TRACKS = { Movement = Ui.GREEN, Fist = Ui.ORANGE, Katana = Ui.BLUE }
+local USED = Ui.USED
+local TRACKS = { Movement = Ui.BLUE, Fist = Ui.BLUE, Katana = Ui.BLUE, Rings = Ui.BLUE, Bow = Ui.BLUE }
 
 local UpgradeRow = {}
 
@@ -31,20 +31,20 @@ end
 
 function UpgradeRow.build(id, index, parent)
 	local item = Catalog.list[id]
-	local row = Ui.rounded(Ui.frame({ Name = id, LayoutOrder = index, Size = UDim2.new(1, -10, 0, 104), BackgroundColor3 = Ui.DARK }, parent), 10)
+	local row = Ui.rounded(Ui.frame({ Name = id, LayoutOrder = index, Size = UDim2.new(1, -10, 0, 104), BackgroundColor3 = Ui.PANEL }, parent), 10)
 	local shown = {
 		id = id,
 		item = item,
 		stroke = Ui.stroke(row, Ui.BLUE),
-		name = Ui.label({ Position = UDim2.fromOffset(16, 10), Size = UDim2.fromOffset(300, 22), TextSize = 18, TextXAlignment = LEFT, AutomaticSize = Enum.AutomaticSize.X }, row),
-		about = Ui.label({ Position = UDim2.fromOffset(16, 33), Size = UDim2.fromOffset(480, 18), Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, row),
-		nextText = Ui.label({ Position = UDim2.fromOffset(16, 74), Size = UDim2.fromOffset(480, 20), TextSize = 13, TextXAlignment = LEFT }, row),
+		name = Ui.label({ Position = UDim2.fromOffset(16, 10), Size = UDim2.fromOffset(300, 22), TextSize = 19, TextXAlignment = LEFT, AutomaticSize = Enum.AutomaticSize.X }, row),
+		about = Ui.label({ Position = UDim2.fromOffset(16, 33), Size = UDim2.new(1, -210, 0, 18), Font = Ui.TEXT, TextSize = 15, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, row),
+		nextText = Ui.label({ Position = UDim2.fromOffset(16, 74), Size = UDim2.new(1, -210, 0, 20), TextSize = 15, TextXAlignment = LEFT }, row),
 		buy = Ui.button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(160, 38) }, row),
 		pips = {},
 	}
 	shown.price = Ui.shard(shown.buy, 11)
 	for pip = 1, Catalog.most(id) do
-		shown.pips[pip] = Ui.rounded(Ui.frame({ Position = UDim2.fromOffset(16 + (pip - 1) * 34, 58), Size = UDim2.fromOffset(30, 6) }, row), 3)
+		shown.pips[pip] = Ui.rounded(Ui.frame({ Position = UDim2.fromOffset(16 + (pip - 1) * 38, 59), Size = UDim2.fromOffset(34, 5) }, row), 3)
 	end
 	shown.buy.Activated:Connect(function()
 		UpgradeRow.buy(id)
@@ -98,8 +98,8 @@ function UpgradeRow.refresh(shown)
 		elseif problem == "after" then "Needs " .. Catalog.list[item.after].name
 		elseif problem == "mastery" then "Needs mastery " .. step.mastery
 		else "    " .. Ui.number(step.price)
-	shown.buy.TextSize = if problem == "after" or problem == "mastery" then 13 else 16
-	shown.buy.BackgroundColor3 = if canBuy then (if step.evolves then Color3.fromRGB(150, 110, 30) else Color3.fromRGB(38, 110, 66)) else Ui.RAISED
+	shown.buy.TextSize = if problem == "after" or problem == "mastery" then 15 else 18
+	shown.buy.BackgroundColor3 = if canBuy then (if step.evolves then Color3.fromRGB(122, 94, 36) else Ui.BUY) else Ui.RAISED
 	shown.buy.TextTransparency = if canBuy then 0 else 0.45
 	shown.buy.AutoButtonColor = canBuy
 
