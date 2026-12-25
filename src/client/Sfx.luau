@@ -73,21 +73,15 @@ local SOUNDS = {
 		{ ids = { 9113449244 }, volume = 0.4, speed = 1.3 }, { ids = WHOOSH, volume = 0.45, speed = 1.2 },
 	},
 	ringPierce = { { ids = { 9125402735 }, volume = 0.6, speed = 1 }, { ids = { 9113449377 }, volume = 0.35, speed = 0.85 } },
-	ringwhip = { { ids = { 9120709477 }, volume = 0.6, speed = 1.25 }, { ids = { 9119747269 }, volume = 0.45, speed = 1.5 }, { ids = { 9113449377 }, volume = 0.35, speed = 1.3, after = 0.12 } },
-	ringwheel = { { ids = { 9126046512 }, volume = 0.75, speed = 1 }, { ids = { 9119747269 }, volume = 0.4, speed = 1.25 }, { ids = WHOOSH, volume = 0.5, speed = 1.5, after = 0.12 } },
-	ringram = {
-		{ ids = { 9125402735 }, volume = 1.1, speed = 0.85 }, { ids = { 9120709477 }, volume = 0.8, speed = 0.8 }, { ids = { 9113449244 }, volume = 0.45, speed = 0.9 },
-		{ ids = { 9118617342 }, volume = 0.5, speed = 0.9, after = 0.04 },
-	},
 	ringsixfold = {
 		{ ids = { 9126046512 }, volume = 0.9, speed = 0.85 }, { ids = { 9113133466 }, volume = 0.4, speed = 1.1 }, { ids = { 9113449377 }, volume = 0.45, speed = 0.8 },
 		{ ids = { 9125402735 }, volume = 0.9, speed = 1.1, after = 0.05 },
 	},
 	ringCharge = { { ids = { 9125648149 }, volume = 0.4, speed = 0.65 }, { ids = { 9119747269 }, volume = 0.4, speed = 0.9 } },
-	ringThrow = { { ids = { 9125402735 }, volume = 0.6, speed = 1.45 }, { ids = { 9113449244 }, volume = 0.35, speed = 1.5 }, { ids = WHOOSH, volume = 0.45, speed = 1.5 } },
 	ringHit = { { ids = { 9113449585, 9113449377 }, volume = 0.45, speed = 1.15 }, { ids = { 9113573976, 9113570289 }, volume = 0.6, speed = 0.95 }, { ids = { 9113133466 }, volume = 0.14, speed = 1.8 } },
 	ringHome = { { ids = { 9113449585 }, volume = 0.4, speed = 1.5 }, { ids = { 9125921121 }, volume = 0.35, speed = 1.3 } },
 	ringRise = { { ids = { 9119747269 }, volume = 0.6, speed = 0.8 }, { ids = { 9125648149 }, volume = 0.4, speed = 0.8 } },
+	ringFull = { { ids = { 9113449585 }, volume = 0.45, speed = 0.8 }, { ids = { 9125402735 }, volume = 0.4, speed = 1.9 } },
 	ringOrbit = { { ids = { 9120709477 }, volume = 0.8, speed = 0.75 }, { ids = { 9119747269 }, volume = 0.6, speed = 1 }, { ids = { 9125402735 }, volume = 0.7, speed = 1.2 }, { ids = { 9113133466 }, volume = 0.25, speed = 1 } },
 	ringSpin = { { ids = WHOOSH, volume = 0.35, speed = 1.15 }, { ids = { 9113449377 }, volume = 0.08, speed = 1.9 } },
 	ringStep = { { ids = { 9126046512 }, volume = 0.7, speed = 1.2 }, { ids = { 9113449377 }, volume = 0.35, speed = 1.1 }, { ids = { 9125402735 }, volume = 0.45, speed = 1.7 } },
@@ -117,6 +111,23 @@ local SOUNDS = {
 	weakHit = { { ids = { 9113449244 }, volume = 0.5, speed = 2.1 }, { ids = { 9125921121 }, volume = 0.4, speed = 1.8 } },
 	mobAim = { { ids = { 9125648149 }, volume = 0.4, speed = 1.5 } },
 	mobShoot = { { ids = { 9114464178 }, volume = 0.5, speed = 0.9 }, { ids = { 9125402735 }, volume = 0.55, speed = 1.5 } },
+
+	-- The longsword they turn into: six locks shutting, one after another, and then steel.
+	bladeForm = {
+		{ ids = { 9113449585 }, volume = 0.5, speed = 1.3 }, { ids = { 9125921121 }, volume = 0.5, speed = 1.1, after = 0.05 }, { ids = { 9113449585 }, volume = 0.55, speed = 1, after = 0.1 },
+		{ ids = BLADE, volume = 0.7, speed = 0.8, after = 0.1 }, { ids = { 9125402735 }, volume = 0.5, speed = 1.3, after = 0.1 },
+	},
+	bladePart = { { ids = { 9125921121 }, volume = 0.5, speed = 1 }, { ids = WHOOSH, volume = 0.5, speed = 1.5, after = 0.05 }, { ids = { 9113449585 }, volume = 0.45, speed = 1.5, after = 0.11 } },
+	bladeSwing = { { ids = BLADE, volume = 0.65, speed = 0.86 }, { ids = WHOOSH, volume = 0.55, speed = 1.2 }, { ids = { 9119747269 }, volume = 0.22, speed = 1.7 } },
+	bladeHeavy = { { ids = BLADE, volume = 0.8, speed = 0.66 }, { ids = { 9120709477 }, volume = 0.8, speed = 1 }, { ids = { 9125402735 }, volume = 0.7, speed = 1 } },
+	bladeHit = { { ids = { 9113449585, 9113449377 }, volume = 0.4, speed = 0.95 }, { ids = { 9113573976, 9113570289 }, volume = 0.65, speed = 0.9 }, { ids = { 9125402735 }, volume = 0.45, speed = 1.4 } },
+	bladeCharge = { { ids = { 9125648149 }, volume = 0.35, speed = 0.8 }, { ids = { 9119747269 }, volume = 0.35, speed = 1.1 } },
+	bladeFull = { { ids = { 9113449585 }, volume = 0.45, speed = 1.05 }, { ids = BLADE, volume = 0.3, speed = 1.5 } },
+	-- The World Cutting Slash: a breath, one long edge, and the air falling back in.
+	worldOn = { { ids = BLADE, volume = 0.5, speed = 0.7 }, { ids = { 9119747269 }, volume = 0.4, speed = 0.8 } },
+	worldOff = { { ids = { 9125921121 }, volume = 0.45, speed = 1.2 } },
+	worldReady = { { ids = WHOOSH, volume = 0.4, speed = 0.8 }, { ids = { 9119747269 }, volume = 0.35, speed = 1.5 } },
+	worldCut = { { ids = BLADE, volume = 0.9, speed = 0.6 }, { ids = { 9126046512 }, volume = 0.7, speed = 0.75 }, { ids = { 9120709477 }, volume = 0.9, speed = 0.8 }, { ids = { 9114361856 }, volume = 0.6, speed = 1.1, after = 0.06 } },
 
 	-- What an element adds to a swing and to a hit
 	swingLight = { { ids = { 9117405979 }, volume = 0.22, speed = 2 } },
