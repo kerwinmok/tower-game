@@ -16,24 +16,30 @@ local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
+local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
+local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
 local TestStages = require(ReplicatedStorage.Shared.TestStages)
 local Client = script.Parent
 local Abilities = require(Client.Abilities)
 local ActionState = require(Client.ActionState)
 local Actor = require(Client.Actor)
+local Arsenal = require(Client.Arsenal)
 local Bodies = require(Client.Bodies)
+local Bow = require(Client.Bow)
+local BowRig = require(Client.BowRig)
 local CameraFx = require(Client.CameraFx)
 local CharacterFx = require(Client.CharacterFx)
 local Cinema = require(Client.Cinema)
+local Combo = require(Client.Combo)
 local Crosshair = require(Client.Crosshair)
 local Dash = require(Client.Dash)
 local Data = require(Client.Data)
 local Drops = require(Client.Drops)
 local Element = require(Client.Element)
 local ElementFx = require(Client.ElementFx)
+local FireFx = require(Client.FireFx)
 local Fists = require(Client.Fists)
-local FloorChooser = require(Client.FloorChooser)
 local Frames = require(Client.Frames)
 local GearFx = require(Client.GearFx)
 local Glow = require(Client.Glow)
@@ -41,18 +47,24 @@ local Hud = require(Client.Hud)
 local ImpactFrames = require(Client.ImpactFrames)
 local Keybinds = require(Client.Keybinds)
 local Menu = require(Client.Menu)
+local MobFx = require(Client.MobFx)
 local Mood = require(Client.Mood)
 local Music = require(Client.Music)
 local Nameplates = require(Client.Nameplates)
 local Quality = require(Client.Quality)
+local RingRig = require(Client.RingRig)
+local Rings = require(Client.Rings)
 local Run = require(Client.Run)
 local Settings = require(Client.Settings)
 local Sfx = require(Client.Sfx)
 local Slam = require(Client.Slam)
 local Slash = require(Client.Slash)
+local Striker = require(Client.Striker)
 local Ui = require(Client.Ui)
 local Ultimate = require(Client.Ultimate)
 local View = require(Client.View)
+local ViewModel = require(Client.ViewModel)
+local Weave = require(Client.Weave)
 local WorldFx = require(Client.WorldFx)
 
 local player = Players.LocalPlayer
@@ -70,89 +82,119 @@ CharacterFx.start()
 Cinema.start()
 CameraFx.start()
 View.start()
+ViewModel.start()
 Actor.start()
 GearFx.start()
 ElementFx.start()
+RingRig.start()
+BowRig.start()
 ImpactFrames.start()
 Mood.start()
 Hud.build()
 Keybinds.start(Hud.buttons)
 Nameplates.start(player:WaitForChild("PlayerGui"))
 Run.start()
-Fists.start()
+Combo.start()
+Striker.start()
+Rings.start()
+Bow.start()
 Hud.start()
 Menu.start()
-Menu.addPage("Shop", "Shop", require(Client.pages.ShopPage))
-Menu.addPage("Element", "Element", require(Client.pages.ElementPage))
-Menu.addPage("Gear", "Gear", require(Client.pages.GearPage))
-Menu.addPage("Stats", "Stats", require(Client.pages.StatsPage))
-Menu.addPage("Settings", "Settings", require(Client.pages.SettingsPage))
+Menu.addPage("Tower Hub", "Floors", "Floors", require(Client.pages.FloorsPage))
+Menu.addPage("Armory", "Loadout", "Loadout", require(Client.pages.LoadoutPage))
+Menu.addPage("Armory", "Upgrades", "Upgrades", require(Client.pages.ShopPage))
+Menu.addPage("Armory", "Elements", "Elements", require(Client.pages.ElementPage))
+Menu.addPage("Armory", "Gear", "Gear", require(Client.pages.GearPage))
+Menu.addPage("Armory", "Stats", "Stats", require(Client.pages.StatsPage))
+for _, tab in SettingsInfo.TABS do
+	Menu.addPage("Settings", tab.key, tab.title, require(Client.pages.SettingsPage)(tab))
+end
 Data.onChange(Menu.refresh)
 player:GetAttributeChangedSignal("Shards"):Connect(Menu.refresh)
 for _, track in Mastery.ORDER do
 	player:GetAttributeChangedSignal("Mastery" .. track):Connect(Menu.refresh)
 end
-FloorChooser.start()
 Music.start()
 
 -- Controls -----------------------------------------------------------------------
 
 local actions = Keybinds.actions
 
-local function weapon()
-	return player.Character and player.Character:GetAttribute("Weapon") or "Fists"
+Arsenal.attack("Fists", {
+	press = function()
+		Fists:press()
+	end,
+	release = function()
+		Fists:release()
+	end,
+	cancel = function()
+		Fists:cancel()
+	end,
+})
+Arsenal.attack("Rings", {
+	press = function()
+		Rings.striker:press()
+	end,
+	release = function()
+		Rings.striker:release()
+	end,
+	cancel = function()
+		Rings.striker:cancel()
+	end,
+})
+Arsenal.attack("Katana", { press = Slash.press, release = Slash.release, cancel = Slash.release })
+Arsenal.attack("Bow", { press = Bow.press, release = Bow.release, cancel = Bow.cancel })
+Arsenal.skill("Slam", Slam.use)
+Arsenal.skill("RingVolley", Rings.volley)
+Arsenal.skill("RingOrbit", Rings.orbit)
+Arsenal.skill("BowVolley", Bow.volley)
+Arsenal.skill("BowRain", Bow.rain)
+Arsenal.skill("BowHorizon", Bow.horizon)
+for _, name in { "ThousandCuts", "WorldEnder", "RingFall" } do
+	Arsenal.skill(name, function()
+		Ultimate.use(name)
+	end)
 end
+Arsenal.start()
 
-local function hold(name)
-	if not Data.has(name) then
-		Abilities.onBlocked("locked", name)
-	elseif player.Character and weapon() ~= name then
-		Fists.cancel()
-		player.Character:SetAttribute("Weapon", name) -- shows at once here; the server tells everyone else
-		Data.ask("hold", name)
-	end
-end
-
-actions.Attack.Pressed:Connect(function()
-	if weapon() == "Katana" then
-		Slash.use()
-	else
-		Fists.press()
-	end
+actions.Attack.Pressed:Connect(Arsenal.press)
+actions.Attack.Released:Connect(Arsenal.release)
+actions.Weave.Pressed:Connect(function()
+	Combo.press("weave", Weave.use, Weave.left)
 end)
-actions.Attack.Released:Connect(Fists.release)
-actions.Dash.Pressed:Connect(Dash.use)
+actions.Dash.Pressed:Connect(function()
+	Combo.press("dash", Dash.use)
+end)
 actions.NextDash.Pressed:Connect(function()
 	local dash = Dash.next()
 	if dash then
 		Hud.toast("Dash: " .. dash, Ui.BLUE)
 	end
 end)
-actions.Element.Pressed:Connect(Element.use)
+actions.Element.Pressed:Connect(function()
+	Combo.press("skill", Element.use)
+end)
 actions.NextElement.Pressed:Connect(function()
 	if not Element.next() then
 		Hud.toast("Awaken another element in the menu first", Ui.ORANGE)
 	end
 end)
-actions.Skill1.Pressed:Connect(Slam.use)
-actions.Skill2.Pressed:Connect(function()
-	Ultimate.use("ThousandCuts")
-end)
-actions.Ultimate.Pressed:Connect(function()
-	Ultimate.use("WorldEnder")
-end)
-actions.Fists.Pressed:Connect(function()
-	hold("Fists")
-end)
-actions.Katana.Pressed:Connect(function()
-	hold("Katana")
-end)
+for _, slot in { "Skill1", "Skill2", "Ultimate" } do
+	actions[slot].Pressed:Connect(function()
+		Arsenal.use(slot)
+	end)
+end
+for _, name in Loadout.ORDER do
+	actions[name].Pressed:Connect(function()
+		Arsenal.hold(name)
+	end)
+end
 actions.View.Pressed:Connect(View.toggle)
 
 Ui.onMenus(function(isOpen)
 	Keybinds.setEnabled(not isOpen)
 	if isOpen then
-		Fists.cancel()
+		Arsenal.cancel()
 	end
 end)
 
@@ -183,13 +225,6 @@ task.spawn(function()
 			break
 		end
 		task.wait(1)
-	end
-end)
-
--- Only matters for the testing keys, which can take a weapon away again.
-Data.onChange(function()
-	if not Data.has(weapon()) then
-		hold("Fists")
 	end
 end)
 
@@ -258,7 +293,19 @@ local handlers = {
 			Sfx.playAt("swing", root.Position, 0.7)
 		end
 	end,
+	ringStrike = Rings.struck,
+	ringVolley = Rings.volleySeen,
+	ringOrbit = Rings.orbitSeen,
+	ringBurst = Rings.burst,
+	ringStep = Rings.stepSeen,
+	arrow = Bow.arrowSeen,
+	bowVolley = Bow.volleySeen,
+	bowRain = Bow.rainSeen,
+	bowHorizon = Bow.horizonSeen,
+	zone = FireFx.zone,
+	zoneOut = FireFx.zoneOut,
 	element = Element.seen,
+	weave = Weave.seen,
 	burst = function(name, position, radius, who, shot)
 		if who == player then
 			return -- our own fireball already burst on this screen
@@ -285,12 +332,21 @@ local handlers = {
 	ultimate = Ultimate.started,
 
 	-- Fighting
-	animate = Bodies.play,
+	animate = function(model, name, speed)
+		Bodies.play(model, name, speed)
+		if name == nil or name == "Stunned" then -- it was hit in the middle of something
+			WorldFx.unwarn(model)
+			MobFx.unaim(model)
+		end
+	end,
 	warn = WorldFx.warn,
+	aim = MobFx.aim,
+	bolt = MobFx.bolt,
+	broken = MobFx.broken,
 	smash = function(position, radius)
 		WorldFx.slam(position, radius, rgb(255, 90, 60))
 	end,
-	hurt = function(model, damage, knock, isCrit, by, isBurn)
+	hurt = function(model, damage, knock, isCrit, by, isBurn, note)
 		local body, root = Bodies.of(model), rootOf(model)
 		if not root then
 			return
@@ -300,6 +356,9 @@ local handlers = {
 		end
 		if body and knock and knock.Magnitude > 1 then
 			body:flinch(knock.Unit)
+			if by == player and not isMine(model) then
+				body:freeze(if knock.Magnitude > 25 then 0.08 else 0.045) -- it stops for a moment too, not only the fist
+			end
 		end
 		if isMine(model) then
 			Hud.flashHurt()
@@ -310,14 +369,15 @@ local handlers = {
 			return
 		end
 		local size = if by == player then 22 else 15
+		local noteColor, word = MobFx.note(model, note, by == player)
 		Glow.number(
 			root.Position + Vector3.yAxis * 2.5,
-			tostring(math.ceil(damage)) .. (if isCrit then "!" else ""),
-			if isCrit then Ui.GOLD else rgb(255, 240, 200),
-			if isCrit then size * 1.45 else size
+			tostring(math.ceil(damage)) .. (if isCrit then "!" else "") .. word,
+			noteColor or (if isCrit then Ui.GOLD else rgb(255, 240, 200)),
+			if isCrit then size * 1.45 elseif note == "weak" then size * 1.25 elseif note == "blocked" then size * 0.8 else size
 		)
 		if by == player then
-			Crosshair.mark(if isCrit then "crit" else "hit")
+			Crosshair.mark(if note == "weak" or isCrit then "crit" elseif note == "blocked" or note == "armor" then "armor" else "hit")
 		end
 	end,
 	dodged = function(model)
@@ -373,8 +433,8 @@ local handlers = {
 			Element.imbue(id)
 		elseif rank == 1 and Catalog.list[id].dash then
 			Data.ask("dash", id)
-		elseif rank == 1 and id == "Katana" then
-			hold("Katana")
+		elseif rank == 1 and Loadout.weapons[id] then
+			Arsenal.hold(id)
 		end
 	end,
 	shards = function(position, amount)
@@ -410,7 +470,9 @@ local handlers = {
 			Glow.number(root.Position + Vector3.yAxis * 2, "SECOND WIND", Ui.GOLD, 24)
 		end
 	end,
-	gate = FloorChooser.open,
+	gate = function()
+		Menu.open("Floors")
+	end,
 	notice = Hud.toast,
 	sealBroken = function(_, position)
 		WorldFx.slam(position - Vector3.yAxis * 11, 34, rgb(200, 150, 255))
