@@ -39,7 +39,7 @@ local AbilityBar = {}
 
 local moves, main
 local tiles = {}
-local held = ""
+local held, form = "", nil
 
 -- buttons gets the button of each action.
 function AbilityBar.build(gui, buttons)
@@ -90,10 +90,13 @@ function AbilityBar.arrange(scale)
 	Badge.frame.Position = UDim2.new(1, -20, 1, -above - (BIG + 38) * bigger) -- clear of the names
 end
 
+-- What the skill keys cost is what they are for: a key that only switches something on
+-- shows the price of that.
 local function costOf(name, tile)
 	return if name == "Dash" then Dash.cost()
 		elseif name == "Element" then Element.move().energy
 		elseif name == "Weave" then Weave.info().energy
+		elseif tile.info.cast then Skills[tile.info.cast].energy
 		elseif tile.info.skill then Skills[tile.info.skill].energy
 		else 0
 end
@@ -103,16 +106,22 @@ local function titleOf(name, tile)
 		elseif name == "Element" then Catalog.nameOf(Data.owned, Element.moveId())
 		elseif name == "Weave" then Weave.info().name
 		elseif name == "Run" then "Blitz Run"
+		elseif tile.info.title then tile.info.title
 		elseif tile.info.unlock then Catalog.nameOf(Data.owned, tile.info.unlock)
-		else tile.info.title or ""
+		else ""
 end
 
 -- Everything that depends on the weapon, element, keys or purchases, and nothing else.
 function AbilityBar.refresh()
 	local weapon = if held == "" then Loadout.START else held
-	for name, slot in Loadout.of(weapon).slots do
+	for _, name in Loadout.SLOTS do
+		local slot, tile = Loadout.slot(weapon, name, form), tiles[name]
 		local skill = if name == "Attack" then nil else slot.skill
-		tiles[name].info = { title = slot.title, icon = slot.icon, skill = skill, unlock = skill and Skills[skill].unlock, isUltimate = skill ~= nil and Skills[skill].charge ~= nil }
+		tile.info = {
+			title = slot.title, icon = slot.icon, skill = skill, unlock = skill and Skills[skill].unlock,
+			isUltimate = skill ~= nil and Skills[skill].isUltimate == true, cast = slot.cast, isOn = slot.isOn == true,
+		}
+		tile.tag.Text = if slot.isOn then "ON" else ""
 	end
 	tiles.Run.info.unlock = "Run"
 	local color = Elements.of(Data.element).color
@@ -124,16 +133,14 @@ function AbilityBar.refresh()
 		tile.key.Text = Keybinds.label(name)
 		tile.key.Visible = tile.key.Text ~= "" and not tile.isLocked
 		tile.costOf = costOf(name, tile)
-		if not tile.info.isUltimate then
-			tile.corner.Text = if tile.costOf > 0 and not tile.isLocked then tostring(math.round(tile.costOf)) else ""
-		end
+		tile.corner.Text = if tile.costOf > 0 and not tile.isLocked then tostring(math.round(tile.costOf)) else ""
 		local title = titleOf(name, tile)
 		if Data.settings and not tile.isLocked and (wasLocked or tile.title.Text ~= title) then
 			tile:announce()
 		end
 		tile.title.Text = title
 	end
-	Badge.refresh(weapon)
+	Badge.refresh(weapon, form)
 end
 
 local function countdown(seconds)
@@ -145,23 +152,16 @@ local function show(name, icon, progress, centre, isActive)
 	tile:show(icon, progress, centre, Abilities.energy() < tile.costOf, isActive)
 end
 
--- An ultimate has to charge up as well as cool down.
+-- While a stance is on, its key counts down whatever it switched on.
 local function showSkill(name)
-	local tile = tiles[name]
-	local skill = tile.info.skill
-	local progress, seconds = Abilities.readiness(skill)
-	if not tile.info.isUltimate then
-		show(name, tile.info.icon, progress, countdown(seconds))
-		return
-	end
-	local charge = math.floor(Abilities.charge() / Skills[skill].charge * 100)
-	show(name, tile.info.icon, math.min(progress, charge / 100), countdown(seconds))
-	Ui.set(tile.corner, "Text", if tile.isLocked or charge >= 100 then "" else charge .. "%")
+	local info = tiles[name].info
+	local progress, seconds = Abilities.readiness(if info.isOn and info.cast then info.cast else info.skill)
+	show(name, info.icon, progress, countdown(seconds), info.isOn)
 end
 
-function AbilityBar.update(character, weapon)
-	if held ~= weapon then
-		held = weapon
+function AbilityBar.update(character, weapon, newForm)
+	if held ~= weapon or form ~= newForm then
+		held, form = weapon, newForm
 		AbilityBar.refresh()
 	end
 	show("Attack", tiles.Attack.info.icon, if weapon == "Katana" then (Abilities.readiness("Slash")) else 1, "")

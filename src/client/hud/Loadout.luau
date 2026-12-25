@@ -21,7 +21,7 @@ local WIDTH, HEIGHT, SPOT = 262, 84, 34
 
 local Badge = { WIDTH = WIDTH, HEIGHT = HEIGHT + SPOT + 8 }
 
-local plate, line, strip, weaponName, elementName, elementKey, weaponAt, elementAt
+local plate, line, strip, weaponName, stance, elementName, elementKey, weaponAt, elementAt
 local weaponIcon, elementIcon
 local spots = {}
 local shown = ""
@@ -49,10 +49,11 @@ function Badge.build(parent, buttons)
 	buttons.NextElement = plate
 	strip = create("UIGradient", { Rotation = 90 }, Ui.frame({ Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1) }, plate))
 	weaponAt = Ui.frame({ Position = UDim2.fromOffset(18, 16), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1 }, plate)
-	weaponName = Ui.label({ Position = UDim2.fromOffset(84, 17), Size = UDim2.new(1, -90, 0, 20), Font = Ui.HEAD, TextSize = 14, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, plate)
-	elementAt = Ui.frame({ Position = UDim2.fromOffset(84, 46), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1 }, plate)
-	elementName = Ui.label({ Position = UDim2.fromOffset(110, 46), Size = UDim2.fromOffset(80, 20), Font = Ui.HEAVY, TextSize = 17, TextXAlignment = LEFT }, plate)
-	elementKey = Ui.keyCap({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -26, 0, 47), BackgroundColor3 = Ui.SOFT }, plate)
+	weaponName = Ui.label({ Position = UDim2.fromOffset(84, 10), Size = UDim2.new(1, -90, 0, 20), Font = Ui.HEAD, TextSize = 14, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, plate)
+	stance = Ui.label({ Position = UDim2.fromOffset(84, 31), Size = UDim2.new(1, -90, 0, 16), Font = Ui.HEAVY, TextSize = 14, TextXAlignment = LEFT }, plate)
+	elementAt = Ui.frame({ Position = UDim2.fromOffset(84, 54), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1 }, plate)
+	elementName = Ui.label({ Position = UDim2.fromOffset(110, 54), Size = UDim2.fromOffset(80, 20), Font = Ui.HEAVY, TextSize = 17, TextXAlignment = LEFT }, plate)
+	elementKey = Ui.keyCap({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -26, 0, 54), BackgroundColor3 = Ui.SOFT }, plate)
 end
 
 local function redraw(old, name, size, parent)
@@ -63,9 +64,9 @@ local function redraw(old, name, size, parent)
 end
 
 -- After a swap, and when keys or purchases change.
-function Badge.refresh(weapon)
-	local element, info = Elements.of(Data.element), Loadout.of(weapon)
-	local now = weapon .. Data.element
+function Badge.refresh(weapon, form)
+	local element, info = Elements.of(Data.element), Loadout.of(weapon, form)
+	local now = weapon .. (form or "") .. Data.element
 	if shown ~= now then
 		shown = now
 		weaponIcon = redraw(weaponIcon, info.slots.Attack.icon, 46, weaponAt)
@@ -80,6 +81,9 @@ function Badge.refresh(weapon)
 		TweenService:Create(plate, TweenInfo.new(0.45), { BackgroundColor3 = Ui.PANEL }):Play()
 	end
 	weaponName.Text = string.upper(Catalog.nameOf(Data.owned, weapon))
+	-- Which form it is in, for the ones that have two.
+	stance.Text = string.upper(if form then info.title else info.usual or "")
+	stance.TextColor3 = if form then element.color else Ui.SOFT
 	elementKey.Text = Keybinds.label("NextElement")
 	elementKey.Visible = elementKey.Text ~= ""
 	for name, spot in spots do

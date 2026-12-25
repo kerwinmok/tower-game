@@ -48,8 +48,11 @@ local SHAPES = {
 	Rings = {
 		{ ring = { 31, 9, 69, 47, 9 } }, { ring = { 9, 48, 47, 86, 9 } }, { ring = { 53, 48, 91, 86, 9 } },
 	},
-	RingVolley = {
-		{ ring = { 56, 8, 92, 44, 9 } }, { ring = { 28, 56, 64, 92, 9 } }, { line = { 4, 26, 46, 26, 8 }, fade = 0.3 }, { line = { 0, 74, 18, 74, 8 }, fade = 0.3 },
+	RingBlade = {
+		{ line = { 44, 56, 94, 6, 11 } }, { line = { 5, 95, 26, 74, 9 } }, { gap = { 38, 62, 48, 52, 22 } }, { ring = { 18, 42, 58, 82, 8 } }, { line = { 34, 66, 48, 52, 9 } },
+	},
+	WorldCut = {
+		{ line = { -2, 84, 102, 16, 13 }, taper = true }, { line = { 8, 50, 62, 16, 6 }, taper = true, fade = 0.3 }, { line = { 38, 84, 92, 50, 6 }, taper = true, fade = 0.3 },
 	},
 	RingOrbit = {
 		{ ring = { 14, 14, 86, 86, 6 }, fade = 0.35 }, { box = { 38, 38, 62, 62 }, round = 12 },

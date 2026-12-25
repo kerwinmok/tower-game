@@ -35,6 +35,7 @@ function Tile.new(name, size, order, parent)
 		scale = create("UIScale", {}, art),
 		big = Ui.label({ Size = UDim2.fromScale(1, 1), Font = Ui.HEAVY, TextSize = size * 0.4, TextStrokeTransparency = 0.5, ZIndex = 5 }, front),
 		corner = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(40, 16), TextSize = 13, TextColor3 = Ui.SOFT, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4 }, art),
+		tag = Ui.label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 7, 1, -6), Size = UDim2.fromOffset(30, 14), Font = Ui.HEAVY, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, art),
 		key = Ui.keyCap({ Position = UDim2.fromOffset(-4, -7), ZIndex = 6 }, button),
 		title = Ui.label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(size + 8, 30), TextSize = 13, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom, TextTransparency = 1, TextStrokeTransparency = 1 }, button),
 		color = Ui.WHITE, info = {}, looks = "", costOf = 0, isLocked = false,
@@ -45,6 +46,7 @@ function Tile:tint(color)
 	if self.color ~= color then
 		self.color, self.looks = color, ""
 		self.filling.BackgroundColor3, self.level.BackgroundColor3, self.base.BackgroundColor3 = color, color, color
+		self.tag.TextColor3 = color
 	end
 end
 
