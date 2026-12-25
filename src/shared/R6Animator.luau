@@ -16,6 +16,14 @@ local LIMBS = {
 	rightLeg = { parent = "Torso", joint = "Right Hip", speed = 30, damping = 0.85 },
 	leftLeg = { parent = "Torso", joint = "Left Hip", speed = 30, damping = 0.85 },
 }
+-- Where each limb is joined to its parent, and where that joint is on the limb.
+local JOINTS = {
+	{ "head", "Head", CFrame.new(0, 1, 0), CFrame.new(0, 0.5, 0) },
+	{ "rightArm", "Right Arm", CFrame.new(1, 0.5, 0), CFrame.new(0.5, -0.5, 0) },
+	{ "leftArm", "Left Arm", CFrame.new(-1, 0.5, 0), CFrame.new(-0.5, -0.5, 0) },
+	{ "rightLeg", "Right Leg", CFrame.new(1, -1, 0), CFrame.new(-0.5, -1, 0) },
+	{ "leftLeg", "Left Leg", CFrame.new(-1, -1, 0), CFrame.new(0.5, -1, 0) },
+}
 local ACTION_SPEED = 1.9 -- limbs react this much faster during an action
 local STEP = 1 / 120
 local BLEND_OUT = 0.16
@@ -63,13 +71,16 @@ function R6Animator.new(model)
 		guardUntil = 0,
 		frozenUntil = 0,
 		stance = "Fists",
+		loose = 0, -- 1 when an action has the legs follow the body instead of the ground
 		firstPerson = false, -- keeps the arms up where their owner can see them
 		frames = {}, -- where each limb is, for drawing the first-person arms
 	}, R6Animator)
 end
 
-function R6Animator:play(name, speed)
+-- isSudden jumps straight into the first pose instead of moving there.
+function R6Animator:play(name, speed, isSudden)
 	self.action = R6Poses.actions[name]
+	self.isSudden = isSudden
 	self.actionName = name
 	self.actionTime = 0
 	self.isWrapped = false
@@ -81,6 +92,20 @@ function R6Animator:stop(name)
 	if not name or self.actionName == name then
 		self.action = nil
 		self.actionName = nil
+	end
+end
+
+-- Moves to a time in the action, for bodies that have to keep up with a camera.
+function R6Animator:seek(time)
+	self.actionTime = time
+end
+
+-- Takes over the pose of another body.
+function R6Animator:copy(other)
+	for name, limb in self.limbs do
+		local from = other.limbs[name]
+		limb.angles, limb.offset = from.angles, from.offset
+		limb.angleVelocity, limb.offsetVelocity = from.angleVelocity, from.offsetVelocity
 	end
 end
 
@@ -137,6 +162,22 @@ local function leg(sign, pitch, yaw, raise)
 	local middle = vec(-0.5 * sign, 0, 0)
 	local fix = middle - turn * middle
 	return pose(pitch, yaw, 0, fix.X, raise, fix.Z)
+end
+
+-- Where every limb is in a pose, by part name, without needing a body.
+function R6Animator.placed(pose, rootFrame)
+	local function frameOf(limb)
+		local state = pose[limb]
+		return if state
+			then CFrame.new(state.offset) * CFrame.fromEulerAnglesYXZ(math.rad(state.angles.X), math.rad(state.angles.Y), math.rad(state.angles.Z))
+			else CFrame.identity
+	end
+	local torso = rootFrame * frameOf("torso")
+	local placed = { Torso = torso }
+	for _, joint in JOINTS do
+		placed[joint[2]] = torso * joint[3] * frameOf(joint[1]) * joint[4]
+	end
+	return placed
 end
 
 -- Works out which way the body is moving, turning and speeding up.
@@ -277,6 +318,7 @@ end
 
 function R6Animator:applyAction(targets, dt)
 	local action = self.action
+	self.loose = 0
 	if not action then
 		return false
 	end
@@ -306,6 +348,9 @@ function R6Animator:applyAction(targets, dt)
 				from, to = previous or frame, frame
 				local start = if previous then previous[1] else 0
 				progress = (time - start) / (frame[1] - start)
+				if frame.ease then
+					progress = R6Poses.eases[frame.ease](progress)
+				end
 				break
 			end
 		end
@@ -314,6 +359,8 @@ function R6Animator:applyAction(targets, dt)
 		local start = from[2][limb] or target
 		targets[limb] = blend(targets[limb], blend(start, target, progress), weight)
 	end
+	local before = from.loose or 0
+	self.loose = (before + ((to.loose or 0) - before) * progress) * weight
 	return true
 end
 
@@ -324,6 +371,14 @@ function R6Animator:step(dt)
 	end
 	local targets = self:movement(dt)
 	local acting = self:applyAction(targets, dt)
+
+	if self.isSudden then
+		self.isSudden = false
+		for name, limb in self.limbs do
+			limb.angles, limb.offset = targets[name].angles, targets[name].offset
+			limb.angleVelocity, limb.offsetVelocity = Vector3.zero, Vector3.zero
+		end
+	end
 
 	local steps = math.ceil(dt / STEP)
 	local slice = dt / steps
@@ -356,7 +411,7 @@ function R6Animator:step(dt)
 	local torso = frames.torso
 	-- Legs ignore most of the torso's twist and dip, so the feet stay planted.
 	local undo = torso.Rotation:Inverse()
-	local planted = 1 - self.air
+	local planted = (1 - self.air) * (1 - self.loose)
 	for _, name in { "rightLeg", "leftLeg" } do
 		local wanted = frameOf(limbs[name])
 		local free = undo * (CFrame.new(-torso.Position) * wanted)
