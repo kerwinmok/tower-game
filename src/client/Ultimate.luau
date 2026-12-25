@@ -26,6 +26,7 @@ local Music = require(script.Parent.Music)
 local RingRig = require(script.Parent.RingRig)
 local Settings = require(script.Parent.Settings)
 local Sfx = require(script.Parent.Sfx)
+local Smear = require(script.Parent.Smear)
 local View = require(script.Parent.View)
 local WorldFx = require(script.Parent.WorldFx)
 
@@ -37,13 +38,16 @@ local HOLD_TO_SKIP = 0.3
 local KEYS = { ThousandCuts = "Skill2", WorldEnder = "Ultimate", RingFall = "Ultimate" }
 local UNARMED = { RingFall = true } -- done without the katana
 
+local WHITE, SPARK = Color3.new(1, 1, 1), Color3.fromRGB(255, 168, 72)
+local SKY = 38 -- studs up from which the sword falls into the hand
+
 local CUT_POSES = { "CutHigh", "CutAcross", "CutRise", "CutBack", "CutThrust" }
 -- Cuts the camera goes close to: the pose, and the side it turns its chest to.
--- The double stays there for two cuts, and a shadow does the second.
+-- The double stays there for two cuts, and a shadow does the second. Between them the
+-- camera flies through the cuts itself.
 local HEROES = {
-	[4] = { pose = "CutHigh", side = -1 },
-	[9] = { pose = "CutAcross", side = 1 },
-	[14] = { pose = "CutRise", side = 1 },
+	[5] = { pose = "CutHigh", side = -1 },
+	[12] = { pose = "CutRise", side = 1 },
 }
 
 local Ultimate = {}
@@ -88,6 +92,45 @@ local function openSpots(centre, radius, count)
 		spots[index] = best
 	end
 	return spots
+end
+
+-- Straight ways through the area with nothing in them, for the camera to fly along. Each
+-- comes from another side. Returns { frame, long } for each.
+local function openFlights(centre, radius, count)
+	local params, overlap = mapParams(RaycastParams.new()), mapParams(OverlapParams.new())
+	local ways = {}
+	for step = 0, 23 do
+		local heading = math.rad(step * 15)
+		local along = vec(math.sin(heading), 0, math.cos(heading))
+		local across = vec(along.Z, 0, -along.X)
+		for _, height in { 5, 11, 19 } do
+			for _, side in { 0, -0.4, 0.4 } do
+				local from = centre - along * radius * 0.95 + across * side * radius + vec(0, height, 0)
+				local hit = Workspace:Raycast(from, along * radius * 1.6, params)
+				table.insert(ways, { frame = CFrame.lookAlong(from, along), heading = heading, long = if hit then hit.Distance - 3 else radius * 1.6, order = math.random() * 8 })
+			end
+		end
+	end
+	table.sort(ways, function(a, b)
+		return a.long + a.order > b.long + b.order
+	end)
+	local found = {}
+	for _, way in ways do
+		local isNew = #Workspace:GetPartBoundsInRadius(way.frame.Position, 2, overlap) == 0
+		for _, other in found do
+			isNew = isNew and math.abs(math.atan2(math.sin(way.heading - other.heading), math.cos(way.heading - other.heading))) > 0.8
+		end
+		if isNew then
+			table.insert(found, way)
+			if #found == count then
+				break
+			end
+		end
+	end
+	while #found < count do
+		table.insert(found, found[1] or ways[1])
+	end
+	return found
 end
 
 local function roomAbove(ground, wanted)
