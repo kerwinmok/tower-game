@@ -65,6 +65,59 @@ local SOUNDS = {
 	click = { { ids = { 9125921121 }, volume = 1.3, speed = 1 }, { ids = { 9113449585 }, volume = 0.5, speed = 1.7 } },
 	glint = { { ids = { 9119747269 }, volume = 0.5, speed = 3 } },
 
+	-- The rings: iron that hums, scrapes and rings out. The names of their strikes are
+	-- those of the paths in RingRig.
+	ringWind = { { ids = { 9119747269 }, volume = 0.35, speed = 1.7 }, { ids = { 9125648149 }, volume = 0.3, speed = 1.3 } },
+	ringshot = {
+		{ ids = { 9125402735 }, volume = 0.75, speed = 1.25 }, { ids = { 9120709477 }, volume = 0.5, speed = 1.35 },
+		{ ids = { 9113449244 }, volume = 0.4, speed = 1.3 }, { ids = WHOOSH, volume = 0.45, speed = 1.2 },
+	},
+	ringPierce = { { ids = { 9125402735 }, volume = 0.6, speed = 1 }, { ids = { 9113449377 }, volume = 0.35, speed = 0.85 } },
+	ringwhip = { { ids = { 9120709477 }, volume = 0.6, speed = 1.25 }, { ids = { 9119747269 }, volume = 0.45, speed = 1.5 }, { ids = { 9113449377 }, volume = 0.35, speed = 1.3, after = 0.12 } },
+	ringwheel = { { ids = { 9126046512 }, volume = 0.75, speed = 1 }, { ids = { 9119747269 }, volume = 0.4, speed = 1.25 }, { ids = WHOOSH, volume = 0.5, speed = 1.5, after = 0.12 } },
+	ringram = {
+		{ ids = { 9125402735 }, volume = 1.1, speed = 0.85 }, { ids = { 9120709477 }, volume = 0.8, speed = 0.8 }, { ids = { 9113449244 }, volume = 0.45, speed = 0.9 },
+		{ ids = { 9118617342 }, volume = 0.5, speed = 0.9, after = 0.04 },
+	},
+	ringsixfold = {
+		{ ids = { 9126046512 }, volume = 0.9, speed = 0.85 }, { ids = { 9113133466 }, volume = 0.4, speed = 1.1 }, { ids = { 9113449377 }, volume = 0.45, speed = 0.8 },
+		{ ids = { 9125402735 }, volume = 0.9, speed = 1.1, after = 0.05 },
+	},
+	ringCharge = { { ids = { 9125648149 }, volume = 0.4, speed = 0.65 }, { ids = { 9119747269 }, volume = 0.4, speed = 0.9 } },
+	ringThrow = { { ids = { 9125402735 }, volume = 0.6, speed = 1.45 }, { ids = { 9113449244 }, volume = 0.35, speed = 1.5 }, { ids = WHOOSH, volume = 0.45, speed = 1.5 } },
+	ringHit = { { ids = { 9113449585, 9113449377 }, volume = 0.45, speed = 1.15 }, { ids = { 9113573976, 9113570289 }, volume = 0.6, speed = 0.95 }, { ids = { 9113133466 }, volume = 0.14, speed = 1.8 } },
+	ringHome = { { ids = { 9113449585 }, volume = 0.4, speed = 1.5 }, { ids = { 9125921121 }, volume = 0.35, speed = 1.3 } },
+	ringRise = { { ids = { 9119747269 }, volume = 0.6, speed = 0.8 }, { ids = { 9125648149 }, volume = 0.4, speed = 0.8 } },
+	ringOrbit = { { ids = { 9120709477 }, volume = 0.8, speed = 0.75 }, { ids = { 9119747269 }, volume = 0.6, speed = 1 }, { ids = { 9125402735 }, volume = 0.7, speed = 1.2 }, { ids = { 9113133466 }, volume = 0.25, speed = 1 } },
+	ringSpin = { { ids = WHOOSH, volume = 0.35, speed = 1.15 }, { ids = { 9113449377 }, volume = 0.08, speed = 1.9 } },
+	ringStep = { { ids = { 9126046512 }, volume = 0.7, speed = 1.2 }, { ids = { 9113449377 }, volume = 0.35, speed = 1.1 }, { ids = { 9125402735 }, volume = 0.45, speed = 1.7 } },
+	ringDive = { { ids = { 9120709477 }, volume = 1, speed = 1.1 }, { ids = { 9119747269 }, volume = 0.7, speed = 1.7 } },
+	ringFall = { { ids = { 9113133466 }, volume = 0.8, speed = 0.55 }, { ids = { 9113449377 }, volume = 0.7, speed = 0.6 }, { ids = { 9125402735 }, volume = 1.2, speed = 0.7 }, { ids = { 9118617342 }, volume = 0.8, speed = 0.7, after = 0.06 } },
+
+	-- The bow: a creak and a hum as it is drawn, a click when it is full, and a crack as it
+	-- is let go, with something of the element on top.
+	bowDraw = { { ids = { 9125648149 }, volume = 0.32, speed = 1.15 }, { ids = { 9119747269 }, volume = 0.16, speed = 0.9 }, { ids = { 9113449585 }, volume = 0.25, speed = 1.2 } },
+	bowHum = { { ids = { 9119462099 }, volume = 0, speed = 0.8 } },
+	bowReady = { { ids = { 9125921121 }, volume = 0.8, speed = 1.6 }, { ids = { 9113449585 }, volume = 0.45, speed = 2.3 } },
+	bowLoose = { { ids = { 9113573976, 9113570289 }, volume = 0.55, speed = 1.5 }, { ids = WHOOSH, volume = 0.7, speed = 1.5 }, { ids = { 9113449244 }, volume = 0.22, speed = 1.9 }, { ids = { 9125402735 }, volume = 0.5, speed = 1.7 } },
+	bowLooseLight = { { ids = { 9114464178 }, volume = 0.55, speed = 1.7 }, { ids = { 9116279339 }, volume = 0.3, speed = 2.1 } },
+	bowLooseFire = { { ids = { 9117983605, 9117987278 }, volume = 0.55, speed = 1.35 } },
+	bowLooseRock = { { ids = { 9118584349 }, volume = 0.55, speed = 1.35 }, { ids = { 9125402735 }, volume = 0.5, speed = 1.1 } },
+	bowHeavy = { { ids = { 9125402735 }, volume = 0.9, speed = 0.95 }, { ids = { 9120709477 }, volume = 0.5, speed = 1.2 } },
+	bowHit = { { ids = { 9113573976, 9113570289 }, volume = 0.75, speed = 1.1 }, { ids = { 9113502506 }, volume = 0.6, speed = 1.15 } },
+	bowVolley = { { ids = WHOOSH, volume = 0.9, speed = 1.15 }, { ids = { 9120709477 }, volume = 0.7, speed = 1.15 }, { ids = { 9125402735 }, volume = 0.85, speed = 1.15 }, { ids = { 9113449377 }, volume = 0.25, speed = 1.7 } },
+	bowRainHit = { { ids = { 9113573976, 9113570289 }, volume = 0.6, speed = 0.9 }, { ids = { 9125402735 }, volume = 0.45, speed = 1.5 } },
+	bowHorizonDraw = { { ids = { 9125648149 }, volume = 0.7, speed = 0.5 }, { ids = { 9119747269 }, volume = 0.5, speed = 0.6 }, { ids = { 9117406165 }, volume = 0.35, speed = 0.7, after = 0.4 } },
+	bowHorizon = { { ids = { 9114361856 }, volume = 1, speed = 0.9 }, { ids = { 9125402735 }, volume = 1.2, speed = 0.7 }, { ids = { 9120709477 }, volume = 1, speed = 0.7 }, { ids = { 9113133466 }, volume = 0.4, speed = 0.8 } },
+	ignite = { { ids = { 9117988736, 9117987817 }, volume = 0.55, speed = 1 }, { ids = { 9114463219 }, volume = 0.35, speed = 1.2, after = 0.1 } },
+
+	-- Armor and shields
+	shieldHit = { { ids = { 9113449585, 9113449377 }, volume = 0.6, speed = 0.8 }, { ids = { 9113573976 }, volume = 0.6, speed = 0.75 } },
+	shieldBreak = { { ids = { 9120369181 }, volume = 0.7, speed = 0.9 }, { ids = { 9113133466 }, volume = 0.5, speed = 1 }, { ids = { 9125402735 }, volume = 0.8, speed = 1 } },
+	weakHit = { { ids = { 9113449244 }, volume = 0.5, speed = 2.1 }, { ids = { 9125921121 }, volume = 0.4, speed = 1.8 } },
+	mobAim = { { ids = { 9125648149 }, volume = 0.4, speed = 1.5 } },
+	mobShoot = { { ids = { 9114464178 }, volume = 0.5, speed = 0.9 }, { ids = { 9125402735 }, volume = 0.55, speed = 1.5 } },
+
 	-- What an element adds to a swing and to a hit
 	swingLight = { { ids = { 9117405979 }, volume = 0.22, speed = 2 } },
 	swingFire = { { ids = { 9117988736, 9117987817 }, volume = 0.38, speed = 1.45 } },
@@ -72,6 +125,13 @@ local SOUNDS = {
 	hitLight = { { ids = { 9114464178 }, volume = 0.45, speed = 1.7 }, { ids = { 9113449585 }, volume = 0.2, speed = 2.2 } },
 	hitFire = { { ids = { 9117983605, 9117987278 }, volume = 0.6, speed = 1.35 } },
 	hitRock = { { ids = { 9118617342 }, volume = 0.75, speed = 1.2 }, { ids = { 9125869504 }, volume = 0.4, speed = 1.2, after = 0.03 } },
+
+	-- Their quick blasts, and an ability that comes straight out of a chain of hits
+	weaveLight = { { ids = { 9114464178 }, volume = 0.75, speed = 1.35 }, { ids = { 9116279339 }, volume = 0.45, speed = 1.9 }, { ids = { 9125402735 }, volume = 0.5, speed = 1.9 } },
+	weaveFire = { { ids = { 9117987278, 9117983605 }, volume = 0.85, speed = 1.3 }, { ids = { 9126046512 }, volume = 0.5, speed = 1.5 }, { ids = { 9125402735 }, volume = 0.35, speed = 1.7 } },
+	weaveRock = { { ids = { 9118584349 }, volume = 0.6, speed = 1.4 }, { ids = { 9118617342 }, volume = 0.9, speed = 1.05, after = 0.08 }, { ids = { 9125402735 }, volume = 0.55, speed = 1.4, after = 0.08 } },
+	chained = { { ids = { 9116279339 }, volume = 0.6, speed = 1.15 }, { ids = { 9125402735 }, volume = 0.75, speed = 1.05 }, { ids = { 9113449377 }, volume = 0.3, speed = 2 } },
+	link = { { ids = { 9113449585 }, volume = 0.16, speed = 2 } },
 
 	-- Their moves
 	lightStrike = { { ids = BLADE, volume = 0.4, speed = 1.6 }, { ids = { 9117405979 }, volume = 0.25, speed = 2.2 } },
