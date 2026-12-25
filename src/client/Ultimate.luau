@@ -290,32 +290,32 @@ local function ringFallShots(ground, lift, actor)
 	end
 	return {
 		{ -- low, circling the other way from the rings
-			start = 0, finish = tuning.LeapAt, ease = "even", fov = { 62, 54 }, roll = { 8, -4 },
-			on = ground * CFrame.new(0, HIPS, 0), orbit = { 222, 158 }, radius = { 10.5, 9 }, height = { -2.3, -1.5 }, lookAt = vec(0, 0.8, 0),
+			start = 0, finish = tuning.LeapAt, ease = "out", fov = { 100, 82 }, roll = { 18, -6 }, shake = 0.4,
+			on = ground * CFrame.new(0, HIPS, 0), orbit = { 250, 160 }, radius = { 9, 5.6 }, height = { -2.4, -2 }, lookAt = vec(0, 0.4, 0),
 		},
 		{ -- up they go, and the rings after them
-			start = tuning.LeapAt, finish = tuning.LeapAt + 0.6, ease = "out", fov = { 64, 60 }, roll = { -6, 0 },
-			from = vec(4, 0.6, -10), to = vec(5, top * 0.42, -13), lookAt = body,
+			start = tuning.LeapAt, finish = tuning.LeapAt + 0.6, ease = "whip", fov = { 108, 76 }, roll = { -26, 0 }, smear = -98, shake = 0.8,
+			from = vec(1.6, 0.6, -5.4), to = vec(5, top * 0.45, -12), lookAt = body,
 		},
 		{ -- over their shoulder, straight down the column
-			start = tuning.LeapAt + 0.6, finish = tuning.StillAt, ease = "out", fov = { 66, 78 }, roll = { 14, 0 },
-			from = vec(2.4, top + 7, 8), to = vec(1.6, top + 8.5, 7), lookAt = vec(0, top * 0.35, 0),
+			start = tuning.LeapAt + 0.6, finish = tuning.StillAt, ease = "whip", fov = { 100, 84 }, roll = { 34, 0 }, shake = 0.3,
+			from = vec(1.6, top + 4.5, 4.4), to = vec(1.4, top + 6.2, 5), lookAt = vec(0, top * 0.35, 0),
 		},
 		{ -- the face, and silence
-			start = tuning.StillAt, finish = tuning.DiveAt, ease = "even", fov = { 31, 25 }, roll = { -5, -8 },
-			on = face, from = vec(1.9, -1.2, -5.6), to = vec(1.6, -1, -5.2), lookAt = vec(0, 0, 0),
+			start = tuning.StillAt, finish = tuning.DiveAt, ease = "even", fov = { 94, 78 }, roll = { 8, 14 },
+			on = face, from = vec(1.5, -0.9, -3.1), to = vec(1.1, -0.7, -2.6), lookAt = vec(0, 0, 0),
 		},
 		{ -- lying on the ground, looking up through all six
-			start = tuning.DiveAt, finish = tuning.ImpactAt + 0.05, ease = "even", fov = { 74, 96 }, roll = { 10, -6 },
+			start = tuning.DiveAt, finish = tuning.ImpactAt + 0.05, ease = "even", fov = { 80, 112 }, roll = { 26, -14 }, smear = 90, shake = 1.4,
 			from = vec(1.6, 0.5, -3.4), to = vec(2.2, 0.6, -5), lookAt = body,
 		},
 		{ -- the blow, wide
-			start = tuning.ImpactAt + 0.05, finish = tuning.ReturnAt, ease = "out", fov = { 62, 76 }, roll = { -5, 0 },
-			from = vec(9, 2.4, -13), to = vec(13, 6.5, -22), lookAt = vec(0, 3, 0),
+			start = tuning.ImpactAt + 0.05, finish = tuning.ReturnAt, ease = "whip", fov = { 104, 72 }, roll = { -16, 0 }, shake = 1,
+			from = vec(3, 0.8, -5.4), to = vec(12, 5.5, -20), lookAt = vec(0, 2.4, 0),
 		},
 		{ -- standing in the crater as each ring comes back
-			start = tuning.ReturnAt, finish = ending, ease = "out", fov = { 54, 46 }, roll = { 4, 0 },
-			from = vec(-3.4, 0.7, -9), to = vec(-2.4, 1.1, -7.8), lookAt = vec(0, 3, 0),
+			start = tuning.ReturnAt, finish = ending, ease = "whip", fov = { 92, 66 }, roll = { 16, 0 },
+			from = vec(-4.6, 0.5, -5.4), to = vec(-2, 1, -6.4), lookAt = vec(0, 3, 0),
 		},
 	}
 end
