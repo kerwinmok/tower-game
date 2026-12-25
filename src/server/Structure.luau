@@ -27,6 +27,8 @@ local DECK = 8.4 -- walls above this height belong to the floor above
 local TRAINING = 0.25 -- mastery from walls, compared with enemies
 local MAX_SPLASH_PARTS = 70
 local CELL = 8
+local TIP = 1.5 -- how fast a building knocked over turns, in radians a second
+local MAX_SHOWN = 24 -- broken blocks sent to the players' screens at once
 
 local Structure = {}
 
@@ -142,7 +144,9 @@ function Structure.creditFall(building, storeys)
 	end
 end
 
-local function dropAbove(building, floor)
+-- Everything above a floor comes down. Without a velocity and a spin it leans towards
+-- the columns that are gone.
+local function dropAbove(building, floor, velocity, spin)
 	local missing, lean = 0, Vector3.zero
 	for side = 1, 4 do
 		if not building.columns[floor * 4 + side] then
@@ -162,7 +166,7 @@ local function dropAbove(building, floor)
 	end
 
 	local direction = if lean.Magnitude > 0.1 then building.cframe:VectorToWorldSpace(lean.Unit) else Vector3.xAxis
-	drop(building, top, direction * 4, Vector3.yAxis:Cross(direction) * 0.45)
+	drop(building, top, velocity or direction * 4, spin or Vector3.yAxis:Cross(direction) * 0.45)
 	building.model:SetAttribute("Cuttable", false)
 	building.cuts = math.huge
 	Structure.creditFall(building, building.floors - floor)
@@ -279,6 +283,53 @@ function Structure.settle(building)
 		end
 	end
 	dropUnsupported(building)
+end
+
+-- Leaves a random few when there are too many to show.
+local function showBroken(position, broken, direction)
+	while #broken > MAX_SHOWN do
+		table.remove(broken, math.random(#broken))
+	end
+	Broadcast.at(position, "break", broken, direction)
+end
+
+--[[
+	Knocks a whole building over, away from a blow. Returns whether it fell.
+
+	The ground floor is blown out first. Left standing, it would hold the rest up:
+	their edges fit together, and no push gets them apart.
+]]
+function Structure.topple(building, direction, speed, player)
+	if building.busy or building.removed or not next(building.columns) then
+		return false
+	end
+	local way = (direction * Vector3.new(1, 0, 1)).Unit
+	Buildings.touch(building, player)
+	local line = building.style.deck or DECK
+	local broken = {}
+	for _, part in takeOut(building, function(part)
+		local centre, reach = boxOf(building, part)
+		return centre.Y - reach.Y < line
+	end) do
+		if part.Name == "Column" then
+			building.columns[part:GetAttribute("Chunk")] = nil
+		end
+		local grid = Toughness.grid(part)
+		local size = part.ExtentsSize / grid
+		for x = 0, grid.X - 1 do
+			for y = 0, grid.Y - 1 do
+				for z = 0, grid.Z - 1 do
+					local middle = (Vector3.new(x, y, z) + Vector3.one / 2) * size - part.ExtentsSize / 2
+					table.insert(broken, { part.ExtentsCFrame * CFrame.new(middle), size, part.Color, part.Material })
+				end
+			end
+		end
+		part:Destroy()
+	end
+	showBroken(building.cframe.Position + Vector3.yAxis * line / 2, broken, way)
+	dropAbove(building, 0, way * speed + Vector3.yAxis * speed * 0.4, Vector3.yAxis:Cross(way) * TIP)
+	table.clear(building.columns)
+	return true
 end
 
 -- Damages one part. Results collect into report.
@@ -435,10 +486,7 @@ function Structure.strike(part, position, direction, damage, splash, player, tra
 	end
 
 	if #report.broken > 0 then
-		while #report.broken > 24 do
-			table.remove(report.broken, math.random(#report.broken))
-		end
-		Broadcast.at(position, "break", report.broken, direction)
+		showBroken(position, report.broken, direction)
 	elseif report.wear > 0 then
 		Broadcast.at(position, "crack", report.worn, position, report.wear)
 	elseif report.bounced and player then
