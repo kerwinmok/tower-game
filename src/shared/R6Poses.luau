@@ -97,12 +97,44 @@ R6Poses.stances = {
 		rightArm = a(50, 26, 0, -0.05, 0, -0.1),
 		leftArm = a(62, -20, 0, 0.3, 0, -0.35),
 	},
+	Folded = { -- the people of the Bastion: arms folded
+		torso = a(2, 0, 0),
+		head = a(-2, 0, 0),
+		rightArm = a(72, 58, 0, -0.3, -0.12, -0.05),
+		leftArm = a(62, -62, 0, 0.3, -0.3, 0.1),
+	},
+	Smith = { -- a hammer in the right hand, the left holding the work still
+		torso = a(-12, -8, 0, 0, -0.06, 0),
+		head = a(-10, 6, 0),
+		rightArm = a(64, 6, 4, -0.05, 0, -0.1),
+		leftArm = a(46, -20, 0, 0.15, 0, -0.15),
+	},
+	Channel = { -- both palms held out
+		torso = a(4, 0, 0),
+		head = a(6, 0, 0),
+		rightArm = a(98, -6, 0, 0, 0, -0.1),
+		leftArm = a(84, 8, 0, 0, 0, -0.1),
+	},
+	Dummy = {
+		rightArm = a(0, 0, 84),
+		leftArm = a(0, 0, -84),
+	},
 	Bow = { -- the bow low in the left hand, the other ready at the string
 		torso = a(-4, -26, 0, 0, -0.1, 0),
 		head = a(2, 22, 0),
 		rightArm = a(44, 34, 0, -0.1, 0, -0.2),
 		leftArm = a(58, 14, 0, 0.05, 0, -0.3),
 	},
+}
+
+-- The giants at the gate, with both hands on a sword that stands on its point.
+R6Poses.statue = {
+	torso = a(0, 0, 0),
+	head = a(-10, 0, 0),
+	rightArm = a(74, 34, 0, -0.1, 0, -0.1),
+	leftArm = a(68, -34, 0, 0.1, 0, -0.1),
+	rightLeg = a(0, 0, 5),
+	leftLeg = a(0, 0, -5),
 }
 
 -- How you stand in the menu.
@@ -648,6 +680,11 @@ R6Poses.actions = {
 	Rush = {
 		{ 0.15, { torso = a(-34, 24, 0, 0, -0.3, -0.2), head = a(20, -20, 0), rightArm = a(50, 40, 0, -0.1, 0, -0.5), leftArm = a(-40, 0, -14) } },
 		{ 4, { torso = a(-36, 24, 0, 0, -0.3, -0.2), head = a(20, -20, 0), rightArm = a(50, 40, 0, -0.1, 0, -0.5), leftArm = a(-40, 0, -14) } },
+	},
+	Hammer = { -- the Smith at the anvil
+		{ 0.42, { torso = a(6, -26, 0), head = a(-14, 18, 0), rightArm = a(152, 8, 10, 0, 0.1, 0), leftArm = a(46, -20, 0, 0.15, 0, -0.15) }, ease = "settle" },
+		{ 0.56, { torso = a(-22, 12, 0, 0, -0.1, 0), head = a(-6, -8, 0), rightArm = a(58, 12, 0, 0, 0, -0.2), leftArm = a(46, -20, 0, 0.15, 0, -0.15) }, ease = "rush" },
+		{ 0.8, { torso = a(-19, 8, 0, 0, -0.08, 0), head = a(-8, -4, 0), rightArm = a(66, 10, 0, 0, 0, -0.15), leftArm = a(46, -20, 0, 0.15, 0, -0.15) }, ease = "settle" },
 	},
 	Taunt = {
 		{ 0.3, { torso = a(10, 0, 0), head = a(-8, 0, 0), rightArm = a(120, -60, 0), leftArm = a(120, 60, 0) } },
