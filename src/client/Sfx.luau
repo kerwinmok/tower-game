@@ -124,12 +124,14 @@ local SOUNDS = {
 	swingRock = { { ids = { 9113806729 }, volume = 0.45, speed = 0.9 } },
 	hitLight = { { ids = { 9114464178 }, volume = 0.45, speed = 1.7 }, { ids = { 9113449585 }, volume = 0.2, speed = 2.2 } },
 	hitFire = { { ids = { 9117983605, 9117987278 }, volume = 0.6, speed = 1.35 } },
-	hitRock = { { ids = { 9118617342 }, volume = 0.75, speed = 1.2 }, { ids = { 9125869504 }, volume = 0.4, speed = 1.2, after = 0.03 } },
+	hitRock = { { ids = { 9118617342 }, volume = 0.8, speed = 1.1 }, { ids = { 9125869504 }, volume = 0.45, speed = 1.1, after = 0.03 }, { ids = { 9125402735 }, volume = 0.4, speed = 1.1 } },
+	rockHeavy = { { ids = { 9125402735 }, volume = 0.95, speed = 0.7 }, { ids = { 9114361856 }, volume = 0.5, speed = 1.15 }, { ids = { 9118587493 }, volume = 0.55, speed = 0.95, after = 0.04 } },
+	rockPlate = { { ids = { 9118584349 }, volume = 0.5, speed = 1.5 }, { ids = { 9118617342 }, volume = 0.45, speed = 1.5, after = 0.07 } },
 
 	-- Their quick blasts, and an ability that comes straight out of a chain of hits
 	weaveLight = { { ids = { 9114464178 }, volume = 0.75, speed = 1.35 }, { ids = { 9116279339 }, volume = 0.45, speed = 1.9 }, { ids = { 9125402735 }, volume = 0.5, speed = 1.9 } },
 	weaveFire = { { ids = { 9117987278, 9117983605 }, volume = 0.85, speed = 1.3 }, { ids = { 9126046512 }, volume = 0.5, speed = 1.5 }, { ids = { 9125402735 }, volume = 0.35, speed = 1.7 } },
-	weaveRock = { { ids = { 9118584349 }, volume = 0.6, speed = 1.4 }, { ids = { 9118617342 }, volume = 0.9, speed = 1.05, after = 0.08 }, { ids = { 9125402735 }, volume = 0.55, speed = 1.4, after = 0.08 } },
+	weaveRock = { { ids = { 9118584349 }, volume = 0.65, speed = 1.25 }, { ids = { 9118617342 }, volume = 0.9, speed = 1, after = 0.08 }, { ids = { 9125402735 }, volume = 0.9, speed = 0.9, after = 0.08 }, { ids = { 9118587493 }, volume = 0.6, speed = 1, after = 0.14 } },
 	chained = { { ids = { 9116279339 }, volume = 0.6, speed = 1.15 }, { ids = { 9125402735 }, volume = 0.75, speed = 1.05 }, { ids = { 9113449377 }, volume = 0.3, speed = 2 } },
 	link = { { ids = { 9113449585 }, volume = 0.16, speed = 2 } },
 
@@ -140,7 +142,7 @@ local SOUNDS = {
 	fireBurst = { { ids = { 9117983605 }, volume = 1, speed = 0.8 }, { ids = { 9125402735 }, volume = 0.9, speed = 1.1 }, { ids = { 9114463219 }, volume = 0.5, speed = 1.1, after = 0.08 } },
 	rockCast = { { ids = { 9118584349 }, volume = 0.8, speed = 1.1 }, { ids = { 9125869504 }, volume = 0.6, speed = 0.9 } },
 	rockBurst = {
-		{ ids = { 9118617342 }, volume = 1, speed = 0.8 }, { ids = { 9118587493 }, volume = 0.8, speed = 0.9 }, { ids = { 9125402735 }, volume = 0.8, speed = 1 },
+		{ ids = { 9118617342 }, volume = 1, speed = 0.8 }, { ids = { 9118587493 }, volume = 0.8, speed = 0.85 }, { ids = { 9125402735 }, volume = 1.1, speed = 0.65 }, { ids = { 9114361856 }, volume = 0.7, speed = 0.9 },
 		{ ids = { 9113133466 }, volume = 0.3, speed = 0.7 },
 	},
 	imbueLight = { { ids = { 9117406165 }, volume = 0.5, speed = 1.5 }, { ids = { 9114464178 }, volume = 0.4, speed = 1.3 } },
