@@ -42,10 +42,6 @@ function Abilities.energy()
 	return if os.clock() < guessUntil then math.min(value, guess) else value
 end
 
-function Abilities.charge()
-	return player:GetAttribute("Charge") or 0
-end
-
 function Abilities.has(name)
 	local info = Skills[name]
 	return not info.unlock or Data.has(info.unlock)
@@ -85,15 +81,13 @@ function Abilities.use(name, options, ...)
 	options = options or {}
 	local cost = options.cost or info.energy
 	local rank = options.rank or (if info.ranked then Data.rank(info.ranked) else 1)
-	local cooldown = Catalog.cooldown(options.cooldown or info.cooldown, rank, Data.stats(), info.charge ~= nil)
+	local cooldown = Catalog.cooldown(options.cooldown or info.cooldown, rank, Data.stats(), info.isUltimate)
 	local key = options.key or name
 	local problem
 	if not Abilities.has(name) then
 		problem = "locked"
 	elseif os.clock() < (readyAt[key] or 0) then
 		problem = "cooldown"
-	elseif info.charge and Abilities.charge() < info.charge then
-		problem = "charge"
 	elseif Abilities.energy() < cost then
 		problem = "energy"
 	end
@@ -124,8 +118,13 @@ function Abilities.hasten(key, seconds)
 	end
 end
 
-function Abilities.clearCooldowns()
-	table.clear(readyAt)
+-- For a new life, or the testing keys. Ultimates may have to go on waiting.
+function Abilities.clearCooldowns(keepsUltimates)
+	for key in table.clone(readyAt) do
+		if not (keepsUltimates and Skills[key] and Skills[key].isUltimate) then
+			readyAt[key] = nil
+		end
+	end
 end
 
 function Abilities.start()

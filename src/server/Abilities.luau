@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Skills = require(ReplicatedStorage.Shared.Skills)
+local Broadcast = require(script.Parent.Broadcast)
 local Characters = require(script.Parent.Characters)
 local Guard = require(script.Parent.Guard)
 local Hits = require(script.Parent.Hits)
@@ -109,12 +110,26 @@ local function onRequest(player, id, name, ...)
 	end
 end
 
--- Forgets cooldowns, for the testing keys.
-function Abilities.refresh(player)
+--[[
+	Forgets every cooldown, here and on their screen: for a new life, and the testing keys.
+	Ultimates can be left alone, so that giving up is no way to get one back sooner.
+]]
+function Abilities.refresh(player, keepsUltimates)
+	local before = records[player]
 	records[player] = nil
+	if before and keepsUltimates then
+		local readyAt = Abilities.recordOf(player).readyAt
+		for name, at in before.readyAt do
+			if Skills[name] and Skills[name].isUltimate then
+				readyAt[name] = at
+			end
+		end
+	end
+	Broadcast.to(player, "refreshed", keepsUltimates == true)
 end
 
 function Abilities.start()
+	Characters.onStood = Abilities.refresh
 	ReplicatedStorage.Remotes.Act.OnServerEvent:Connect(onRequest)
 	Players.PlayerRemoving:Connect(function(player)
 		records[player] = nil

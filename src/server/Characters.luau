@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Broadcast = require(script.Parent.Broadcast)
 local Guard = require(script.Parent.Guard)
+local Loadouts = require(script.Parent.Loadouts)
 local Outfit = require(script.Parent.Outfit)
 local PlainBody = require(script.Parent.PlainBody)
 local Profile = require(script.Parent.Profile)
@@ -25,7 +26,6 @@ local Wallet = require(script.Parent.Wallet)
 
 local REGEN_DELAY = 6 -- seconds without being hurt
 local REGEN_PER_SECOND = 0.02 -- of full health
-local HURT_CHARGE = 60 -- Ultimate charge for losing a full bar of health
 local WIND_EVERY = 120 -- seconds between uses of the Second Wind armor
 local WIND_HEALTH = 0.25
 local LOST_FOR = 4 -- seconds without a usable body before getting a new one
@@ -36,12 +36,15 @@ local Characters = {}
 Characters.spawnPoint = nil
 -- Set by Combat: called when an attack is dodged.
 Characters.onDodged = nil
+-- Set by Abilities: called with every new life, and whether they gave up the last one.
+Characters.onStood = nil
 
 local lastHurt = {}
 local immuneUntil = {}
 local windAt = {} -- when Second Wind can save them again
 local missingSince = {}
 local spawning = {}
+local gaveUp = {} -- those who went down by choice, with the reset button
 
 local function attempt(times, fn, ...)
 	for try = 1, times do
@@ -123,9 +126,11 @@ local function standUp(player)
 	Vitals.fill(player)
 	Characters.arrive(player, Characters.spawnPoint(player))
 	Characters.makeImmune(player, 1.5)
+	Characters.onStood(player, gaveUp[player] == true)
+	gaveUp[player] = nil
 end
 
-function Characters.knockOut(player, knock)
+function Characters.knockOut(player, knock, byChoice)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -133,8 +138,10 @@ function Characters.knockOut(player, knock)
 		return
 	end
 	Vitals.setRunning(player, false)
+	gaveUp[player] = byChoice
+	Loadouts.reset(player)
+	Ragdoll.set(character, true) -- first, or the empty health bar would knock them out once more
 	humanoid.Health = 0
-	Ragdoll.set(character, true)
 	Broadcast.at(root.Position, "down", character, knock or Vector3.zero)
 	task.delay(Players.RespawnTime, function()
 		if player.Character == character and player.Parent == Players then
@@ -202,7 +209,6 @@ function Characters.hurt(player, damage, knock)
 	damage *= 100 / (100 + Progression.stats(player).defense)
 	lastHurt[player] = os.clock()
 	Style.hurt(player)
-	Vitals.addCharge(player, damage / humanoid.MaxHealth * HURT_CHARGE)
 	Guard.expect(player, knock.Magnitude)
 	Broadcast.at(root.Position, "hurt", player.Character, damage, knock)
 	if damage >= humanoid.Health and os.clock() > (windAt[player] or 0) and Progression.special(player, "Body") then
@@ -248,7 +254,7 @@ local function onLeaving(player)
 	if player.Character then
 		player.Character:Destroy()
 	end
-	lastHurt[player], immuneUntil[player], missingSince[player], spawning[player], windAt[player] = nil, nil, nil, nil, nil
+	lastHurt[player], immuneUntil[player], missingSince[player], spawning[player], windAt[player], gaveUp[player] = nil, nil, nil, nil, nil, nil
 	Safe.call("Leaving save", Profile.release, player)
 	Progression.forget(player)
 end
