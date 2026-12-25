@@ -60,6 +60,7 @@ local Rings = require(Client.Rings)
 local Run = require(Client.Run)
 local Settings = require(Client.Settings)
 local Sfx = require(Client.Sfx)
+local Smear = require(Client.Smear)
 local Slam = require(Client.Slam)
 local Slash = require(Client.Slash)
 local Striker = require(Client.Striker)
@@ -92,6 +93,7 @@ ElementFx.start()
 RingRig.start()
 BowRig.start()
 ImpactFrames.start()
+Smear.start()
 Mood.start()
 Hud.build()
 Keybinds.start(Hud.buttons)
@@ -318,7 +320,7 @@ local handlers = {
 	end,
 	dash = Dash.seen,
 	leap = function(who, position)
-		WorldFx.leap(position, ElementFx.of(who).color)
+		WorldFx.leap(position, ElementFx.of(who).glow)
 		if who ~= player then
 			Bodies.play(who.Character, "Leap")
 		end
@@ -354,6 +356,9 @@ local handlers = {
 			return
 		elseif isBurn then
 			Glow.number(root.Position + Vector3.yAxis * 1.5, tostring(math.ceil(damage)), Elements.list.Fire.color, if by == player then 15 else 11)
+			if by == player then
+				Lobby.hit(model, damage)
+			end
 			return
 		end
 		if body and knock and knock.Magnitude > 1 then
