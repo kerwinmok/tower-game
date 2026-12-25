@@ -61,4 +61,52 @@ local function buildGround()
 	end
 end
 
+-- One half of the front wall, with a walk on top.
+local function buildFront(side)
+	local from, to = GATE + 10, HALF
+	local long, x = to - from, side * (from + to) / 2
+	local z = FRONT - THICK / 2
+	kit.solid(vec(long, WALL, THICK), at(x, WALL / 2, z), INFO.wall, CONCRETE)
+	kit.solid(vec(long, 0.8, THICK + 2), at(x, WALL - 0.4, z), kit.dark, PLATE)
+	kit.solid(vec(long, 3.4, 1.6), at(x, WALL + 1.7, FRONT + 0.2), kit.dark)
+	for face = -1, 1, 2 do -- towards the lobby, then towards the city
+		local out = z + face * THICK / 2
+		kit.trim("block", vec(long, 4.4, 1.4), at(x, 2.2, out + face * 0.5), kit.dark)
+		kit.trim("block", vec(long, 1, 1.8), at(x, 4.6, out + face * 0.5), kit.darker)
+		kit.trim("block", vec(long, 0.8, 0.8), at(x, 17.4, out + face * 0.3), kit.darker)
+		kit.glow(vec(long, 0.22, 0.3), at(x, 18.4, out + face * 0.1))
+	end
+	local bays = 8
+	for bay = 0, bays do
+		local ribX = side * (from + 2 + bay * (long - 4) / bays)
+		for face = -1, 1, 2 do
+			local out = z + face * THICK / 2
+			kit.trim("block", vec(3.4, WALL, 2.2), at(ribX, WALL / 2, out + face * 0.8), kit.dark)
+			kit.trim("wedge", vec(3.4, 4, 2), at(ribX, 2, out + face * 2.8) * CFrame.Angles(0, if face == 1 then math.pi else 0, 0), kit.darker)
+		end
+		if bay < bays then
+			local middle = ribX + side * (long - 4) / bays / 2
+			kit.trim("block", vec(12, 10.4, 0.6), at(middle, 11, z - THICK / 2 - 0.1), INFO.wall:Lerp(kit.dark, 0.45)) -- a panel set into each bay
+			kit.trim("taper", vec(5.4, 3, 1.9), at(middle, WALL + 4.4, FRONT + 0.2) * CFrame.Angles(math.pi, 0, 0), kit.darker) -- battlements
+		end
+	end
+	-- A rail on the inside, so nobody walks off by accident.
+	kit.trim("block", vec(long, 0.25, 0.25), at(x, WALL + 3.4, z - THICK / 2 - 0.6), kit.darker)
+	for post = 0, 12 do
+		kit.trim("block", vec(0.3, 3.4, 0.3), at(side * (from + post * long / 12), WALL + 1.7, z - THICK / 2 - 0.6), kit.darker)
+	end
+end
+
+-- A long banner with a chevron and a star of steel on it.
+local function banner(place, high)
+	kit.trim("rod", vec(7, 0.4, 0.4), place * at(0, 0.3, 0.3), BRASS, METAL)
+	kit.trim("block", vec(5.8, high, 0.14), place * at(0, -high / 2, 0.3), BANNER, CLOTH)
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(0.35, high, 0.16), place * at(side * 2.55, -high / 2, 0.32), BRASS, CLOTH)
+		kit.trim("block", vec(2.4, 0.5, 0.1), place * at(side * 0.8, -high * 0.52, 0.42) * CFrame.Angles(0, 0, side * math.rad(38)), PALE, CLOTH)
+		kit.trim("wedge", vec(0.14, 2, 2.9), place * at(side * 1.45, -high - 1, 0.3) * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.Angles(0, 0, math.pi), BANNER, CLOTH)
+	end
+	kit.trim("octo", vec(1.5, 0.12, 1.5), place * at(0, -high * 0.34, 0.42) * CFrame.Angles(math.pi / 2, math.pi / 4, 0), PALE, METAL)
+end
+
 return Bastion
