@@ -484,7 +484,7 @@ end
 function casts.Rock(cast)
 	local tuning, root = cast.tuning, cast.root
 	local feet = root.Position - UP * 2.9
-	Glow.dust(feet, 10, 4, 14, Vector2.new(75, 75))
+	RockFx.dust(feet, 10, 4, 14, Vector2.new(75, 75))
 	if cast.isMine then
 		Sfx.play("rockCast", 1)
 	else
@@ -518,11 +518,13 @@ local lines = Pool.new(8, function()
 	local part = create("Part", {
 		Name = "Flames", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1, CFrame = CFrame.new(0, -200, 0),
 	}, Glow.folder)
-	local fire = flame({
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 2.3), NumberSequenceKeypoint.new(1, 0.3) }),
-		Lifetime = NumberRange.new(0.35, 0.75), Speed = NumberRange.new(3, 8), Drag = 1, SpreadAngle = Vector2.new(14, 14),
-	}, part)
-	return { part = part, fire = fire, sparks = embers({ Speed = NumberRange.new(3, 9), SpreadAngle = Vector2.new(18, 18) }, part) }
+	local flames = {
+		Enabled = false, part = part, count = 10, seconds = { 0.35, 0.7 }, long = { 2, 4.6 }, wide = { 0.9, 1.7 }, flecks = 0.3, isLoose = true,
+		spot = function()
+			return vec(math.random() - 0.5, 0, math.random() - 0.5) * part.Size
+		end,
+	}
+	return { part = part, flames = flames, sparks = embers({ Speed = NumberRange.new(3, 9), SpreadAngle = Vector2.new(18, 18) }, part) }
 end)
 
 -- Flames on the ground along a line.
@@ -533,12 +535,15 @@ local function burnLine(from, to, seconds)
 	end
 	item.part.Size = vec(2.4, 0.2, (to - from).Magnitude)
 	item.part.CFrame = CFrame.lookAt((from + to) / 2, to) - UP * 2.8
-	item.fire.Rate = 4.5 * item.part.Size.Z * Quality.now.particles
+	item.flames.count = math.clamp(math.floor(item.part.Size.Z * 0.75), 5, 20)
+	item.flames.Enabled = true
+	Tongues.burn(item.flames)
 	item.sparks.Rate = 2 * item.part.Size.Z * Quality.now.particles
-	item.fire.Enabled, item.sparks.Enabled = true, true
+	item.sparks.Enabled = true
 	FireFx.light((from + to) / 2, 26, 4, seconds)
 	task.delay(seconds, function()
-		item.fire.Enabled, item.sparks.Enabled = false, false
+		Tongues.stop(item.flames)
+		item.sparks.Enabled = false
 		task.wait(0.8)
 		lines:give(item)
 	end)
@@ -548,15 +553,14 @@ local dashes = {}
 
 function dashes.LightDash(root, direction, dash)
 	local from = root.Position
-	Glow.motes(from, LIGHT.color, 14, 0.7, 16)
+	Glow.motes(from, LIGHT.glow, 14, 0.7, 16)
+	LightFx.halo(from, direction, 3.4, 0.2, 0.3, true)
 	task.wait(dash.duration)
 	local way = root.Position - from
 	if way.Magnitude > 2 then
-		for index = -1, 1 do
-			Glow.streak(from + way / 2 + UP * index * 1.1, way, way.Magnitude, 0.12, 0.06, if index == 0 then LIGHT.pale else LIGHT.neon)
-		end
+		LightFx.spear(from, root.Position + way.Unit * 1.5, { size = 3, fly = 0.03, hold = 0.08, ring = 2.6, lines = 5 })
 	end
-	Glow.ring(root.Position - UP * 2, 5, 0.7, 0.2, LIGHT.neon)
+	Glow.ring(root.Position - UP * 2, 5, 0.4, 0.2, LIGHT.glow)
 end
 
 function dashes.FireDash(root, direction, dash)
@@ -566,13 +570,27 @@ function dashes.FireDash(root, direction, dash)
 	burnLine(from, root.Position, dash.trail.lasts)
 end
 
-function dashes.RockDash(root, direction, dash)
-	local started = os.clock()
-	while os.clock() - started < dash.duration and root.Parent do -- throws up the ground as it goes
-		local feet = root.Position - UP * 2.6
-		RockFx.debris(feet, UP * 0.6 - direction * 0.4, 3, 0.6, 20)
-		Glow.dust(feet, 4, 3.5, 12, Vector2.new(60, 60))
-		task.wait(0.07)
+function dashes.RockDash(root, direction, dash) -- like a boulder, with the ground thrown up behind it
+	local started, threw = os.clock(), 0
+	local isInside = (Workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 4
+	local boulder = RockFx.boulder(3.6)
+	if boulder then
+		boulder:grow(if isInside then 0.02 else 0.55) -- only the dust, from the inside
+	end
+	while os.clock() - started < dash.duration and root.Parent do
+		local feet = root.Position - UP * 2.4
+		if boulder then
+			boulder:move(feet + direction * (if isInside then -2 else 1.4) + UP * 0.6, direction)
+		end
+		if os.clock() - threw > 0.07 then
+			threw = os.clock()
+			RockFx.debris(feet, UP * 0.6 - direction * 0.4, 3, 0.7, 20)
+			RockFx.dust(feet, 4, 3.5, 12, Vector2.new(60, 60))
+		end
+		task.wait()
+	end
+	if boulder then
+		boulder:smash(direction)
 	end
 	Sfx.playAt("hitRock", root.Position, 0.9)
 end
@@ -596,14 +614,16 @@ local function watchBurning(model)
 				return
 			end
 			local size = model:GetScale()
-			fire = flame({
-				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6 * size), NumberSequenceKeypoint.new(0.3, 1.25 * size), NumberSequenceKeypoint.new(1, 0.2 * size) }),
-				Lifetime = NumberRange.new(0.3, 0.6), Rate = 24, Speed = NumberRange.new(2, 6), SpreadAngle = Vector2.new(25, 25), Drag = 1,
-			}, torso)
+			fire = Tongues.burn({
+				part = torso, count = 5, seconds = { 0.3, 0.6 }, long = { 1.4 * size, 2.6 * size }, wide = { 0.6 * size, 1 * size },
+				spot = function()
+					return around(2 * size) * vec(1, 1, 0.8)
+				end,
+			})
 			sparks = embers({ Speed = NumberRange.new(2, 7) }, torso)
 		end
 		if fire then
-			fire.Rate, sparks.Rate = 20 * Quality.now.particles, 10 * Quality.now.particles
+			sparks.Rate = 10 * Quality.now.particles
 			fire.Enabled, sparks.Enabled = isBurning, isBurning
 		end
 	end
