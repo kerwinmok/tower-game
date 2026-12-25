@@ -13,27 +13,36 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Buildings = require(script.Parent.Buildings)
+local Weathering = require(script.Parent.Weathering)
 
 local at, vec = CFrame.new, Vector3.new
 local METAL, PLATE, NEON, GLASS = Enum.Material.Metal, Enum.Material.DiamondPlate, Enum.Material.Neon, Enum.Material.Glass
-local PAINT = Enum.Material.SmoothPlastic -- metal goes black without a sky to reflect, so dark parts are painted
+local PAINT = Enum.Material.SmoothPlastic
 local BLACK, WHITE = Color3.new(), Color3.new(1, 1, 1)
 local DECK = 0.9 -- how thick a walkway is
+local WORN = 0.13 -- how far shades may be apart
 
 local FloorKit = {}
 
+-- info has the colours wall and glow, and a skin: what the ground, the walls and everything
+-- painted are made of.
 function FloorKit.new(folder, origin, info, height)
 	local base = CFrame.new(origin)
+	local paint = if info.skin then info.skin.paint else PAINT
 	local dark, darker = info.wall:Lerp(BLACK, 0.36), info.wall:Lerp(BLACK, 0.58)
 	local kit = { blocked = {}, perches = {}, dark = dark, darker = darker, glowColor = info.glow }
 
+	local function worn(color, material, offset)
+		return if material == NEON then color else Weathering.shade(color, offset.Position, WORN)
+	end
+
 	-- Something solid. material and color fall back to dark paint.
 	function kit.solid(size, offset, color, material)
-		return Buildings.newPart("Solid", size, base * offset, color or dark, material or PAINT, folder)
+		return Buildings.newPart("Solid", size, base * offset, worn(color or dark, material, offset), material or paint, folder)
 	end
 
 	function kit.trim(shape, size, offset, color, material)
-		return Shapes.part(shape, size, { Name = "Trim", CFrame = base * offset, Color = color or dark, Material = material or PAINT, Parent = folder })
+		return Shapes.part(shape, size, { Name = "Trim", CFrame = base * offset, Color = worn(color or dark, material, offset), Material = material or paint, Parent = folder })
 	end
 
 	function kit.glow(size, offset, color)
@@ -100,12 +109,15 @@ function FloorKit.new(folder, origin, info, height)
 		local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
 		top.Parent, bottom.Parent = holder, holder
 		bottom.Position = vec(0, -height * 0.8, 0)
+		local pool = Instance.new("SpotLight") -- and a bright patch on the ground
+		pool.Face, pool.Angle, pool.Range, pool.Brightness, pool.Color, pool.Shadows = Enum.NormalId.Bottom, 46, 120, 5, color, true
+		pool.Parent = holder
 		local shaft = Instance.new("Beam")
 		shaft.Attachment0, shaft.Attachment1 = top, bottom
 		shaft.Width0, shaft.Width1 = math.min(width, depth) * 0.9, math.min(width, depth) * 1.5
 		shaft.FaceCamera, shaft.Segments, shaft.LightEmission, shaft.LightInfluence = true, 1, 0.7, 0
 		shaft.Color = ColorSequence.new(color)
-		shaft.Transparency = NumberSequence.new(0.86, 1)
+		shaft.Transparency = NumberSequence.new(0.78, 1)
 		shaft.Parent = holder
 	end
 

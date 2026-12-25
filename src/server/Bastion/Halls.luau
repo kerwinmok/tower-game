@@ -21,7 +21,7 @@ local Halls = {}
 local folder
 
 local function kitOf(glow)
-	return FloorKit.new(folder, Vector3.zero, { wall = WALL, glow = glow }, 22)
+	return FloorKit.new(folder, Vector3.zero, { wall = WALL, glow = glow, skin = { paint = METAL } }, 22)
 end
 
 -- Something that can be used: opens a page of the menu for whoever holds the key.
