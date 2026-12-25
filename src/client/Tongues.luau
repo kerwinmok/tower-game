@@ -267,4 +267,74 @@ local function draw(tongue, now)
 	end
 end
 
+-- A loose sliver, bent like a new moon, that flies off, slows down and shrinks to nothing.
+function Tongues.fleck(position, velocity, long, seconds)
+	if #flecks >= MOST_FLECKS * Quality.now.particles or velocity.Magnitude < 0.1 or (Workspace.CurrentCamera.CFrame.Position - position).Magnitude > GONE / 2 then
+		return
+	end
+	local fleck = fleckPool:take()
+	if not fleck then
+		return
+	end
+	fleck.position, fleck.velocity, fleck.long, fleck.seconds, fleck.began = position, velocity, long, seconds, os.clock()
+	fleck.bend = (0.3 + math.random() * 0.45) * (if math.random() < 0.5 then -1 else 1)
+	fleck.color = ColorSequence.new(FLECKS[math.random(#FLECKS)])
+	for _, half in fleck.halves do
+		half.Color, half.Enabled = fleck.color, true
+	end
+	table.insert(flecks, fleck)
+end
+
+local function drawFleck(fleck, now)
+	local age = now - fleck.began
+	local life = age / fleck.seconds
+	local slowed = math.exp(-3 * age)
+	local position = fleck.position + fleck.velocity * (1 - slowed) / 3 + UP * 5 * age * age
+	local way = (fleck.velocity * slowed + UP * 10 * age).Unit
+	local side = sides(way, position)
+	local long = fleck.long * math.min(life / 0.12, 1) * (1 - life ^ 3)
+	local bend = side * fleck.bend
+	fleck.ends[1].WorldCFrame = facing(position - way * long / 2, way + bend * 1.7)
+	fleck.ends[2].WorldCFrame = facing(position + bend * long * 0.4, way)
+	fleck.ends[3].WorldCFrame = facing(position + way * long / 2, way - bend * 1.7)
+	for _, half in fleck.halves do
+		half.CurveSize0, half.CurveSize1 = long * 0.2, long * 0.2
+	end
+	fleck.halves[1].Width1, fleck.halves[2].Width0 = long * 0.3, long * 0.3
+end
+
+function Tongues.start()
+	-- After everything that moves, so that flames stay on what they burn.
+	Frames.always(function(dt)
+		eyes = Workspace.CurrentCamera.CFrame.Position
+		for burner in burners do
+			feed(burner, dt)
+		end
+		local now = os.clock()
+		for index = #alive, 1, -1 do
+			local tongue = alive[index]
+			local burner = tongue.burner
+			local isLost = burner and burner.part and (not burner.part:IsDescendantOf(Workspace) or burner.part.LocalTransparencyModifier > 0.9)
+			if isLost or now - tongue.began >= tongue.seconds then
+				finish(index)
+			else
+				draw(tongue, now)
+			end
+		end
+		for index = #flecks, 1, -1 do
+			local fleck = flecks[index]
+			if now - fleck.began < fleck.seconds then
+				drawFleck(fleck, now)
+			else
+				flecks[index] = flecks[#flecks]
+				flecks[#flecks] = nil
+				for _, half in fleck.halves do
+					half.Enabled = false
+				end
+				fleckPool:give(fleck)
+			end
+		end
+	end)
+end
+
 return Tongues
