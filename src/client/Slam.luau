@@ -12,7 +12,9 @@ local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
 local Cinema = require(script.Parent.Cinema)
+local Combo = require(script.Parent.Combo)
 local Data = require(script.Parent.Data)
+local ElementFx = require(script.Parent.ElementFx)
 local Settings = require(script.Parent.Settings)
 local View = require(script.Parent.View)
 local WorldFx = require(script.Parent.WorldFx)
@@ -121,6 +123,7 @@ function Slam.use()
 		end,
 	})
 	if isUsed then
+		ElementFx.chained(body.root.Position, Elements.of(Data.element), Combo.spend())
 		action = ActionState.begin("skill", {
 			duration = LONGEST,
 			onStop = function()

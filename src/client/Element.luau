@@ -6,14 +6,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
+local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Abilities = require(script.Parent.Abilities)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
+local Combo = require(script.Parent.Combo)
 local Data = require(script.Parent.Data)
 local ElementFx = require(script.Parent.ElementFx)
 local Glow = require(script.Parent.Glow)
 local Sfx = require(script.Parent.Sfx)
+local Slash = require(script.Parent.Slash)
+local Striker = require(script.Parent.Striker)
 local View = require(script.Parent.View)
 
 local AIM = 20 -- studs ahead that a move is aimed at
@@ -25,14 +29,26 @@ local Element = {}
 
 local swappedAt = 0
 
-local function animationFor(name, model)
-	local hasSword = Bodies.hasSword(model)
-	if name == "Light" then
-		return if hasSword then "LightFlurry" else "LightBarrage", hasSword
-	elseif name == "Fire" then
-		return if hasSword then "FireThrowLeft" else "FireThrow", hasSword
+-- The animation of a move, and whether it is done with the left hand: some weapons fill
+-- the right one.
+local function animationFor(tuning, model)
+	local isLeft = Loadout.of(model:GetAttribute("Weapon")).castsLeft == true and tuning.animLeft ~= nil
+	return if isLeft then tuning.animLeft else tuning.anim, isLeft
+end
+
+local function lightUp(who, tuning, isLeft)
+	local isMine = who == player
+	if tuning.swishes and isLeft then
+		if isMine then
+			View.swish(tuning.duration)
+		else
+			Bodies.swish(who.Character, tuning.duration)
+		end
+	elseif isMine then
+		View.swing(tuning.duration)
+	else
+		ElementFx.swing(who, tuning.duration)
 	end
-	return "RockBrace", hasSword
 end
 
 -- The move of the element in use, evolved if it has been.
@@ -51,7 +67,7 @@ function Element.use()
 	end
 	local name, id, tuning = Data.element, Element.moveId(), Element.move()
 	local origin, direction = View.aim(AIM)
-	local animation, hasSword = animationFor(name, body.model)
+	local animation, isLeft = animationFor(tuning, body.model)
 	local action
 	local isUsed = Abilities.use("Element", {
 		cost = tuning.energy, cooldown = tuning.cooldown, rank = Data.rank(id), key = id,
@@ -62,24 +78,24 @@ function Element.use()
 	if not isUsed then
 		return
 	end
+	local chained = Combo.spend()
+	Striker.flow(tuning.frees)
+	Slash.flow(tuning.frees)
 	action = ActionState.begin("skill", {
-		duration = tuning.duration,
+		duration = tuning.duration, frees = tuning.frees,
 		onStop = function()
 			body:stop(animation)
 		end,
 	})
 	body:play(animation)
-	if name == "Light" and hasSword then
-		View.swish(tuning.duration)
-	else
-		View.swing(tuning.duration)
-	end
-	CameraFx.punchZoom(if name == "Rock" then 7 else 4)
+	lightUp(player, tuning, isLeft)
+	CameraFx.punchZoom(tuning.zoom)
+	ElementFx.chained(body.root.Position + body.root.CFrame.LookVector * 3, Elements.of(name), chained)
 	ElementFx.cast(name, {
-		player = player, isMine = true, isFirstPerson = View.firstPerson, isLeft = name == "Fire" and hasSword,
+		player = player, isMine = true, isFirstPerson = View.firstPerson, isLeft = isLeft,
 		root = body.root, origin = origin, direction = direction, tuning = tuning,
 		isAlive = function()
-			return action.alive or os.clock() >= action.ends -- ran its course, rather than being cut short
+			return action.alive or os.clock() >= action.frees -- ran its course, rather than being cut short
 		end,
 	})
 end
@@ -91,16 +107,12 @@ function Element.seen(who, name, isEvolved, origin, direction)
 		return
 	end
 	local tuning = Elements.moveOf(name, isEvolved)
-	local animation, hasSword = animationFor(name, body.model)
+	local animation, isLeft = animationFor(tuning, body.model)
 	body:play(animation)
 	task.delay(tuning.duration, body.stop, body, animation)
-	if name == "Light" and hasSword then
-		Bodies.swish(body.model, tuning.duration)
-	else
-		ElementFx.swing(who, tuning.duration)
-	end
+	lightUp(who, tuning, isLeft)
 	ElementFx.cast(name, {
-		player = who, isMine = false, isLeft = name == "Fire" and hasSword,
+		player = who, isMine = false, isLeft = isLeft,
 		root = body.root, origin = origin, direction = direction, tuning = tuning,
 		isAlive = function()
 			return body.root.Parent ~= nil and not body.isDown
