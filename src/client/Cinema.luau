@@ -1,0 +1,286 @@
+--[[
+	The camera director. It never takes the real camera away: CameraFx asks it
+	each frame what to show instead, and the normal camera keeps running
+	underneath. So aiming, dying and skipping all just fall back to normal.
+
+	A shot is plain data:
+
+		start, finish    seconds since the sequence began
+		after            takes over at this time instead of at its start, to come
+		                 back to a movement that is already going
+		on               what it is placed around: a CFrame, or a function giving
+		                 one to follow something that moves. The start of the
+		                 sequence if left out
+		from, to         where the camera is: right, up and back from there
+		orbit            instead of from and to: { fromAngle, toAngle } in
+		                 degrees, 0 behind and 180 in front, with radius and height
+		lookAt, lookTo   what it points at, as an offset or a function, and at
+		                 the finish if that is another offset
+		fov, roll        { at the start, at the finish }
+		ease             "even", "out" or "both"
+		isBusy           left out for people who asked for less motion
+		seesThrough      walls in between do not matter
+
+	Shots follow each other as hard cuts.
+]]
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Bodies = require(script.Parent.Bodies)
+local create = require(script.Parent.Create)
+
+local ENTER, LEAVE = 0.16, 0.35 -- seconds to move in from the normal camera, and back
+local BAR = 0.105 -- of the screen's height, at the top and the bottom
+local TOO_FAR = 220 -- studs; from further away the way back is a cut
+local MARGIN = 0.8 -- kept between the camera and a wall
+-- Other angles to try when a wall is in the way.
+local TURNS = { 0, 28, -28, 55, -55, 90, -90, 130, -130, 170 }
+
+local vec = Vector3.new
+
+local Cinema = { LEAVE = LEAVE }
+
+local show -- the sequence playing now
+local weight = 0 -- 0 is the normal camera, 1 the shot
+local most = 1 -- how far this sequence goes; less than 1 for a nudge
+local shown -- { cframe, fov } of the latest shot
+local isQuiet = false
+local wasPlaying = false
+local listeners = {}
+local walls = RaycastParams.new()
+local bars, hint = {}, nil
+
+local EASES = {
+	even = function(progress)
+		return progress
+	end,
+	out = function(progress)
+		return 1 - (1 - progress) ^ 3
+	end,
+	both = function(progress)
+		return progress * progress * (3 - 2 * progress)
+	end,
+}
+
+local function mix(pair, progress, default)
+	if not pair then
+		return default
+	end
+	return pair[1] + (pair[2] - pair[1]) * progress
+end
+
+local function basisOf(shot)
+	local on = shot.on or show.on
+	return if type(on) == "function" then on() else on
+end
+
+-- Where the camera wants to be, what has to stay in view, and what it points at.
+local function place(shot, progress)
+	local basis = basisOf(shot)
+	local at
+	if shot.orbit then
+		local angle = math.rad(mix(shot.orbit, progress))
+		local radius = mix(shot.radius, progress)
+		at = basis * vec(math.sin(angle) * radius, mix(shot.height, progress), math.cos(angle) * radius)
+	else
+		at = basis * shot.from:Lerp(shot.to or shot.from, progress)
+	end
+	if type(shot.lookAt) == "function" then
+		local subject = shot.lookAt()
+		return at, subject, subject
+	end
+	local subject = basis * shot.lookAt
+	return at, subject, if shot.lookTo then subject:Lerp(basis * shot.lookTo, progress) else subject
+end
+
+local function turned(at, subject, degrees)
+	return subject + CFrame.Angles(0, math.rad(degrees), 0) * (at - subject)
+end
+
+-- How much of the way out to the camera is free of walls, from 0 to 1.
+local function openness(at, subject)
+	local hit = Workspace:Raycast(subject, at - subject, walls)
+	return if hit then hit.Distance / (at - subject).Magnitude else 1
+end
+
+local function bestTurn(shot)
+	local best, most = 0, -1
+	for _, degrees in TURNS do
+		local least = 1
+		for _, progress in { 0, 0.5, 1 } do
+			local at, subject = place(shot, progress)
+			least = math.min(least, openness(turned(at, subject, degrees), subject))
+		end
+		if least > 0.92 then
+			return degrees
+		elseif least > most + 0.05 then
+			best, most = degrees, least
+		end
+	end
+	return best
+end
+
+local function film(shot, now)
+	local calm = GuiService.ReducedMotionEnabled
+	local progress = EASES[shot.ease or "both"](math.clamp((now - shot.start) / (shot.finish - shot.start), 0, 1))
+	if calm then
+		progress = 0.5 + (progress - 0.5) * 0.25
+	end
+	if show.shot ~= shot then
+		show.shot = shot
+		show.turn = if shot.seesThrough then 0 else bestTurn(shot)
+	end
+	local at, subject, aim = place(shot, progress)
+	at = turned(at, subject, show.turn)
+	if not shot.seesThrough then
+		local hit = Workspace:Raycast(subject, at - subject, walls)
+		if hit then
+			at = subject + (at - subject).Unit * math.max(hit.Distance - MARGIN, 0.8)
+		end
+	end
+	if not show.quiet then
+		Bodies.clearView(at, subject)
+	end
+	local roll = if calm then 0 else mix(shot.roll, progress, 0)
+	return CFrame.lookAt(at, aim) * CFrame.Angles(0, 0, math.rad(roll)), mix(shot.fov, progress, 70)
+end
+
+local function shotAt(now)
+	local found, latest = nil, -1
+	for _, shot in show.shots do
+		local from = shot.after or shot.start
+		if now >= from and from > latest and not (shot.isBusy and GuiService.ReducedMotionEnabled) then
+			found, latest = shot, from
+		end
+	end
+	return found
+end
+
+local function tell()
+	local isPlaying = Cinema.isPlaying()
+	if isPlaying ~= wasPlaying then
+		wasPlaying = isPlaying
+		if not isPlaying then
+			Bodies.clearView()
+		end
+		for _, fn in listeners do
+			task.spawn(fn, isPlaying)
+		end
+	end
+end
+
+-- Calls fn(isPlaying) when a sequence takes over the screen, and when it ends.
+function Cinema.onChange(fn)
+	table.insert(listeners, fn)
+end
+
+-- True while shots have the screen. A nudge does not count.
+function Cinema.isPlaying()
+	return show ~= nil and not show.quiet
+end
+
+-- True while the picture is far enough from the normal camera that things
+-- placed in front of that camera, like the arms, make no sense.
+function Cinema.covers()
+	return weight > 0.12 and not isQuiet
+end
+
+--[[
+	Starts a sequence. on is the CFrame its shots are placed around.
+	options: quiet (a small nudge, without bars, that leaves the player in
+	control), weight (how far to go from the normal camera, 1 if left out) and
+	hint (a line of text on the lower bar).
+	Returns the sequence, to stop only this one later. A nudge never interrupts
+	real shots.
+]]
+function Cinema.play(shots, on, options)
+	options = options or {}
+	if options.quiet and Cinema.isPlaying() then
+		return nil
+	end
+	show = {
+		shots = shots, on = on, started = os.clock(), quiet = options.quiet,
+		weight = options.weight or 1, enter = options.enter or ENTER, ends = 0,
+	}
+	for _, shot in shots do
+		show.ends = math.max(show.ends, shot.finish)
+	end
+	isQuiet, most = options.quiet == true, show.weight
+	hint.Text = options.hint or ""
+	tell()
+	return show
+end
+
+-- Goes back to the normal camera. With a sequence, only if that one is playing.
+function Cinema.stop(sequence)
+	if sequence == nil or sequence == show then
+		show = nil
+		tell()
+	end
+end
+
+--[[
+	Called by CameraFx with the normal camera. Returns what to show, its field
+	of view, and how much of it is a shot.
+]]
+function Cinema.apply(normal, fov, dt)
+	if show then
+		local now = os.clock() - show.started
+		local shot = shotAt(now)
+		if now >= show.ends or not shot then
+			Cinema.stop()
+		else
+			local ok, cframe, angle = pcall(film, shot, now)
+			if ok and cframe == cframe then
+				shown = { cframe = cframe, fov = angle }
+			else -- never leave anyone stuck behind a broken shot
+				warn("[Cinema] " .. tostring(cframe))
+				Cinema.stop()
+			end
+		end
+	end
+	if not shown then
+		return normal, fov, 0
+	end
+	if show then
+		weight = math.min(weight + dt / show.enter * show.weight, show.weight)
+	elseif (shown.cframe.Position - normal.Position).Magnitude > TOO_FAR then
+		weight = 0
+	else
+		weight = math.max(weight - dt / LEAVE * most, 0)
+	end
+	local eased = EASES.both(math.min(weight / most, 1)) * most
+	local size = if isQuiet then 0 else BAR * eased
+	for _, bar in bars do
+		bar.Size = UDim2.fromScale(1, size)
+	end
+	hint.TextTransparency = 1 - 0.55 * eased
+	if weight <= 0 then
+		shown = nil
+		hint.Text = ""
+		return normal, fov, 0
+	end
+	return normal:Lerp(shown.cframe, eased), fov + (shown.fov - fov) * eased, eased
+end
+
+function Cinema.start()
+	walls.FilterType = Enum.RaycastFilterType.Include
+	walls.FilterDescendantsInstances = { Workspace.Map }
+	walls.RespectCanCollide = true
+	local gui = create("ScreenGui", { Name = "Cinema", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 8 }, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	for edge = 0, 1 do
+		bars[edge + 1] = create("Frame", {
+			AnchorPoint = Vector2.new(0, edge), Position = UDim2.fromScale(0, edge), Size = UDim2.fromScale(1, 0),
+			BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
+		}, gui)
+	end
+	hint = create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -28, 1, -14), Size = UDim2.fromOffset(300, 20),
+		BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 14, TextColor3 = Color3.new(1, 1, 1),
+		TextXAlignment = Enum.TextXAlignment.Right, TextTransparency = 1, Text = "",
+	}, gui)
+end
+
+return Cinema
