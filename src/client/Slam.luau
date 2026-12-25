@@ -106,7 +106,7 @@ local function run(action, body, root, humanoid)
 	body:play("Land")
 	CameraFx.kick(-4, 0, 0)
 	CameraFx.punchZoom(-12)
-	WorldFx.slam(root.Position - vec(0, 2.9, 0), Catalog.slamRadius(Data.owned), Elements.of(Data.element).color)
+	ElementFx.slam(root.Position - vec(0, 2.9, 0), Catalog.slamRadius(Data.owned), Elements.of(Data.element))
 end
 
 function Slam.use()

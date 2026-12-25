@@ -323,7 +323,7 @@ local handlers = {
 	end,
 	slam = function(who, position, radius)
 		if who ~= player then -- false for the second shockwave of an evolved slam
-			WorldFx.slam(position, radius, ElementFx.of(who or player).color)
+			ElementFx.slam(position, radius, ElementFx.of(who or player))
 			if who then
 				Bodies.play(who.Character, "Land")
 			end

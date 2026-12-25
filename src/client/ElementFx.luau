@@ -11,11 +11,13 @@ local Workspace = game:GetService("Workspace")
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local CameraFx = require(script.Parent.CameraFx)
+local Combo = require(script.Parent.Combo)
 local FireFx = require(script.Parent.FireFx)
 local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
+local RockFx = require(script.Parent.RockFx)
 local Sfx = require(script.Parent.Sfx)
 local WorldFx = require(script.Parent.WorldFx)
 local create = require(script.Parent.Create)
@@ -84,11 +86,7 @@ function hits.Fire(position, isHeavy)
 	FireFx.light(position, if isHeavy then 22 else 13, 3.5, 0.2)
 end
 
-function hits.Rock(position, isHeavy, direction)
-	WorldFx.chips(CFrame.new(position), Vector3.one * 1.8, ROCK.dark:Lerp(ROCK.color, 0.35), Enum.Material.Slate, -direction * 0.6, if isHeavy then 9 else 4)
-	Glow.dust(position, if isHeavy then 10 else 4, if isHeavy then 5 else 2.6, 11)
-	Glow.halo(position, if isHeavy then 7 else 3.6, if isHeavy then 0.8 else 0.4, 0.2, ROCK.neon)
-end
+hits.Rock = RockFx.hit
 
 -- A hit that landed. element is one from Elements.list, or Elements.none.
 function ElementFx.hit(position, element, isHeavy, direction)
@@ -202,17 +200,9 @@ function bursts.Fire(position, radius, shown)
 end
 
 function bursts.Rock(position, radius, shown)
-	local ground = position - UP * 2.6
-	WorldFx.groundCracks(ground, radius * 1.4, ROCK.color)
-	WorldFx.chips(CFrame.new(ground + UP), vec(radius * 0.6, 1, radius * 0.6), ROCK.dark:Lerp(ROCK.color, 0.35), Enum.Material.Slate, UP * 0.9, 14)
-	Glow.ring(ground + UP * 0.6, radius * 1.2, 2, 0.32, ROCK.neon)
-	for index = 1, 6 do
-		local angle = index / 6 * math.pi * 2
-		Glow.dust(ground + vec(math.cos(angle), 0.1, math.sin(angle)) * radius * 0.5, 5, 6, 18, Vector2.new(65, 65))
-	end
+	RockFx.shockwave(position, radius)
 	Glow.flash(position, ROCK.color, radius * 2, 4 * shown, 0.25)
 	Sfx.playAt("rockBurst", position, 1)
-	CameraFx.shakeFrom(position, 0.75, 110)
 end
 
 -- A lick of flame off something flying past.
@@ -223,6 +213,15 @@ end
 function ElementFx.burst(name, position, radius)
 	local distance = (Workspace.CurrentCamera.CFrame.Position - position).Magnitude
 	bursts[name](position, radius, math.clamp((distance - 5) / (radius * 1.3), 0.12, 1))
+end
+
+-- Somebody came down hard on the ground.
+function ElementFx.slam(position, radius, element)
+	WorldFx.slam(position, radius, element.color)
+	if element == ROCK then
+		RockFx.shockwave(position, radius * 0.7)
+		Sfx.playAt("rockBurst", position, 0.9)
+	end
 end
 
 -- Blasts ----------------------------------------------------------------------------
@@ -251,13 +250,6 @@ function ElementFx.chained(position, element, hits)
 		Glow.flash(position, element.color, 26, 5, 0.16)
 	end
 end
-
-local stones = Pool.new(26, function()
-	return create("Part", {
-		Name = "Stone", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
-		Material = Enum.Material.Slate, CFrame = CFrame.new(0, -200, 0),
-	}, Glow.folder)
-end)
 
 local function palmOf(weave)
 	local side = weave.direction:Cross(UP)
@@ -313,38 +305,20 @@ function weaves.Fire(weave) -- a sheet of flame, swept from right to left
 	end
 end
 
-function weaves.Rock(weave) -- slabs shoot out of the ground, tallest at the far end
-	local flat = (weave.direction * vec(1, 0, 1))
-	flat = if flat.Magnitude > 0.05 then flat.Unit else weave.root.CFrame.LookVector
-	local feet = weave.root.Position - UP * 2.9
-	local far = if weave.hasHit then ((weave.to - feet) * vec(1, 0, 1)).Magnitude else 11
-	local count = 4
-	for index = 1, count do
-		task.delay((index - 1) * 0.022, function()
-			local stone = stones:take()
-			if not stone then
-				return
-			end
-			local share = index / count
-			local height = (1.4 + 4.6 * share ^ 1.6) * (if index == count and not weave.hasHit then 0.75 else 1)
-			local spot = feet + flat * math.max(far * share, 2.6 * index * 0.6)
-			local size = vec(1 + 0.9 * share, height, 1 + 0.7 * share)
-			local lean = CFrame.lookAlong(spot, flat) * CFrame.Angles(math.rad(-24 + 10 * share), math.random() * 0.8 - 0.4, math.rad(math.random(-9, 9)))
-			stone.Color, stone.Size = ROCK.dark:Lerp(ROCK.color, 0.15 + math.random() * 0.3), size
-			WorldFx.chips(CFrame.new(spot + UP * 0.4), vec(1.4, 0.4, 1.4), stone.Color, Enum.Material.Slate, UP * 0.8, 3)
-			Glow.dust(spot, 4, 3, 13, Vector2.new(50, 50))
-			Frames.run(0.62, function(progress)
-				local up = 1 - (1 - math.min(progress / 0.12, 1)) ^ 3
-				local down = math.clamp((progress - 0.62) / 0.38, 0, 1) ^ 2
-				stone.CFrame = lean * CFrame.new(0, height * ((up - down) * 0.95 - 0.5), 0)
-			end, function()
-				stone.CFrame = CFrame.new(0, -200, 0)
-				stones:give(stone)
-			end)
-		end)
+function weaves.Rock(weave) -- the ground breaks open along a line, as far as the first wall
+	local way = weave.direction * vec(1, 0, 1)
+	way = if way.Magnitude > 0.05 then way.Unit else weave.root.CFrame.LookVector
+	local from, info = weave.root.Position, ROCK.weave
+	local walls = RaycastParams.new()
+	walls.FilterType = Enum.RaycastFilterType.Include
+	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris }
+	local wall = Workspace:Raycast(from, way * info.reach, walls)
+	local reach = if wall then math.max(wall.Distance, 4) else info.reach
+	local met = {}
+	for index, mob in Combo.onLine(from, way, reach, info.width) do
+		met[index] = math.max(mob.distance, 2)
 	end
-	Glow.ring(feet + flat * far + UP * 0.4, 5.5, 1, 0.22, ROCK.neon)
-	CameraFx.shakeFrom(feet, 0.22, 60)
+	RockFx.line(from, way, reach, info.speed, met)
 end
 
 function ElementFx.weave(name, weave)
@@ -532,32 +506,8 @@ function casts.Rock(cast)
 	else
 		Sfx.playAt("rockCast", feet, 1)
 	end
-	-- Stones tear loose all around, then close in on the arms as they land. In first
-	-- person they stay small and low, out of the player's face.
 	local goal = if cast.isFirstPerson then cast.direction * vec(2.4, 0, 2.4) - UP * 0.9 else UP * 0.4
-	for index = 1, math.round(9 * math.max(Quality.now.particles, 0.4)) do
-		local stone = stones:take()
-		if not stone then
-			break
-		end
-		local angle = index / 9 * math.pi * 2 + math.random() * 0.5
-		local from = feet + vec(math.cos(angle), 0, math.sin(angle)) * (4 + math.random() * 2.5)
-		local size = (0.5 + math.random() * 0.8) * (if cast.isFirstPerson then 0.55 else 1)
-		local turn = CFrame.Angles(math.random() * 6, math.random() * 6, 0)
-		local height = (2.5 + math.random() * 2.5) * (if cast.isFirstPerson then 0.4 else 1)
-		stone.Color = ROCK.dark:Lerp(ROCK.color, math.random() * 0.4)
-		stone.Size = vec(size, size * 0.8, size * 1.1)
-		Frames.run(tuning.landAt + 0.12, function(progress)
-			local rise = math.min(progress / 0.55, 1)
-			local close = math.clamp((progress - 0.55) / 0.45, 0, 1) ^ 2
-			local at = (from + UP * height * (1 - (1 - rise) ^ 2)):Lerp(root.Position + goal, close)
-			stone.CFrame = CFrame.new(at) * turn * CFrame.Angles(progress * 7, 0, progress * 4)
-			stone.Size = vec(size, size * 0.8, size * 1.1) * (1 - 0.6 * close)
-		end, function()
-			stone.CFrame = CFrame.new(0, -200, 0)
-			stones:give(stone)
-		end)
-	end
+	RockFx.gather(root, goal, tuning.landAt + 0.12, cast.isFirstPerson)
 	task.delay(tuning.landAt, function()
 		if not cast.isAlive() then
 			return
@@ -636,12 +586,10 @@ function dashes.RockDash(root, direction, dash)
 	local started = os.clock()
 	while os.clock() - started < dash.duration and root.Parent do -- throws up the ground as it goes
 		local feet = root.Position - UP * 2.6
-		WorldFx.chips(CFrame.new(feet), vec(2.4, 0.4, 2.4), ROCK.dark:Lerp(ROCK.color, 0.3), Enum.Material.Slate, UP * 0.7 - direction * 0.4, 3)
+		RockFx.debris(feet, UP * 0.6 - direction * 0.4, 3, 0.6, 20)
 		Glow.dust(feet, 4, 3.5, 12, Vector2.new(60, 60))
 		task.wait(0.07)
 	end
-	Glow.ring(root.Position + direction * 1.5, 6, 1, 0.2, ROCK.neon)
-	CameraFx.shakeFrom(root.Position, 0.35, 60)
 	Sfx.playAt("hitRock", root.Position, 0.9)
 end
 
@@ -718,6 +666,7 @@ end
 
 function ElementFx.start()
 	FireFx.start()
+	RockFx.start()
 	local function watch(model)
 		watchBurning(model)
 		watchStunned(model)
