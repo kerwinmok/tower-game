@@ -24,6 +24,11 @@ function Economy.collapse(storeys, level)
 	return storeys * (2 + 0.2 * level), storeys * (8 + 2 * level)
 end
 
+-- For opening the supply cache in the Bastion.
+function Economy.supplies(level)
+	return 60 + 25 * level
+end
+
 --[[
 	The bonus for fighting well: long combos, knocking enemies out without being
 	hurt, and dodging at the last moment.

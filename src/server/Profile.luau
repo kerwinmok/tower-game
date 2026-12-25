@@ -33,6 +33,7 @@ local TEMPLATE = {
 	worn = {}, -- [slot] = item id
 	nextItem = 1,
 	bossesSinceRare = 0,
+	cacheAt = 0, -- when they last opened the supply cache
 	settings = SettingsInfo.defaults(),
 }
 

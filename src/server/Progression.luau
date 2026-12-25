@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
@@ -136,6 +137,7 @@ function Progression.setUp(player)
 	player:SetAttribute("XP", data.xp)
 	player:SetAttribute("Highest", data.highest)
 	player:SetAttribute("Area", 0) -- 0 is the city, otherwise the floor they are on
+	player:SetAttribute("CacheAt", data.cacheAt + Bastion.CACHE_WAIT) -- when the supply cache opens for them
 	refresh(player, true)
 	return true
 end
