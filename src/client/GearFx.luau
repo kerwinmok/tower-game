@@ -36,6 +36,12 @@ local CLOTH = {
 	Scarf = { drag = 0.075, most = 125, speed = 8, damping = 0.42, ripple = 6 },
 }
 
+-- Legs push away any cloth that hangs behind them, or a stride would go right through it.
+local HIP = vec(0, -1, 0) -- where legs turn, from the middle of the torso
+local BEHIND = 0.9 -- how far a leg in armor reaches back from its middle
+local BELOW = -0.6 -- cloth is only pushed from its first bone below this height
+local FALL = 240 -- degrees a second at which it drops back
+
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SPARK = "rbxasset://textures/particles/SquareParticle.png"
 
@@ -88,7 +94,7 @@ local function booster(leg, color)
 	})
 end
 
-local function chainsOf(part, chains)
+local function chainsOf(part, chains, torso)
 	local style = CLOTH[string.match(part.Name, "_(%a+)$")]
 	if not style then
 		return
@@ -100,7 +106,16 @@ local function chainsOf(part, chains)
 			bone = bone:FindFirstChildOfClass("Bone")
 		end
 		if #bones > 1 then
-			table.insert(chains, { bones = bones, style = style, back = 0, side = 0, backSpeed = 0, sideSpeed = 0, phase = #chains * 1.7 })
+			local chain = { bones = bones, style = style, back = 0, side = 0, backSpeed = 0, sideSpeed = 0, phase = #chains * 1.7, push = 0 }
+			for index, item in bones do
+				local at = torso.CFrame:PointToObjectSpace(item.WorldPosition)
+				if at.Y < BELOW and index < #bones then
+					chain.hip, chain.x = index, at.X
+					chain.length = (bones[#bones].WorldPosition - item.WorldPosition).Magnitude
+					break
+				end
+			end
+			table.insert(chains, chain)
 		end
 	end
 end
@@ -122,12 +137,15 @@ local function build(folder, gear)
 		return
 	end
 	gear.body = body
+	gear.legs = { { part = body:FindFirstChild("Left Leg"), x = -0.5 }, { part = body:FindFirstChild("Right Leg"), x = 0.5 } }
 	gear.isMine = body == Players.LocalPlayer.Character
 	gear.last = torso.CFrame
+	local trim = ArmorStyles.trim(folder:GetAttribute("Element"))
+	gear.trim = trim
 	for _, part in folder:GetChildren() do
 		local _, slot, _, kind = string.match(part.Name, "^(%a+)_(%a+)_(%a+)_(%a+)$")
 		local joint = part:FindFirstChild("GearJoint")
-		chainsOf(part, gear.chains)
+		chainsOf(part, gear.chains, torso)
 		if kind == "Turbine" then
 			table.insert(gear.turbines, joint)
 		elseif kind == "Piston" then
@@ -138,8 +156,6 @@ local function build(folder, gear)
 	end
 	local spots = { Hat = { "Head", vec(0, 0.5, 0.2) }, Body = { "Torso", vec(0, 0, 0.6) }, Gloves = { "Right Arm", vec(0, -0.8, 0) }, Legs = { "Left Leg", vec(0, -0.4, 0) } }
 	for slot, spot in spots do
-	local trim = ArmorStyles.trim(folder:GetAttribute("Element"))
-	gear.trim = trim
 		local limb = body:FindFirstChild(spot[1])
 		if limb and (folder:GetAttribute(slot .. "Rarity") or 0) >= EPIC then
 			table.insert(gear.emitters, motes(limb, spot[2], trim))
@@ -161,11 +177,28 @@ end
 
 -- Moving --------------------------------------------------------------------------
 
+-- How far back cloth has to hang from the hip, in degrees, for its end to stay behind
+-- both legs. A leg on the other side of the body counts for less.
+local function behindLegs(chain, gear, place)
+	local from = place:PointToObjectSpace(chain.bones[chain.hip].TransformedWorldCFrame.Position) - HIP
+	local most = 0
+	for _, leg in gear.legs do
+		if leg.part then
+			local turn = place:ToObjectSpace(leg.part.CFrame)
+			local down, back = -turn.UpVector, -turn.LookVector
+			local missing = BEHIND - (from.Y * back.Y + from.Z * back.Z)
+			local angle = math.atan2(down.Z, -down.Y) + math.asin(math.clamp(missing / chain.length, -1, 1))
+			most = math.max(most, math.deg(angle) * math.clamp(1.7 - math.abs(chain.x - leg.x), 0, 1))
+		end
+	end
+	return math.min(most, 110)
+end
+
 --[[
 	Cloth hangs along gravity and is pushed the other way by the wind. Both are
 	seen from the chest, so it also hangs right on a body that leans or spins.
 ]]
-local function swing(chain, pull, dt, now, gust)
+local function swing(chain, pull, dt, now, gust, legs)
 	local style = chain.style
 	local back = math.clamp(math.deg(math.atan2(pull.Z, math.max(-pull.Y, 0.05))), 3, style.most)
 	local side = math.clamp(math.deg(math.atan2(pull.X, math.max(-pull.Y, 0.3))), -45, 45)
@@ -177,11 +210,17 @@ local function swing(chain, pull, dt, now, gust)
 
 	local count = #chain.bones
 	local ripple = style.ripple * (0.45 + gust * 2.2)
+	local rest = 0.5 / (count - 1)
+	if chain.hip then
+		local hangs = chain.back * (0.5 + rest * (chain.hip - 1))
+		chain.push = math.max(legs - hangs, chain.push - FALL * dt, 0)
+	end
 	for index, bone in chain.bones do
 		-- Most of the bend is near the top; the end trails behind with a wave.
-		local share = if index == 1 then 0.5 else 0.5 / (count - 1)
+		local share = if index == 1 then 0.5 else rest
 		local wave = math.sin(now * (2.2 + gust * 7) - index * 0.95 + chain.phase) * ripple * index / count
-		bone.Transform = CFrame.Angles(-math.rad(chain.back * share + wave), 0, -math.rad(chain.side * share + wave * 0.4))
+		local push = if index == chain.hip then chain.push else 0
+		bone.Transform = CFrame.Angles(-math.rad(chain.back * share + wave + push), 0, -math.rad(chain.side * share + wave * 0.4))
 	end
 end
 
@@ -218,7 +257,7 @@ local function move(gear, dt, now)
 
 	for _, chain in gear.chains do
 		local wind = place:VectorToObjectSpace(-travelled) * chain.style.drag
-		swing(chain, place:VectorToObjectSpace(-Vector3.yAxis) + wind + vec(spin * 0.06, 0, 0), dt, now, gust)
+		swing(chain, place:VectorToObjectSpace(-Vector3.yAxis) + wind + vec(spin * 0.06, 0, 0), dt, now, gust, if chain.hip then behindLegs(chain, gear, place) else 0)
 	end
 
 	local animator = Bodies.of(gear.body)
