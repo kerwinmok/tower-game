@@ -21,7 +21,7 @@ return {
 	Element = { energy = 30, cooldown = 6, perSecond = 3, burst = 3 }, -- so does the move of each element
 	Slam = { energy = 35, cooldown = 6, perSecond = 2, burst = 3, unlock = "Slam", ranked = "Slam" },
 	SlamLand = { energy = 0, cooldown = 0, perSecond = 2, burst = 3 },
-	ThousandCuts = { energy = 0, isUltimate = true, cooldown = 60, perSecond = 1, burst = 2, weapon = "Katana", draws = 4.6, unlock = "ThousandCuts", ranked = "ThousandCuts" },
+	ThousandCuts = { energy = 0, isUltimate = true, cooldown = 60, perSecond = 1, burst = 2, weapon = "Katana", draws = 5.4, unlock = "ThousandCuts", ranked = "ThousandCuts" },
 	WorldEnder = { energy = 0, isUltimate = true, cooldown = 90, perSecond = 1, burst = 2, weapon = "Katana", draws = 4.7, unlock = "WorldEnder", ranked = "WorldEnder" },
 
 	RingStrike = { energy = 0, cooldown = 0, perSecond = 9, burst = 6, weapon = "Rings", form = false, unlock = "Rings" },
