@@ -353,19 +353,31 @@ end
 local balls = Pool.new(12, function()
 	local ball = create("Part", {
 		Name = "Fireball", Shape = Enum.PartType.Ball, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
-		Material = Enum.Material.Neon, Color = FIRE.pale, Size = Vector3.one * 1.5, Transparency = 1, CFrame = CFrame.new(0, -200, 0),
+		Material = Enum.Material.Neon, Color = rgb(255, 192, 112), Size = Vector3.one * 1.5, Transparency = 1, CFrame = CFrame.new(0, -200, 0),
 	}, Glow.folder)
-	local fire = flame({ Size = NumberSequence.new(2.9, 0.3), Lifetime = NumberRange.new(0.16, 0.36), Rate = 90, Speed = NumberRange.new(0, 3), SpreadAngle = Vector2.new(180, 180) }, ball)
-	local sparks = embers({ Rate = 40, Speed = NumberRange.new(1, 6), SpreadAngle = Vector2.new(180, 180) }, ball)
+	local sparks = embers({ Rate = 24, Speed = NumberRange.new(1, 6), SpreadAngle = Vector2.new(180, 180) }, ball)
 	local light = create("PointLight", { Color = FIRE.color, Range = 22, Brightness = 5, Enabled = false }, ball)
-	return { ball = ball, fire = fire, sparks = sparks, light = light }
+	local item = { ball = ball, tail = FireFx.tail(ball, 1), sparks = sparks, light = light, way = Vector3.zAxis }
+	item.flames = { -- they start all around the front of it and are swept back
+		Enabled = false, part = ball, count = 13, seconds = { 0.16, 0.32 }, long = { 3.2, 6.4 }, wide = { 1.3, 2.2 }, flecks = 0.4,
+		spot = function()
+			local angle, back = math.random() * math.pi * 2, math.random()
+			local out = CFrame.lookAlong(Vector3.zero, item.way):VectorToWorldSpace(vec(math.cos(angle), math.sin(angle), 0))
+			return out * (0.45 + 0.4 * back) + item.way * (0.9 - 1.7 * back), out * (0.75 - 0.35 * back) - item.way
+		end,
+	}
+	return item
 end)
+
+local CLEAR = 11 -- studs from your own eyes at which a fireball catches fire
 
 local flying = {} -- [player] = { [shot] = the flight of that ball }
 
 local function hideBall(item)
-	item.ball.Transparency, item.fire.Enabled, item.sparks.Enabled, item.light.Enabled = 1, false, false, false
-	task.delay(0.4, function()
+	item.ball.Transparency, item.sparks.Enabled, item.light.Enabled = 1, false, false
+	FireFx.setTail(item.tail, false)
+	Tongues.stop(item.flames)
+	task.delay(0.45, function()
 		item.ball.CFrame = CFrame.new(0, -200, 0)
 		balls:give(item)
 	end)
@@ -386,11 +398,11 @@ local function fly(cast, shot, direction)
 	local hand = (if side.Magnitude > 0.05 then side.Unit else Vector3.xAxis) * (if cast.isLeft then -1.1 else 1.1) - UP * 0.7
 	local last, ended = start, nil
 	if item then
+		item.way = direction
 		item.ball.CFrame = CFrame.new(start + hand + direction * 2)
 		item.ball.Transparency = 0
-		item.fire.Rate = 90 * Quality.now.particles
-		item.sparks.Rate = 40 * Quality.now.particles
-		item.fire.Enabled, item.sparks.Enabled, item.light.Enabled = true, true, Quality.now.lights > 0
+		item.sparks.Rate = 24 * Quality.now.particles
+		item.sparks.Enabled, item.light.Enabled = true, Quality.now.lights > 0
 	end
 	local seconds = tuning.range / tuning.speed
 	local flight
@@ -409,7 +421,14 @@ local function fly(cast, shot, direction)
 		last = now
 		if item then -- leaves from the hand and eases onto the line
 			item.ball.CFrame = CFrame.new(now + hand * math.max(1 - distance / 22, 0))
-			item.ball.Size = Vector3.one * (1.3 + math.random() * 0.5)
+			local grown = if cast.isFirstPerson then math.clamp(distance / CLEAR, 0.22, 1) else 1
+			item.ball.Size = Vector3.one * (1.2 + math.random() * 0.4) * grown
+			FireFx.sway(item.tail, item.ball.Position, direction)
+			if not item.tail.isOn and distance > (if cast.isFirstPerson then CLEAR else 2) then -- it would hide the view any nearer
+				FireFx.setTail(item.tail, true)
+				Tongues.burn(item.flames)
+				item.flames.Enabled = true
+			end
 			item.light.Brightness = 4 + 2.5 * math.random()
 		end
 	end, function()
