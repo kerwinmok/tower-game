@@ -13,8 +13,10 @@ for _, name in { "Map", "Debris", "Mobs", "Barriers" } do
 end
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
+local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local TestStages = require(ReplicatedStorage.Shared.TestStages)
 local Client = script.Parent
 local Abilities = require(Client.Abilities)
@@ -28,6 +30,8 @@ local Crosshair = require(Client.Crosshair)
 local Dash = require(Client.Dash)
 local Data = require(Client.Data)
 local Drops = require(Client.Drops)
+local Element = require(Client.Element)
+local ElementFx = require(Client.ElementFx)
 local Fists = require(Client.Fists)
 local FloorChooser = require(Client.FloorChooser)
 local Frames = require(Client.Frames)
@@ -68,6 +72,7 @@ CameraFx.start()
 View.start()
 Actor.start()
 GearFx.start()
+ElementFx.start()
 ImpactFrames.start()
 Mood.start()
 Hud.build()
@@ -78,12 +83,14 @@ Fists.start()
 Hud.start()
 Menu.start()
 Menu.addPage("Shop", "Shop", require(Client.pages.ShopPage))
+Menu.addPage("Element", "Element", require(Client.pages.ElementPage))
 Menu.addPage("Gear", "Gear", require(Client.pages.GearPage))
 Menu.addPage("Stats", "Stats", require(Client.pages.StatsPage))
 Menu.addPage("Settings", "Settings", require(Client.pages.SettingsPage))
 Data.onChange(Menu.refresh)
-for _, name in { "Shards", "MasteryMovement", "MasteryFist", "MasteryKatana" } do
-	player:GetAttributeChangedSignal(name):Connect(Menu.refresh)
+player:GetAttributeChangedSignal("Shards"):Connect(Menu.refresh)
+for _, track in Mastery.ORDER do
+	player:GetAttributeChangedSignal("Mastery" .. track):Connect(Menu.refresh)
 end
 FloorChooser.start()
 Music.start()
@@ -119,6 +126,12 @@ actions.NextDash.Pressed:Connect(function()
 	local dash = Dash.next()
 	if dash then
 		Hud.toast("Dash: " .. dash, Ui.BLUE)
+	end
+end)
+actions.Element.Pressed:Connect(Element.use)
+actions.NextElement.Pressed:Connect(function()
+	if not Element.next() then
+		Hud.toast("Awaken another element in the menu first", Ui.ORANGE)
 	end
 end)
 actions.Skill1.Pressed:Connect(Slam.use)
@@ -180,6 +193,19 @@ Data.onChange(function()
 	end
 end)
 
+-- A new player finds out which element they were born with.
+task.spawn(function()
+	while not Data.settings do
+		task.wait(0.1)
+	end
+	if player:GetAttribute("JustBorn") then
+		task.wait(1.2)
+		local element = Elements.of(Data.innate)
+		Hud.banner("BORN WITH " .. string.upper(element.name), string.format("%s   Press %s to use it", element.traits[1], Keybinds.label("Element")), element.color, true)
+		Sfx.play("imbue" .. element.name, 1)
+	end
+end)
+
 -- Messages from the server ----------------------------------------------------------
 
 local function isMine(model)
@@ -223,21 +249,34 @@ local handlers = {
 	end,
 
 	-- Abilities
-	punch = function(who, name)
-		if who ~= player then -- our own already played when we pressed the key
-			Bodies.play(who.Character, name)
+	punch = function(who, name, pace)
+		local root = rootOf(who.Character)
+		if who ~= player and root then -- our own already played when we pressed the key
+			Bodies.play(who.Character, name, pace)
+			ElementFx.swing(who, 0.2 / pace)
+			ElementFx.punch(root.Position + Vector3.yAxis, root.CFrame.LookVector, 8, ElementFx.of(who), name == "Haymaker")
+			Sfx.playAt("swing", root.Position, 0.7)
 		end
+	end,
+	element = Element.seen,
+	burst = function(name, position, radius, who, shot)
+		if who == player then
+			return -- our own fireball already burst on this screen
+		elseif who then
+			ElementFx.landed(who, shot)
+		end
+		ElementFx.burst(name, position, radius)
 	end,
 	dash = Dash.seen,
 	leap = function(who, position)
-		WorldFx.leap(position)
+		WorldFx.leap(position, ElementFx.of(who).color)
 		if who ~= player then
 			Bodies.play(who.Character, "Leap")
 		end
 	end,
 	slam = function(who, position, radius)
 		if who ~= player then -- false for the second shockwave of an evolved slam
-			WorldFx.slam(position, radius)
+			WorldFx.slam(position, radius, ElementFx.of(who or player).color)
 			if who then
 				Bodies.play(who.Character, "Land")
 			end
@@ -251,9 +290,12 @@ local handlers = {
 	smash = function(position, radius)
 		WorldFx.slam(position, radius, rgb(255, 90, 60))
 	end,
-	hurt = function(model, damage, knock, isCrit, by)
+	hurt = function(model, damage, knock, isCrit, by, isBurn)
 		local body, root = Bodies.of(model), rootOf(model)
 		if not root then
+			return
+		elseif isBurn then
+			Glow.number(root.Position + Vector3.yAxis * 1.5, tostring(math.ceil(damage)), Elements.list.Fire.color, if by == player then 15 else 11)
 			return
 		end
 		if body and knock and knock.Magnitude > 1 then
@@ -326,8 +368,10 @@ local handlers = {
 	bought = function(id, rank)
 		Data.owned[id] = rank -- the full list may arrive a moment later
 		Hud.bought(id, rank)
-		Sfx.play("burst", 0.6)
-		if rank == 1 and Catalog.list[id].dash then
+		Sfx.play("bought", 0.8)
+		if id == Catalog.list[id].element and rank == 1 then
+			Element.imbue(id)
+		elseif rank == 1 and Catalog.list[id].dash then
 			Data.ask("dash", id)
 		elseif rank == 1 and id == "Katana" then
 			hold("Katana")
