@@ -1,6 +1,6 @@
 --[[
-	What the elements look and sound like: every hit, the move and the dash of
-	each one, trails on fists, and flames on whatever is burning.
+	What the elements look and sound like: every hit, the blast, the move and the
+	dash of each one, trails on fists, and what burning and stunned enemies show.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local CameraFx = require(script.Parent.CameraFx)
+local FireFx = require(script.Parent.FireFx)
 local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
 local Pool = require(script.Parent.Pool)
@@ -22,9 +23,11 @@ local create = require(script.Parent.Create)
 local rgb, vec = Color3.fromRGB, Vector3.new
 local LIGHT, FIRE, ROCK = Elements.list.Light, Elements.list.Fire, Elements.list.Rock
 local UP = Vector3.yAxis
+local BLACK = rgb(8, 6, 12)
 local FLAME = "rbxasset://textures/particles/fire_main.dds"
+local EMBER = "rbxasset://textures/particles/SquareParticle.png"
 local FLAME_COLORS = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, rgb(255, 200, 96)), ColorSequenceKeypoint.new(0.3, rgb(255, 104, 22)), ColorSequenceKeypoint.new(1, rgb(120, 20, 6)),
+	ColorSequenceKeypoint.new(0, rgb(255, 232, 150)), ColorSequenceKeypoint.new(0.3, rgb(255, 170, 66)), ColorSequenceKeypoint.new(1, rgb(226, 66, 40)),
 })
 local FLAME_FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) })
 
@@ -40,8 +43,21 @@ end
 
 local function flame(properties, parent)
 	local emitter = create("ParticleEmitter", {
-		Texture = FLAME, LightEmission = 0.8, LightInfluence = 0, Brightness = 1.5, Color = FLAME_COLORS, Transparency = FLAME_FADE,
+		Texture = FLAME, LightEmission = 0.9, LightInfluence = 0, Brightness = 2.2, Color = FLAME_COLORS, Transparency = FLAME_FADE,
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-160, 160), Enabled = false,
+	}, nil)
+	for name, value in properties do
+		emitter[name] = value
+	end
+	emitter.Parent = parent
+	return emitter
+end
+
+-- Sparks that rise off something burning.
+local function embers(properties, parent)
+	local emitter = create("ParticleEmitter", {
+		Texture = EMBER, LightEmission = 1, LightInfluence = 0, Brightness = 4, Color = ColorSequence.new(FIRE.pale, FIRE.color), Size = NumberSequence.new(0.14, 0),
+		Lifetime = NumberRange.new(0.5, 1.1), Acceleration = vec(0, 9, 0), Drag = 2, SpreadAngle = Vector2.new(40, 40), Rotation = NumberRange.new(0, 360), Enabled = false,
 	}, nil)
 	for name, value in properties do
 		emitter[name] = value
@@ -63,15 +79,15 @@ function hits.Light(position, isHeavy)
 end
 
 function hits.Fire(position, isHeavy)
-	Glow.flames(position, if isHeavy then 20 else 8, if isHeavy then 3.4 else 1.9, if isHeavy then 20 else 11)
-	Glow.sparks(position, FIRE.color, if isHeavy then 18 else 7)
-	Glow.flash(position, FIRE.color, if isHeavy then 22 else 13, 3.5, 0.22)
+	FireFx.flames(position, if isHeavy then 20 else 8, if isHeavy then 3.4 else 1.9, if isHeavy then 20 else 11)
+	Glow.sparks(position, FIRE.pale, if isHeavy then 14 else 6)
+	FireFx.light(position, if isHeavy then 22 else 13, 3.5, 0.2)
 end
 
 function hits.Rock(position, isHeavy, direction)
 	WorldFx.chips(CFrame.new(position), Vector3.one * 1.8, ROCK.dark:Lerp(ROCK.color, 0.35), Enum.Material.Slate, -direction * 0.6, if isHeavy then 9 else 4)
 	Glow.dust(position, if isHeavy then 10 else 4, if isHeavy then 5 else 2.6, 11)
-	Glow.ring(position, if isHeavy then 9 else 4.5, if isHeavy then 1.2 else 0.7, 0.2, ROCK.neon)
+	Glow.halo(position, if isHeavy then 7 else 3.6, if isHeavy then 0.8 else 0.4, 0.2, ROCK.neon)
 end
 
 -- A hit that landed. element is one from Elements.list, or Elements.none.
@@ -93,7 +109,7 @@ end
 
 function swings.Fire(from, direction, reach, isHeavy) -- a tongue of flame, as far as the punch goes
 	for step = 1, 3 do
-		Glow.flames(from + direction * reach * (0.34 + 0.22 * step), if isHeavy then 7 else 3, (if isHeavy then 1.5 else 0.8) + step * 0.35, 5)
+		FireFx.flames(from + direction * reach * (0.34 + 0.22 * step), if isHeavy then 7 else 3, (if isHeavy then 1.5 else 0.8) + step * 0.35, 5)
 	end
 end
 
@@ -179,15 +195,10 @@ function bursts.Light(position, radius, shown)
 end
 
 function bursts.Fire(position, radius, shown)
-	Glow.flames(position, 28 * shown, radius * 0.6, radius * 3.4)
-	Glow.flames(position + UP, 12 * shown, radius * 0.4, radius * 2, Vector2.new(50, 50))
-	Glow.sparks(position, FIRE.pale, 34)
-	Glow.ring(position, radius * 1.15, 1.8 * shown, 0.28, FIRE.neon)
-	Glow.ring(position, radius * 0.7, 0.8 * shown, 0.2, FIRE.pale)
-	Glow.dust(position, 9 * shown, radius * 0.7, 18)
-	Glow.flash(position, FIRE.color, radius * 4, 7 * shown, 0.4)
-	Sfx.playAt("fireBurst", position, 1)
-	CameraFx.shakeFrom(position, 0.55, 110)
+	FireFx.burst(position, radius, shown)
+	Glow.dust(position, 5 * shown, radius * 0.6, 16)
+	Sfx.playAt("fireBurst", position, math.min(0.5 + radius * 0.06, 1))
+	CameraFx.shakeFrom(position, math.min(radius * 0.06, 0.55), 110)
 end
 
 function bursts.Rock(position, radius, shown)
@@ -204,9 +215,156 @@ function bursts.Rock(position, radius, shown)
 	CameraFx.shakeFrom(position, 0.75, 110)
 end
 
+-- A lick of flame off something flying past.
+function ElementFx.lick(position, isBig)
+	FireFx.flames(position, if isBig then 4 else 2, if isBig then 1.5 else 0.9, 3)
+end
+
 function ElementFx.burst(name, position, radius)
 	local distance = (Workspace.CurrentCamera.CFrame.Position - position).Magnitude
 	bursts[name](position, radius, math.clamp((distance - 5) / (radius * 1.3), 0.12, 1))
+end
+
+-- Blasts ----------------------------------------------------------------------------
+
+--[[
+	An ability came straight out of a chain of hits: forks of black lightning with a
+	bright edge, and more of everything the longer the chain was.
+]]
+function ElementFx.chained(position, element, hits)
+	if hits == 0 then
+		return
+	end
+	for _ = 1, hits + 1 do
+		local at, way = position, around(2).Unit
+		for _ = 1, 2 do
+			local along = (way + around(1.5)).Unit * (1.3 + math.random() * 1.6)
+			Glow.streak(at + along / 2, along, along.Magnitude, 0.17, 0.05, element.neon)
+			Glow.streak(at + along / 2, along, along.Magnitude * 1.05, 0.08, 0.09, BLACK)
+			at += along
+		end
+	end
+	Glow.ring(position - UP * 2.5, 3 + 2 * hits, 0.3 + 0.2 * hits, 0.24, element.neon) -- over the ground
+	Sfx.playAt("chained", position, 0.3 + 0.25 * hits, 0.9 + 0.07 * hits)
+	if hits >= 3 then
+		CameraFx.shakeFrom(position, 0.3, 50)
+		Glow.flash(position, element.color, 26, 5, 0.16)
+	end
+end
+
+local stones = Pool.new(26, function()
+	return create("Part", {
+		Name = "Stone", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+		Material = Enum.Material.Slate, CFrame = CFrame.new(0, -200, 0),
+	}, Glow.folder)
+end)
+
+local function palmOf(weave)
+	local side = weave.direction:Cross(UP)
+	return weave.origin + weave.direction * 1.8 - UP * 0.55 - (if side.Magnitude > 0.05 then side.Unit else Vector3.xAxis) * 0.4
+end
+
+--[[
+	Each gets a weave: player, isMine, isFirstPerson, root, origin, direction, to (where
+	it ends), delay, hasHit, and chained (how many hits it came out of).
+]]
+local weaves = {}
+
+function weaves.Light(weave)
+	local from, to = palmOf(weave), weave.to
+	local beam = to - from
+	local thick = if weave.isFirstPerson then 0.3 else 0.5
+	Glow.streak(from + beam / 2, beam, beam.Magnitude, thick, 0.05, LIGHT.neon)
+	Glow.streak(from + beam / 2, beam, beam.Magnitude, thick * 0.4, 0.08, LIGHT.pale)
+	for index = 1, 3 do -- rings the light goes through, wider and wider
+		Glow.arc(CFrame.lookAlong(from + beam * (0.12 + 0.24 * index), beam) * CFrame.Angles(math.pi / 2, 0, 0), math.pi, 0.3, 0.8 + 0.45 * index, 0.22, 0.14 + 0.03 * index, LIGHT.neon)
+	end
+	Glow.motes(from, LIGHT.pale, 6, 0.4, 14)
+	Glow.motes(to, LIGHT.color, if weave.hasHit then 20 else 8, 0.8, 22)
+	Glow.flash(to, LIGHT.color, 24, 5, 0.16)
+	if weave.hasHit then
+		for index = 1, 6 do
+			local angle = index / 6 * math.pi * 2 + math.random()
+			local way = weave.root.CFrame:VectorToWorldSpace(vec(math.cos(angle), math.sin(angle), -0.3))
+			Glow.streak(to + way * 1.8, way, 2.6, 0.1, 0.03, LIGHT.neon)
+		end
+		Glow.halo(to, 4, 0.35, 0.16, LIGHT.neon)
+	end
+end
+
+function weaves.Fire(weave) -- a sheet of flame, swept from right to left
+	local from = palmOf(weave)
+	for index = -2, 2 do
+		task.delay((index + 2) * 0.012, function()
+			local way = CFrame.Angles(0, math.rad(index * 17), 0) * weave.direction
+			for step = 1, 3 do
+				FireFx.flames(from + way * (1.5 + 3.2 * step), 3 + step, 0.8 + 0.6 * step, 9)
+			end
+			if index % 2 == 0 then
+				Glow.streak(from + way * 5, way, 8, 0.1, 0.02, FIRE.neon)
+			end
+		end)
+	end
+	Glow.sparks(from + weave.direction * 5, FIRE.pale, 16)
+	FireFx.light(from + weave.direction * 5, 26, 5, 0.25)
+	if weave.hasHit then
+		FireFx.flames(weave.to, 16, 3, 16)
+		Glow.halo(weave.to, 4.6, 0.45, 0.2, FIRE.neon)
+	end
+end
+
+function weaves.Rock(weave) -- slabs shoot out of the ground, tallest at the far end
+	local flat = (weave.direction * vec(1, 0, 1))
+	flat = if flat.Magnitude > 0.05 then flat.Unit else weave.root.CFrame.LookVector
+	local feet = weave.root.Position - UP * 2.9
+	local far = if weave.hasHit then ((weave.to - feet) * vec(1, 0, 1)).Magnitude else 11
+	local count = 4
+	for index = 1, count do
+		task.delay((index - 1) * 0.022, function()
+			local stone = stones:take()
+			if not stone then
+				return
+			end
+			local share = index / count
+			local height = (1.4 + 4.6 * share ^ 1.6) * (if index == count and not weave.hasHit then 0.75 else 1)
+			local spot = feet + flat * math.max(far * share, 2.6 * index * 0.6)
+			local size = vec(1 + 0.9 * share, height, 1 + 0.7 * share)
+			local lean = CFrame.lookAlong(spot, flat) * CFrame.Angles(math.rad(-24 + 10 * share), math.random() * 0.8 - 0.4, math.rad(math.random(-9, 9)))
+			stone.Color, stone.Size = ROCK.dark:Lerp(ROCK.color, 0.15 + math.random() * 0.3), size
+			WorldFx.chips(CFrame.new(spot + UP * 0.4), vec(1.4, 0.4, 1.4), stone.Color, Enum.Material.Slate, UP * 0.8, 3)
+			Glow.dust(spot, 4, 3, 13, Vector2.new(50, 50))
+			Frames.run(0.62, function(progress)
+				local up = 1 - (1 - math.min(progress / 0.12, 1)) ^ 3
+				local down = math.clamp((progress - 0.62) / 0.38, 0, 1) ^ 2
+				stone.CFrame = lean * CFrame.new(0, height * ((up - down) * 0.95 - 0.5), 0)
+			end, function()
+				stone.CFrame = CFrame.new(0, -200, 0)
+				stones:give(stone)
+			end)
+		end)
+	end
+	Glow.ring(feet + flat * far + UP * 0.4, 5.5, 1, 0.22, ROCK.neon)
+	CameraFx.shakeFrom(feet, 0.22, 60)
+end
+
+function ElementFx.weave(name, weave)
+	local element = Elements.list[name]
+	if weave.isMine then
+		Sfx.play("weave" .. name, 1, 0.97 + 0.04 * weave.chained)
+	else
+		Sfx.playAt("weave" .. name, weave.origin, 0.9)
+	end
+	task.wait(weave.delay)
+	weaves[name](weave)
+	ElementFx.chained(if weave.hasHit then weave.to else palmOf(weave) + weave.direction * 3, element, weave.chained)
+	if weave.isMine then
+		CameraFx.kick(1.6, 1.4, 1.2)
+		CameraFx.punchZoom(-6 - 2 * weave.chained)
+		CameraFx.shake(0.16 + 0.05 * weave.chained)
+		if weave.hasHit then
+			Sfx.play("hit" .. name, 1)
+		end
+	end
 end
 
 -- Moves -----------------------------------------------------------------------------
@@ -233,7 +391,7 @@ function casts.Light(cast)
 			local from = origin + direction * 3 + spread * 0.3 - above * 0.5
 			local to = origin + direction * tuning.reach * (0.8 + math.random() * 0.2) + spread
 			Glow.streak((from + to) / 2, to - from, (to - from).Magnitude, 0.15, 0.02, if index % 2 == 0 then LIGHT.pale else LIGHT.neon)
-			Glow.ring(to, 2.4, 0.4, 0.12, LIGHT.neon)
+			Glow.halo(to, 2.2, 0.25, 0.12, LIGHT.neon)
 			Glow.motes(to, LIGHT.color, 4, 0.55, 16)
 			if index % 3 == 1 then
 				Glow.flash(to, LIGHT.color, 16, 4, 0.1)
@@ -259,14 +417,15 @@ local balls = Pool.new(12, function()
 		Material = Enum.Material.Neon, Color = FIRE.pale, Size = Vector3.one * 1.5, Transparency = 1, CFrame = CFrame.new(0, -200, 0),
 	}, Glow.folder)
 	local fire = flame({ Size = NumberSequence.new(2.9, 0.3), Lifetime = NumberRange.new(0.16, 0.36), Rate = 90, Speed = NumberRange.new(0, 3), SpreadAngle = Vector2.new(180, 180) }, ball)
+	local sparks = embers({ Rate = 40, Speed = NumberRange.new(1, 6), SpreadAngle = Vector2.new(180, 180) }, ball)
 	local light = create("PointLight", { Color = FIRE.color, Range = 22, Brightness = 5, Enabled = false }, ball)
-	return { ball = ball, fire = fire, light = light }
+	return { ball = ball, fire = fire, sparks = sparks, light = light }
 end)
 
 local flying = {} -- [player] = { [shot] = the flight of that ball }
 
 local function hideBall(item)
-	item.ball.Transparency, item.fire.Enabled, item.light.Enabled = 1, false, false
+	item.ball.Transparency, item.fire.Enabled, item.sparks.Enabled, item.light.Enabled = 1, false, false, false
 	task.delay(0.4, function()
 		item.ball.CFrame = CFrame.new(0, -200, 0)
 		balls:give(item)
@@ -291,7 +450,8 @@ local function fly(cast, shot, direction)
 		item.ball.CFrame = CFrame.new(start + hand + direction * 2)
 		item.ball.Transparency = 0
 		item.fire.Rate = 90 * Quality.now.particles
-		item.fire.Enabled, item.light.Enabled = true, Quality.now.lights > 0
+		item.sparks.Rate = 40 * Quality.now.particles
+		item.fire.Enabled, item.sparks.Enabled, item.light.Enabled = true, true, Quality.now.lights > 0
 	end
 	local seconds = tuning.range / tuning.speed
 	local flight
@@ -311,6 +471,7 @@ local function fly(cast, shot, direction)
 		if item then -- leaves from the hand and eases onto the line
 			item.ball.CFrame = CFrame.new(now + hand * math.max(1 - distance / 22, 0))
 			item.ball.Size = Vector3.one * (1.3 + math.random() * 0.5)
+			item.light.Brightness = 4 + 2.5 * math.random()
 		end
 	end, function()
 		if item then
@@ -339,7 +500,7 @@ function casts.Fire(cast)
 	local tuning = cast.tuning
 	local hand = cast.root.Position + cast.root.CFrame.RightVector * (if cast.isLeft then -1.4 else 1.4) + UP
 	if not cast.isMine or not cast.isFirstPerson then
-		Glow.flames(hand, 12, 1.5, 4) -- gathers in the hand
+		FireFx.flames(hand, 12, 1.5, 4) -- gathers in the hand
 	end
 	Glow.flash(hand, FIRE.color, 16, 4, 0.2)
 	if cast.isMine then
@@ -361,13 +522,6 @@ function casts.Fire(cast)
 		end
 	end)
 end
-
-local stones = Pool.new(20, function()
-	return create("Part", {
-		Name = "Stone", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
-		Material = Enum.Material.Slate, CFrame = CFrame.new(0, -200, 0),
-	}, Glow.folder)
-end)
 
 function casts.Rock(cast)
 	local tuning, root = cast.tuning, cast.root
@@ -434,7 +588,7 @@ local lines = Pool.new(8, function()
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 2.3), NumberSequenceKeypoint.new(1, 0.3) }),
 		Lifetime = NumberRange.new(0.35, 0.75), Speed = NumberRange.new(3, 8), Drag = 1, SpreadAngle = Vector2.new(14, 14),
 	}, part)
-	return { part = part, fire = fire }
+	return { part = part, fire = fire, sparks = embers({ Speed = NumberRange.new(3, 9), SpreadAngle = Vector2.new(18, 18) }, part) }
 end)
 
 -- Flames on the ground along a line.
@@ -446,10 +600,11 @@ local function burnLine(from, to, seconds)
 	item.part.Size = vec(2.4, 0.2, (to - from).Magnitude)
 	item.part.CFrame = CFrame.lookAt((from + to) / 2, to) - UP * 2.8
 	item.fire.Rate = 4.5 * item.part.Size.Z * Quality.now.particles
-	item.fire.Enabled = true
-	Glow.flash((from + to) / 2, FIRE.color, 26, 4, seconds)
+	item.sparks.Rate = 2 * item.part.Size.Z * Quality.now.particles
+	item.fire.Enabled, item.sparks.Enabled = true, true
+	FireFx.light((from + to) / 2, 26, 4, seconds)
 	task.delay(seconds, function()
-		item.fire.Enabled = false
+		item.fire.Enabled, item.sparks.Enabled = false, false
 		task.wait(0.8)
 		lines:give(item)
 	end)
@@ -472,7 +627,7 @@ end
 
 function dashes.FireDash(root, direction, dash)
 	local from = root.Position
-	Glow.flames(from - UP * 1.5, 14, 2.6, 12)
+	FireFx.flames(from - UP * 1.5, 14, 2.6, 12)
 	task.wait(dash.duration)
 	burnLine(from, root.Position, dash.trail.lasts)
 end
@@ -500,7 +655,7 @@ end
 -- Burning -----------------------------------------------------------------------------
 
 local function watchBurning(model)
-	local fire
+	local fire, sparks
 	local function refresh()
 		local isBurning = model:GetAttribute("Burning") == true
 		if isBurning and not fire then
@@ -513,20 +668,63 @@ local function watchBurning(model)
 				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6 * size), NumberSequenceKeypoint.new(0.3, 1.25 * size), NumberSequenceKeypoint.new(1, 0.2 * size) }),
 				Lifetime = NumberRange.new(0.3, 0.6), Rate = 24, Speed = NumberRange.new(2, 6), SpreadAngle = Vector2.new(25, 25), Drag = 1,
 			}, torso)
+			sparks = embers({ Speed = NumberRange.new(2, 7) }, torso)
 		end
 		if fire then
-			fire.Rate = 24 * Quality.now.particles
-			fire.Enabled = isBurning
+			fire.Rate, sparks.Rate = 20 * Quality.now.particles, 10 * Quality.now.particles
+			fire.Enabled, sparks.Enabled = isBurning, isBurning
 		end
 	end
 	model:GetAttributeChangedSignal("Burning"):Connect(refresh)
 	refresh()
 end
 
+-- Stunned ----------------------------------------------------------------------------
+
+-- Three stars go round the head of an enemy for as long as it is stunned.
+local function watchStunned(model)
+	local isTurning = false
+	local function left()
+		return (model:GetAttribute("Stunned") or 0) - Workspace:GetServerTimeNow()
+	end
+	model:GetAttributeChangedSignal("Stunned"):Connect(function()
+		local head = model:FindFirstChild("Head")
+		if isTurning or not head or left() <= 0 then
+			return
+		end
+		isTurning = true
+		local color = LIGHT.neon
+		local size = model:GetScale()
+		local stars = {}
+		for index = 1, 3 do
+			stars[index] = Glow.part(color)
+		end
+		local started = os.clock()
+		while left() > 0 and head.Parent and #stars > 0 do
+			local time = os.clock() - started
+			for index, star in stars do
+				local angle = time * 7 + index / 3 * math.pi * 2
+				star.Size = Vector3.one * 0.15 * size * math.min(left() * 6, 1)
+				star.CFrame = CFrame.new(head.Position + vec(math.cos(angle) * 0.95, 1.15 + math.sin(angle * 2) * 0.12, math.sin(angle) * 0.95) * size) * CFrame.Angles(time * 6, time * 5, 0)
+			end
+			task.wait()
+		end
+		for _, star in stars do
+			Glow.give(star)
+		end
+		isTurning = false
+	end)
+end
+
 function ElementFx.start()
-	CollectionService:GetInstanceAddedSignal("Mob"):Connect(watchBurning)
-	for _, model in CollectionService:GetTagged("Mob") do
+	FireFx.start()
+	local function watch(model)
 		watchBurning(model)
+		watchStunned(model)
+	end
+	CollectionService:GetInstanceAddedSignal("Mob"):Connect(watch)
+	for _, model in CollectionService:GetTagged("Mob") do
+		watch(model)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		flying[player] = nil
