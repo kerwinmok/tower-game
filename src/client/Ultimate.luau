@@ -1,5 +1,5 @@
 --[[
-	The two ultimates, as seen on screen. The server does the real cutting to the
+	The ultimates, as seen on screen. The server does the real cutting to the
 	same timing, which is in Config.
 
 	A stunt double (Actor) acts them out for everyone nearby. Whoever uses one
@@ -23,6 +23,7 @@ local Glow = require(script.Parent.Glow)
 local ImpactFrames = require(script.Parent.ImpactFrames)
 local Keybinds = require(script.Parent.Keybinds)
 local Music = require(script.Parent.Music)
+local RingRig = require(script.Parent.RingRig)
 local Settings = require(script.Parent.Settings)
 local Sfx = require(script.Parent.Sfx)
 local View = require(script.Parent.View)
@@ -33,7 +34,8 @@ local FLAT = vec(1, 0, 1)
 local HIPS = 3 -- how high a standing body's middle is
 local NEAR = 280 -- studs; ultimates further away are only seen as effects
 local HOLD_TO_SKIP = 0.3
-local KEYS = { ThousandCuts = "Skill2", WorldEnder = "Ultimate" }
+local KEYS = { ThousandCuts = "Skill2", WorldEnder = "Ultimate", RingFall = "Ultimate" }
+local UNARMED = { RingFall = true } -- done without the katana
 
 local CUT_POSES = { "CutHigh", "CutAcross", "CutRise", "CutBack", "CutThrust" }
 -- Cuts the camera goes close to: the pose, and the side it turns its chest to.
@@ -217,6 +219,48 @@ local function worldEnderShots(ground, lift, actor)
 	}
 end
 
+local function ringFallShots(ground, lift, actor)
+	local tuning = Config.RingFall
+	local ending = tuning.Duration - Cinema.LEAVE
+	local top = lift + HIPS
+	local function body()
+		return actor.root.Position
+	end
+	local function face()
+		return CFrame.new(actor.head.Position) * ground.Rotation
+	end
+	return {
+		{ -- low, circling the other way from the rings
+			start = 0, finish = tuning.LeapAt, ease = "even", fov = { 62, 54 }, roll = { 8, -4 },
+			on = ground * CFrame.new(0, HIPS, 0), orbit = { 222, 158 }, radius = { 10.5, 9 }, height = { -2.3, -1.5 }, lookAt = vec(0, 0.8, 0),
+		},
+		{ -- up they go, and the rings after them
+			start = tuning.LeapAt, finish = tuning.LeapAt + 0.6, ease = "out", fov = { 64, 60 }, roll = { -6, 0 },
+			from = vec(4, 0.6, -10), to = vec(5, top * 0.42, -13), lookAt = body,
+		},
+		{ -- over their shoulder, straight down the column
+			start = tuning.LeapAt + 0.6, finish = tuning.StillAt, ease = "out", fov = { 66, 78 }, roll = { 14, 0 },
+			from = vec(2.4, top + 7, 8), to = vec(1.6, top + 8.5, 7), lookAt = vec(0, top * 0.35, 0),
+		},
+		{ -- the face, and silence
+			start = tuning.StillAt, finish = tuning.DiveAt, ease = "even", fov = { 31, 25 }, roll = { -5, -8 },
+			on = face, from = vec(1.9, -1.2, -5.6), to = vec(1.6, -1, -5.2), lookAt = vec(0, 0, 0),
+		},
+		{ -- lying on the ground, looking up through all six
+			start = tuning.DiveAt, finish = tuning.ImpactAt + 0.05, ease = "even", fov = { 74, 96 }, roll = { 10, -6 },
+			from = vec(1.6, 0.5, -3.4), to = vec(2.2, 0.6, -5), lookAt = body,
+		},
+		{ -- the blow, wide
+			start = tuning.ImpactAt + 0.05, finish = tuning.ReturnAt, ease = "out", fov = { 62, 76 }, roll = { -5, 0 },
+			from = vec(9, 2.4, -13), to = vec(13, 6.5, -22), lookAt = vec(0, 3, 0),
+		},
+		{ -- standing in the crater as each ring comes back
+			start = tuning.ReturnAt, finish = ending, ease = "out", fov = { 54, 46 }, roll = { 4, 0 },
+			from = vec(-3.4, 0.7, -9), to = vec(-2.4, 1.1, -7.8), lookAt = vec(0, 3, 0),
+		},
+	}
+end
+
 -- Choreography ------------------------------------------------------------------------
 
 -- at(time, fn) only runs fn if the ultimate is still going by then.
@@ -335,6 +379,74 @@ function scenes.WorldEnder(stage, at)
 	return worldEnderShots(ground, lift, actor)
 end
 
+function scenes.RingFall(stage, at)
+	local tuning, actor, color = Config.RingFall, stage.actor, stage.color
+	local radius = if stage.isEvolved then tuning.Evolved.Radius else tuning.Radius
+	local ground = groundFrame(stage.root, stage.direction)
+	local lift = roomAbove(ground, tuning.Lift)
+	local feet = ground.Position + vec(0, 0.3, 0)
+	RingRig.play(stage.root.Parent, {
+		path = "fall", lasts = tuning.Duration, ground = ground, lift = lift,
+		onHome = function(number, position) -- each a note higher than the last
+			Sfx.playAt("ringHome", position, 1.4, 0.8 + 0.07 * number)
+			Glow.halo(position, 1.8, 0.14, 0.18, color)
+		end,
+	})
+	if stage.sees then
+		ImpactFrames.dim(tuning.ImpactAt)
+	end
+	Sfx.playAt("ringRise", ground.Position, 1.3)
+	Glow.dust(ground.Position, 10, 4, 14, Vector2.new(80, 80))
+	at(0.45, function()
+		Glow.ring(feet, 9, 0.7, 0.35, color)
+		Sfx.playAt("ringSpin", ground.Position, 1.2)
+	end)
+	at(tuning.LeapAt, function()
+		WorldFx.leap(ground.Position, color)
+		Sfx.playAt("vanish", ground.Position, 1.2)
+		if actor then
+			Glow.ghost(actor.model, color, 0.5)
+		end
+	end)
+	at(tuning.LeapAt + 0.35, function()
+		Sfx.playAt("ringOrbit", ground.Position + vec(0, lift, 0), 0.8)
+	end)
+	at(tuning.DiveAt, function()
+		Sfx.playAt("ringDive", ground.Position, 1.4)
+		if actor then
+			Glow.ghost(actor.model, color, 0.4)
+		end
+	end)
+	for index = 1, 6 do -- through one ring after another
+		at(tuning.DiveAt + (tuning.ImpactAt - tuning.DiveAt) * index / 7, function()
+			Glow.ring(ground.Position + vec(0, (lift + HIPS) * (1 - (index / 7) ^ 2), 0), 9 + index * 1.4, 0.8, 0.3, color)
+		end)
+	end
+	at(tuning.ImpactAt, function()
+		WorldFx.slam(ground.Position, radius, color)
+		Sfx.playAt("ringFall", ground.Position, 1.5)
+		Glow.shards(ground.Position + vec(0, 1, 0), 26)
+		Glow.streak(ground.Position + vec(0, 26, 0), Vector3.yAxis, 54, 1.6, 0.1, color)
+		for index = 1, 3 do
+			task.delay(index * 0.07, Glow.ring, feet + vec(0, index * 1.6, 0), radius * (0.3 + 0.16 * index), 1.4, 0.4, color)
+		end
+	end)
+	if not actor then
+		return nil
+	end
+
+	actor:moveTo(ground * CFrame.new(0, HIPS, 0))
+	actor:play("RingFall", false, lift, roomBehind(ground, lift))
+	at(tuning.StillAt + 0.32, function()
+		glint(actor.head.Position + ground.LookVector * 0.75 + vec(0, 0.18, 0), ground)
+		Sfx.playAt("glint", actor.head.Position, 1)
+	end)
+	at(tuning.ImpactAt + 0.03, function()
+		actor:freeze(0.14)
+	end)
+	return ringFallShots(ground, lift, actor)
+end
+
 -- What only the person using it sees and feels.
 local personal = {}
 
@@ -383,6 +495,26 @@ function personal.WorldEnder(at)
 	end)
 end
 
+function personal.RingFall(at)
+	local tuning = Config.RingFall
+	at(tuning.LeapAt, function()
+		CameraFx.kick(3, 0, 0)
+	end)
+	at(tuning.StillAt, function()
+		Music.hush(tuning.DiveAt - tuning.StillAt)
+	end)
+	at(tuning.DiveAt, function()
+		if not Cinema.isPlaying() then
+			CameraFx.kick(-5, 0, 3)
+			CameraFx.punchZoom(20)
+		end
+	end)
+	at(tuning.ImpactAt, function()
+		ImpactFrames.play(-1, {}, 1.6)
+		CameraFx.shake(1)
+	end)
+end
+
 -- Using one ---------------------------------------------------------------------------
 
 -- Pressing the key again during the shots, and holding it, goes back to the
@@ -421,6 +553,7 @@ function Ultimate.use(name)
 			if action.actor then
 				action.actor:destroy(Bodies.mine())
 			end
+			RingRig.stop(Players.LocalPlayer.Character, "fall")
 			Cinema.stop()
 			ImpactFrames.clear()
 			Music.hush(0)
@@ -454,13 +587,15 @@ function Ultimate.started(player, name, isEvolved, position, direction)
 	end
 
 	-- The real body acts too, for the arms in first person and as a fallback.
-	Bodies.drawSword(character, tuning.Duration)
+	if not UNARMED[name] then
+		Bodies.drawSword(character, tuning.Duration)
+	end
 	Bodies.play(character, name .. "Arms")
 
 	local distance = (Workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude
 	local isFilmed = action ~= nil and Settings.get("cutscenes")
 	local needsDouble = if player == Players.LocalPlayer then action ~= nil and (isFilmed or not View.firstPerson) else distance < NEAR
-	local actor = if needsDouble then Actor.new(character, root.CFrame, tuning.Duration + 0.1) else nil
+	local actor = if needsDouble then Actor.new(character, root.CFrame, tuning.Duration + 0.1, UNARMED[name]) else nil
 	local shots = scenes[name]({
 		root = root, actor = actor, isAlive = isAlive, isEvolved = isEvolved,
 		position = position, direction = direction, color = ElementFx.of(player).color,

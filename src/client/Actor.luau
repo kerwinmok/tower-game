@@ -73,10 +73,10 @@ end
 
 --[[
 	frame is where its HumanoidRootPart starts. It goes away by itself after
-	lasts seconds, or as soon as the real body is knocked out or gone.
-	Returns nil if the body cannot be copied.
+	lasts seconds, or as soon as the real body is knocked out or gone. isUnarmed
+	leaves out the sword. Returns nil if the body cannot be copied.
 ]]
-function Actor.new(character, frame, lasts)
+function Actor.new(character, frame, lasts, isUnarmed)
 	local model = Actor.copy(character)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local animator = root and R6Animator.new(model)
@@ -103,14 +103,16 @@ function Actor.new(character, frame, lasts)
 		began = os.clock(), -- the action it is acting out
 		ends = os.clock() + lasts,
 		frozenUntil = 0,
-		sword = Sword.new(model, false, 1, character),
+		sword = if isUnarmed then nil else Sword.new(model, false, 1, character),
 		hidden = {}, -- parts of the real body
 		silenced = {}, -- its trails and particles
 		parts = {},
 	}, Actor)
 
-	Sword.sheath(model, self.torso, HIP)
-	self:hold("hand")
+	if self.sword then
+		Sword.sheath(model, self.torso, HIP)
+		self:hold("hand")
+	end
 	-- Ultimates darken the world; this keeps dark clothes from going black.
 	create("PointLight", { Brightness = 1.6, Range = 13, Color = Color3.fromRGB(215, 235, 255), Shadows = false },
 		create("Attachment", { Position = vec(-2.5, 2.5, -4.5) }, root))
@@ -131,6 +133,16 @@ function Actor.new(character, frame, lasts)
 	model.Parent = Glow.folder
 	active[self] = true
 	return self
+end
+
+-- The double that is acting for this body right now, if there is one.
+function Actor.of(character)
+	for actor in active do
+		if actor.character == character then
+			return actor
+		end
+	end
+	return nil
 end
 
 --[[
