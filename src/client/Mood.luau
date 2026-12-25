@@ -5,9 +5,13 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Floors = require(game:GetService("ReplicatedStorage").Shared.Floors)
+local Air = require(script.Parent.Air)
 local create = require(script.Parent.Create)
 
 local Mood = {}
+
+local LATITUDE, SOFTNESS = 38, 0.15 -- where the sun passes, and how soft its shadows are
+local NO_WARMTH = Color3.new()
 
 local tint
 
@@ -22,13 +26,28 @@ local function apply(duration)
 		OutdoorAmbient = mood.outdoor,
 		EnvironmentDiffuseScale = mood.bounce,
 		EnvironmentSpecularScale = mood.shine,
+		ColorShift_Top = mood.warmth or NO_WARMTH,
 	}):Play()
-	TweenService:Create(Lighting.Atmosphere, info, { Density = mood.density, Haze = mood.haze, Color = mood.air, Decay = mood.air }):Play()
+	TweenService:Create(Lighting.Atmosphere, info, {
+		Density = mood.density,
+		Offset = mood.offset or 0,
+		Haze = mood.haze,
+		Glare = mood.glare or 0,
+		Color = mood.air,
+		Decay = mood.decay or mood.air,
+	}):Play()
+	TweenService:Create(Lighting.Bloom, info, { Intensity = mood.bloom }):Play()
+	Lighting.SunRays.Intensity = mood.rays or 0
+	Air.show(mood, floor == nil)
 	TweenService:Create(tint, info, { TintColor = mood.tint, Contrast = mood.contrast, Saturation = mood.saturation }):Play()
 end
 
 function Mood.start()
 	tint = create("ColorCorrectionEffect", { Name = "Mood" }, Lighting)
+	Lighting.GeographicLatitude, Lighting.ShadowSoftness = LATITUDE, SOFTNESS
+	Lighting.Bloom.Size, Lighting.Bloom.Threshold = 34, 1.3
+	Lighting.SunRays.Spread = 0.85
+	Air.start()
 	apply(0)
 	Players.LocalPlayer:GetAttributeChangedSignal("Area"):Connect(function()
 		apply(0.6)
