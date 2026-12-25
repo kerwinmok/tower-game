@@ -49,34 +49,39 @@ end
 Floors.cityMood = {
 	clock = 14.6, brightness = 3, ambient = rgb(70, 64, 66), outdoor = rgb(128, 118, 118),
 	density = 0.28, haze = 1.4, air = rgb(214, 202, 190), tint = rgb(255, 249, 240), contrast = 0.05, saturation = 0.08,
+	bounce = 0.5, shine = 0.6, -- how much of the sky's light is on everything
+	-- Far things fade into the sky. Indoors there is none, so floors keep density low.
 }
 
 Floors.list = {
-	{
-		name = "Back Alleys", level = 3, scale = 1.4, kills = 10, alive = 9, sealLevel = 4,
-		mobs = { Thug = 5, Dasher = 2 }, boss = "Bruiser", bossLevel = 6, bossTitle = "Knuckles, Alley Boss", bossSize = 1.5, reward = 400, shards = 250,
-		ground = rgb(118, 112, 134), wall = rgb(96, 84, 122), glow = rgb(190, 120, 255),
+	{ -- cold steel under white daylight
+		name = "Hangar Bay", level = 3, scale = 1.4, kills = 10, alive = 9, sealLevel = 4,
+		mobs = { Squire = 5, Reaver = 2, Sentinel = 2 }, boss = "Bulwark", bossLevel = 6, bossTitle = "Orn, the Dock Warden", bossSize = 1.75, reward = 400, shards = 250,
+		ground = rgb(104, 112, 122), wall = rgb(98, 112, 130), glow = rgb(150, 210, 255),
 		mood = {
-			clock = 16.4, brightness = 1.9, ambient = rgb(100, 84, 126), outdoor = rgb(128, 108, 160),
-			density = 0.3, haze = 1.6, air = rgb(150, 122, 196), tint = rgb(240, 230, 255), contrast = 0.06, saturation = 0.1,
+			clock = 13.6, brightness = 2.6, ambient = rgb(146, 154, 166), outdoor = rgb(160, 170, 182),
+			density = 0.08, haze = 0.4, air = rgb(176, 190, 206), tint = rgb(242, 248, 255), contrast = 0.1, saturation = 0,
+			bounce = 0.12, shine = 0.2,
 		},
 	},
-	{
-		name = "Lantern Market", level = 7, scale = 2.6, kills = 14, alive = 11, sealLevel = 8,
-		mobs = { Thug = 4, Dasher = 3, Bruiser = 1 }, boss = "Bruiser", bossLevel = 10, bossTitle = "Butcher of the Market", bossSize = 1.7, reward = 1200, shards = 650,
-		ground = rgb(168, 142, 112), wall = rgb(142, 84, 66), glow = rgb(255, 180, 80),
+	{ -- black iron lit by molten metal
+		name = "The Foundry", level = 7, scale = 2.6, kills = 14, alive = 11, sealLevel = 8,
+		mobs = { Squire = 4, Reaver = 2.5, Sentinel = 2, Bulwark = 1.2 }, boss = "Vanguard", bossLevel = 10, bossTitle = "Varric, the Forgemaster", bossSize = 1.75, reward = 1200, shards = 650,
+		ground = rgb(132, 124, 118), wall = rgb(134, 120, 110), glow = rgb(255, 152, 70),
 		mood = {
-			clock = 16.6, brightness = 2.1, ambient = rgb(118, 92, 74), outdoor = rgb(150, 118, 94),
-			density = 0.28, haze = 1.5, air = rgb(226, 160, 104), tint = rgb(255, 242, 224), contrast = 0.06, saturation = 0.1,
+			clock = 15.8, brightness = 2.6, ambient = rgb(184, 164, 150), outdoor = rgb(192, 172, 156),
+			density = 0.1, haze = 0.6, air = rgb(208, 132, 84), tint = rgb(255, 243, 230), contrast = 0.08, saturation = 0,
+			bounce = 0.08, shine = 0.12,
 		},
 	},
-	{
-		name = "Subway Depot", level = 11, scale = 4.2, kills = 18, alive = 12, sealLevel = 12,
-		mobs = { Thug = 3, Dasher = 3, Bruiser = 2 }, boss = "GangLord", bossLevel = 14, reward = 3000, shards = 1400,
-		ground = rgb(124, 134, 140), wall = rgb(78, 104, 112), glow = rgb(90, 230, 210),
+	{ -- white panels around a teal core
+		name = "Reactor Core", level = 11, scale = 4.2, kills = 18, alive = 12, sealLevel = 12,
+		mobs = { Squire = 3, Reaver = 2.5, Sentinel = 2, Bulwark = 1.5, Vanguard = 1.8 }, boss = "Regent", bossLevel = 14, reward = 3000, shards = 1400,
+		ground = rgb(148, 158, 162), wall = rgb(156, 170, 176), glow = rgb(104, 236, 214),
 		mood = {
-			clock = 13.4, brightness = 1.9, ambient = rgb(84, 102, 106), outdoor = rgb(108, 130, 134),
-			density = 0.3, haze = 1.5, air = rgb(112, 164, 166), tint = rgb(228, 250, 250), contrast = 0.06, saturation = 0.05,
+			clock = 13.2, brightness = 1.8, ambient = rgb(118, 128, 130), outdoor = rgb(142, 154, 156),
+			density = 0.08, haze = 0.4, air = rgb(188, 206, 206), tint = rgb(242, 252, 250), contrast = 0.1, saturation = -0.04,
+			bounce = 0.12, shine = 0.2,
 		},
 	},
 }
