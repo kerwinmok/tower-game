@@ -138,6 +138,8 @@ end
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SHARD = "rbxasset://textures/particles/SquareParticle.png"
+local FLAME = "rbxasset://textures/particles/fire_main.dds"
+local STAR = "rbxasset://textures/particles/sparkles_main.dds"
 local EVERYWHERE = Vector2.new(180, 180)
 
 local STYLES = {
@@ -150,6 +152,16 @@ local STYLES = {
 		Texture = SHARD, LightEmission = 1, LightInfluence = 0, Brightness = 2, Size = NumberSequence.new(0.13, 0),
 		Lifetime = NumberRange.new(0.15, 0.4), Speed = NumberRange.new(14, 38), SpreadAngle = EVERYWHERE, Drag = 4, Rotation = NumberRange.new(0, 360),
 	},
+	flame = {
+		Texture = FLAME, LightEmission = 0.8, LightInfluence = 0, Brightness = 1.5,
+		Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 200, 96)), ColorSequenceKeypoint.new(0.3, rgb(255, 104, 22)), ColorSequenceKeypoint.new(1, rgb(120, 20, 6)) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.6, 0.45), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(0.25, 0.6), Drag = 4, Acceleration = vec(0, 14, 0), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-160, 160),
+	},
+	mote = {
+		Texture = STAR, LightEmission = 1, LightInfluence = 0, Brightness = 3, Transparency = NumberSequence.new(0, 1),
+		Lifetime = NumberRange.new(0.25, 0.7), SpreadAngle = EVERYWHERE, Drag = 5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200),
+	},
 	glass = {
 		Texture = SHARD, Color = ColorSequence.new(rgb(200, 235, 250)), LightEmission = 0.4,
 		Size = NumberSequence.new(0.2, 0.06), Transparency = NumberSequence.new(0.1, 0.6),
@@ -157,7 +169,7 @@ local STYLES = {
 		Acceleration = vec(0, -70, 0), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-400, 400),
 	},
 }
-local LIMITS = { dust = 40, spark = 16, glass = 12 }
+local LIMITS = { dust = 40, spark = 16, glass = 12, flame = 36, mote = 14 }
 
 local emitters = {}
 for style, properties in STYLES do
@@ -205,6 +217,25 @@ end
 
 function Glow.shards(position, count)
 	emit("glass", position, count)
+end
+
+function Glow.flames(position, count, size, speed, spread)
+	if (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < size * 2 then -- as with dust
+		count, size = math.ceil(count * 0.3), size * 0.6
+	end
+	emit("flame", position, count, function(emitter)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.5), NumberSequenceKeypoint.new(0.3, size), NumberSequenceKeypoint.new(1, size * 0.15) })
+		emitter.Speed = NumberRange.new(speed * 0.3, speed)
+		emitter.SpreadAngle = spread or EVERYWHERE
+	end)
+end
+
+function Glow.motes(position, color, count, size, speed)
+	emit("mote", position, count, function(emitter)
+		emitter.Color = ColorSequence.new(color)
+		emitter.Size = NumberSequence.new(size, size * 0.1)
+		emitter.Speed = NumberRange.new(speed * 0.3, speed)
+	end)
 end
 
 -- Light ----------------------------------------------------------------------------
