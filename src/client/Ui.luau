@@ -9,11 +9,15 @@ local create = require(script.Parent.Create)
 
 local rgb = Color3.fromRGB
 
+-- Matt obsidian: near-black plates with one corner cut off, thin steel lines, and colour
+-- only where it means something. BLUE is for what is chosen or in use.
 local Ui = {
-	BLUE = rgb(130, 230, 255), WHITE = rgb(255, 255, 255), DARK = rgb(16, 18, 26), PANEL = rgb(26, 29, 41), RAISED = rgb(42, 47, 64),
-	GREY = rgb(74, 80, 98), SOFT = rgb(186, 194, 212), GREEN = rgb(120, 235, 130), ORANGE = rgb(255, 180, 70), RED = rgb(255, 84, 74),
-	GOLD = rgb(255, 220, 110),
+	BLUE = rgb(125, 211, 252), WHITE = rgb(236, 240, 244), DARK = rgb(11, 13, 16), PANEL = rgb(18, 21, 25), RAISED = rgb(33, 38, 45),
+	GREY = rgb(66, 74, 85), SOFT = rgb(158, 168, 181), GREEN = rgb(134, 214, 150), ORANGE = rgb(251, 146, 60), RED = rgb(239, 84, 74),
+	GOLD = rgb(253, 224, 128), BUY = rgb(38, 92, 66), USED = rgb(36, 74, 94),
+	HEAD = Enum.Font.Michroma, HEAVY = Enum.Font.BuilderSansExtraBold, BOLD = Enum.Font.BuilderSansBold, TEXT = Enum.Font.BuilderSansMedium,
 	CENTRE = Vector2.new(0.5, 0.5),
+	scale = 1, -- of everything on screen
 }
 
 local TALLEST = 900 -- the screen height everything is drawn for
@@ -21,7 +25,7 @@ local SLANT = 30 -- degrees that the end of a slanted bar leans
 
 function Ui.label(properties, parent)
 	local text = create("TextLabel", {
-		BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextColor3 = Ui.WHITE, TextSize = 14, Text = "",
+		BackgroundTransparency = 1, Font = Ui.BOLD, TextColor3 = Ui.WHITE, TextSize = 14, Text = "",
 	}, nil)
 	for name, value in properties do
 		text[name] = value
@@ -30,8 +34,10 @@ function Ui.label(properties, parent)
 	return text
 end
 
+local MOST_ROUND = 3 -- corners are sharp in this style
+
 function Ui.rounded(instance, radius)
-	create("UICorner", { CornerRadius = UDim.new(0, radius) }, instance)
+	create("UICorner", { CornerRadius = UDim.new(0, math.min(radius, MOST_ROUND)) }, instance)
 	return instance
 end
 
@@ -41,12 +47,12 @@ function Ui.frame(properties, parent)
 end
 
 function Ui.stroke(instance, color, thickness)
-	return create("UIStroke", { Color = color, Thickness = thickness or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, instance)
+	return create("UIStroke", { Color = color, Thickness = thickness or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, instance)
 end
 
 function Ui.button(properties, parent)
 	local button = create("TextButton", {
-		BackgroundColor3 = Ui.RAISED, BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = Ui.WHITE, Text = "",
+		BackgroundColor3 = Ui.RAISED, BorderSizePixel = 0, Font = Ui.BOLD, TextSize = 16, TextColor3 = Ui.WHITE, Text = "",
 	}, nil)
 	for name, value in properties do
 		button[name] = value
@@ -56,18 +62,83 @@ function Ui.button(properties, parent)
 	return button
 end
 
+-- See-through past the middle. How far along a gradient the middle is does not depend on
+-- the shape of what it is on, so that is where the step has to be.
+local STEP = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.504, 1), NumberSequenceKeypoint.new(1, 1),
+})
+
+--[[
+	Cuts the bottom right corner off something, cut pixels along each side. A gradient with
+	a hard step is moved until the step is where the cut has to be, so it works for any size
+	and for an outline.
+]]
+function Ui.cut(instance, cut, stroke)
+	local gradients = { create("UIGradient", { Rotation = 45, Transparency = STEP }, instance) }
+	if stroke then
+		gradients[2] = create("UIGradient", { Rotation = 45, Transparency = STEP }, stroke)
+	end
+	local function fit()
+		local size = instance.AbsoluteSize / Ui.scale
+		if size.X > 0 then
+			for _, gradient in gradients do
+				Ui.set(gradient, "Offset", Vector2.new(((size.X + size.Y) / 2 - cut) / size.X, 0))
+			end
+		end
+	end
+	instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+end
+
+-- Colours a plate from one colour on the left to another at the cut corner.
+function Ui.shade(plate, from, to)
+	plate.BackgroundColor3 = Color3.new(1, 1, 1)
+	plate:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, from), ColorSequenceKeypoint.new(0.5, to), ColorSequenceKeypoint.new(1, to) })
+end
+
+-- A plate with that corner cut off and a thin line all around. Returns it and a function
+-- that colours the line. class can be "TextButton".
+function Ui.plate(properties, cut, parent, class)
+	local plate = create(class or "Frame", { BorderSizePixel = 0, BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08 }, nil)
+	if class then
+		plate.Text, plate.AutoButtonColor = "", false
+	end
+	for name, value in properties do
+		plate[name] = value
+	end
+	local stroke = Ui.stroke(plate, Ui.GREY, 1)
+	local slope = Ui.frame({
+		Name = "Slope", AnchorPoint = Ui.CENTRE, Position = UDim2.new(1, -cut / 2, 1, -cut / 2), Size = UDim2.fromOffset(cut * math.sqrt(2) + 1, 1.5), Rotation = -45, BackgroundColor3 = Ui.GREY,
+	}, plate)
+	plate.Parent = parent
+	Ui.cut(plate, cut, stroke)
+	return plate, function(color, transparency)
+		Ui.set(stroke, "Color", color)
+		Ui.set(slope, "BackgroundColor3", color)
+		Ui.set(stroke, "Transparency", transparency or 0)
+		Ui.set(slope, "BackgroundTransparency", transparency or 0)
+	end
+end
+
+-- A heading in wide letters, with a short bright line in front of it.
+function Ui.heading(text, position, parent, color)
+	Ui.frame({ Position = position + UDim2.fromOffset(0, 5), Size = UDim2.fromOffset(3, 14), BackgroundColor3 = color or Ui.BLUE }, parent)
+	return Ui.label({ Position = position + UDim2.fromOffset(13, 0), Size = UDim2.fromOffset(400, 24), Font = Ui.HEAD, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Text = text }, parent)
+end
+
 -- A bar that fills from the left. Returns the filled part; its parent is the back.
 function Ui.bar(properties, color, parent)
-	properties.BackgroundColor3 = rgb(38, 42, 56)
+	properties.BackgroundColor3 = rgb(40, 45, 53)
 	local back = Ui.rounded(Ui.frame(properties, parent), 5)
 	local fill = Ui.rounded(Ui.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = color }, back), 5)
-	create("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(190, 190, 200)) }, fill)
+	create("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(205, 208, 214)) }, fill)
 	return fill
 end
 
 --[[
 	A bar whose right end is slanted. Its size has to be in pixels. show(share)
-	fills it from 0 to 1, and trail(share) sets a pale layer behind that.
+	fills it from 0 to 1, trail(share) sets a pale layer behind that, and tint(color)
+	colours the filled part.
 ]]
 function Ui.slantedBar(properties, from, to, parent)
 	local width, height = properties.Size.X.Offset, properties.Size.Y.Offset
@@ -90,11 +161,16 @@ function Ui.slantedBar(properties, from, to, parent)
 		return function(share)
 			Ui.set(frame, "Visible", share > 0)
 			Ui.set(gradient, "Offset", Vector2.new((lean / 2 + (width - lean) * share) / width - 0.5, 0))
-		end
+		end, frame
 	end
-	layer(3, Ui.DARK, Ui.DARK, 0.35)(1)
-	layer(0, rgb(52, 57, 76), rgb(38, 42, 56), 0.25)(1)
-	local bar = { holder = holder, trail = layer(0, rgb(255, 236, 190), rgb(255, 236, 190), 0.15), show = layer(0, from, to, 0) }
+	layer(2, Ui.DARK, Ui.DARK, 0.3)(1)
+	layer(0, rgb(58, 65, 75), rgb(44, 50, 59), 0.3)(1)
+	local trail = layer(0, rgb(255, 150, 120), rgb(255, 150, 120), 0.15)
+	local show, filled = layer(0, from, to, 0)
+	local bar = { holder = holder, trail = trail, show = show }
+	function bar.tint(color)
+		Ui.set(filled, "BackgroundColor3", color)
+	end
 	bar.trail(0)
 	bar.show(0)
 	return bar
@@ -113,13 +189,13 @@ end
 -- A key to press, drawn as a small key cap.
 function Ui.keyCap(properties, parent)
 	local cap = Ui.label({
-		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(10, 20), BackgroundTransparency = 0, BackgroundColor3 = Ui.WHITE,
-		Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Ui.DARK,
+		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(10, 18), BackgroundTransparency = 0, BackgroundColor3 = Ui.WHITE,
+		Font = Ui.HEAVY, TextSize = 13, TextColor3 = Ui.DARK,
 	}, nil)
 	for name, value in properties do
 		cap[name] = value
 	end
-	create("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, cap)
+	create("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }, cap)
 	Ui.rounded(cap, 5)
 	cap.Parent = parent
 	return cap
@@ -130,7 +206,7 @@ end
 -- two other corners. side is 0 for the left and 1 for the right.
 function Ui.cornerShade(side, width, height, parent)
 	local shade = Ui.frame({
-		Name = "Shade", AnchorPoint = Vector2.new(side, 1), Position = UDim2.fromScale(side, 1), Size = UDim2.fromOffset(width, height), BackgroundColor3 = rgb(8, 9, 15), ZIndex = 0,
+		Name = "Shade", AnchorPoint = Vector2.new(side, 1), Position = UDim2.fromScale(side, 1), Size = UDim2.fromOffset(width, height), BackgroundColor3 = rgb(6, 7, 9), ZIndex = 0,
 	}, parent)
 	local steep = math.deg(math.atan2(width, height))
 	create("UIGradient", {
@@ -160,7 +236,7 @@ function Ui.shard(parent, size)
 	local icon = Ui.frame({
 		Name = "Shard", AnchorPoint = Ui.CENTRE, Position = UDim2.new(0, size + 8, 0.5, 0), Size = UDim2.fromOffset(size, size), Rotation = 45, BackgroundColor3 = Ui.WHITE,
 	}, parent)
-	create("UIGradient", { Rotation = 45, Color = ColorSequence.new(rgb(150, 245, 255), rgb(150, 110, 255)) }, icon)
+	create("UIGradient", { Rotation = 45, Color = ColorSequence.new(rgb(206, 240, 255), rgb(84, 150, 196)) }, icon)
 	return icon
 end
 
@@ -184,6 +260,7 @@ function Ui.screen(name, order)
 	local function resize()
 		local size = Workspace.CurrentCamera.ViewportSize
 		scale.Scale = math.clamp(math.min(size.Y / TALLEST, size.X / 1280), 0.5, 1.6)
+		Ui.scale = scale.Scale
 	end
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
 	resize()
