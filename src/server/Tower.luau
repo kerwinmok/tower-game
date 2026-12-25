@@ -9,14 +9,16 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BuildingStyles = require(ReplicatedStorage.Shared.BuildingStyles)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
+local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
+local FloorKit = require(script.Parent.FloorKit)
+local FloorPlans = require(script.Parent.FloorPlans)
 local Goals = require(script.Parent.Goals)
 local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
@@ -35,84 +37,14 @@ local BUILD_LIMIT = 20 -- seconds a floor may take before it counts as failed
 
 local newPart = Buildings.newPart
 local rgb, vec = Color3.fromRGB, Vector3.new
-local CONCRETE, METAL, NEON, SLATE = Enum.Material.Concrete, Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Slate
+local CONCRETE, METAL, NEON, PAINT = Enum.Material.Concrete, Enum.Material.Metal, Enum.Material.Neon, Enum.Material.SmoothPlastic
 local random = Random.new()
 
 local Tower = {}
 
 local active = {} -- [number] = floor
 
--- Layouts ------------------------------------------------------------------
-
-local styles = BuildingStyles.styles
-
--- Each returns a list of { style, floors, x, z, turn } and where enemies appear.
-local layouts = {
-	function() -- Back Alleys: tight rows of tall brick blocks
-		local plots = {}
-		for row, z in { 118, 60, 2, -54 } do
-			for column = -2, 2 do
-				if not (row == 1 and column == 0) then
-					table.insert(plots, { styles.Tenement, 2 + (row + column) % 3, column * 46 + (if row % 2 == 0 then 12 else -6), z, row * 90 })
-				end
-			end
-		end
-		return plots, { 146, 89, 31, -26, -78 }
-	end,
-	function() -- Lantern Market: a street of stalls with teahouses behind
-		local plots = {}
-		for index = 0, 5 do
-			local z = 136 - index * 36
-			table.insert(plots, { if index % 2 == 0 then styles.RedStall else styles.BlueStall, 1, -20, z, 90 })
-			table.insert(plots, { if index % 2 == 0 then styles.BlueStall else styles.RedStall, 1, 20, z, -90 })
-			if index % 2 == 0 then
-				table.insert(plots, { styles.Teahouse, 2 + index % 3, -66, z - 14, 90 })
-				table.insert(plots, { styles.Teahouse, 3 - index % 3 // 2, 66, z - 14, -90 })
-				table.insert(plots, { styles.Shop, 2, 130, z - 8, -90 })
-				table.insert(plots, { styles.Shop, 2, -130, z - 8, 90 })
-			end
-		end
-		return plots, { 150, 100, 45, -10, -70 }
-	end,
-	function() -- Subway Depot: trains on tracks between offices
-		local plots = {}
-		for index, z in { 128, 72, 16, -40 } do
-			for _, x in { -92, -30, 32, 94 } do
-				if (index + x // 30) % 3 ~= 0 then
-					table.insert(plots, { styles.Carriage, 1, x, z, 0 })
-				end
-			end
-		end
-		for _, z in { 100, 44, -12, -66 } do
-			table.insert(plots, { styles.Depot, 2, -160, z, 90 })
-			table.insert(plots, { styles.Depot, 2, 160, z, -90 })
-		end
-		return plots, { 150, 100, 44, -12, -70 }
-	end,
-}
-
 -- Building ------------------------------------------------------------------
-
-local function buildLamps(floor)
-	for index, lane in floor.lanes do
-		for column = -1, 2 do
-			local at = floor.origin + vec((column - 0.5) * 84 + (if index % 2 == 0 then 26 else 0), 0, lane)
-			local blocked = false
-			for _, building in floor.buildings do
-				blocked = blocked or Buildings.contains(building, at + Vector3.yAxis * 3)
-			end
-			if not blocked then
-				newPart("LampPost", vec(0.8, 13, 0.8), CFrame.new(at + vec(0, 6.5, 0)), rgb(44, 46, 56), METAL, floor.folder)
-				local lamp = newPart("Lamp", vec(2.4, 1.6, 2.4), CFrame.new(at + vec(0, 13.6, 0)), floor.info.glow, NEON, floor.folder)
-				local light = Instance.new("PointLight")
-				light.Color = floor.info.glow
-				light.Range = 38
-				light.Brightness = 1.4
-				light.Parent = lamp
-			end
-		end
-	end
-end
 
 local function addPrompt(part, action, object, callback)
 	local prompt = Instance.new("ProximityPrompt")
@@ -134,35 +66,88 @@ end
 
 -- A glowing doorway standing on the floor. Returns the glowing part.
 local function buildDoor(folder, cframe, color)
-	for _, x in { -6, 6 } do
-		newPart("Post", vec(2, 14, 2.4), cframe * CFrame.new(x, 7, 0), rgb(50, 52, 62), SLATE, folder)
+	local steel, dark = rgb(92, 98, 108), rgb(40, 43, 50)
+	local function trim(size, offset, tone, material)
+		Shapes.part("block", size, { Name = "Trim", CFrame = cframe * offset, Color = tone, Material = material or PAINT, Parent = folder })
 	end
-	newPart("Lintel", vec(15, 2.4, 3), cframe * CFrame.new(0, 15.2, 0), rgb(50, 52, 62), SLATE, folder)
-	local glow = newPart("Doorway", vec(10, 14, 0.6), cframe * CFrame.new(0, 7, 0), color, NEON, folder)
-	glow.Transparency = 0.35
-	glow.CanCollide = false
+	for side = -1, 1, 2 do
+		newPart("Post", vec(2.4, 15, 3), cframe * CFrame.new(side * 6.4, 7.5, 0), steel, PAINT, folder)
+		trim(vec(1, 15.6, 3.8), CFrame.new(side * 7.6, 7.8, 0), dark)
+		trim(vec(2.6, 2.6, 3.4), CFrame.new(side * 5.4, 13.6, 0) * CFrame.Angles(0, 0, math.pi / 4), dark)
+		trim(vec(0.3, 11, 3.2), CFrame.new(side * 5.3, 6, 0), color, NEON)
+	end
+	newPart("Lintel", vec(16.4, 2.4, 3.6), cframe * CFrame.new(0, 16.2, 0), steel, PAINT, folder)
+	trim(vec(8, 0.4, 3.8), CFrame.new(0, 16.2, 0), color, NEON)
+	trim(vec(15.4, 0.3, 5), CFrame.new(0, 0.15, 0), dark, Enum.Material.DiamondPlate)
+	local glow = newPart("Doorway", vec(10.4, 15, 0.4), cframe * CFrame.new(0, 7.5, 0), color, Enum.Material.ForceField, folder)
+	glow.CanCollide, glow.CastShadow = false, false
+	local sheet = newPart("Sheet", vec(10.4, 15, 0.2), cframe * CFrame.new(0, 7.5, 0), color, PAINT, folder)
+	sheet.CanCollide, sheet.CanQuery, sheet.CastShadow, sheet.Transparency = false, false, false, 0.72
 	return glow
 end
 
-local function buildShell(floor)
-	local info, folder, origin = floor.info, floor.folder, floor.origin
-	local size, height = Floors.SIZE, Floors.HEIGHT
-	local base = CFrame.new(origin)
-
-	newPart("Ground", vec(size, 6, size), base * CFrame.new(0, -3, 0), info.ground, SLATE, folder)
-	local ceiling = newPart("Ceiling", vec(size, 4, size), base * CFrame.new(0, height + 2, 0), info.wall, CONCRETE, folder)
-	ceiling.CastShadow = false
-	for side = 0, 3 do
-		local face = base * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 0, -size / 2)
-		newPart("Wall", vec(size, height, 4), face * CFrame.new(0, height / 2, -2), info.wall, CONCRETE, folder).CastShadow = false
-		for rib = -3, 3 do
-			newPart("Rib", vec(5, height, 3), face * CFrame.new(rib * 60, height / 2, 1.5), info.wall:Lerp(Color3.new(), 0.3), CONCRETE, folder).CastShadow = false
-		end
-		newPart("Strip", vec(size, 1.2, 0.6), face * CFrame.new(0, 34, 0.4), info.glow, NEON, folder)
+-- The gate in front of the boss: a sheet of light behind bars, with a lock in the middle.
+-- Whatever is on it goes away with it.
+local function buildSeal(floor, gap)
+	local kit, info = floor.kit, floor.info
+	local seal = newPart("Seal", vec(gap, 24, 4), CFrame.new(floor.origin) * CFrame.new(0, 12, SEAL_Z), info.glow, NEON, floor.folder)
+	seal.Transparency, seal.CastShadow = 0.72, false
+	seal:SetAttribute("HitPoints", Levels.power(info.sealLevel) * 14)
+	seal:SetAttribute("Armor", UNREADY)
+	local pieces = {}
+	local function add(size, offset, color, material)
+		table.insert(pieces, kit.trim("block", size, CFrame.new(0, 12, SEAL_Z) * offset, color, material))
 	end
-	for x = -1, 1 do -- light panels
-		for z = -2, 2 do
-			newPart("Panel", vec(50, 0.6, 8), base * CFrame.new(x * 120, height - 0.4, z * 80), info.glow:Lerp(Color3.new(1, 1, 1), 0.5), NEON, folder).CastShadow = false
+	for bar = -3, 3 do
+		add(vec(1.1, 24, 5), CFrame.new(bar * gap / 7, 0, 0), kit.darker)
+	end
+	for _, y in { -8, 8 } do
+		add(vec(gap, 1.6, 5.6), CFrame.new(0, y, 0), kit.dark)
+	end
+	for size, look in { [11] = { kit.dark, PAINT, 6 }, [8.6] = { info.glow, NEON, 6.3 }, [7.4] = { kit.darker, PAINT, 6.6 } } do
+		add(vec(size, size, look[3]), CFrame.Angles(0, 0, math.pi / 4), look[1], look[2])
+	end
+	add(vec(1.6, 1.6, 7), CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.pi / 4), info.glow, NEON) -- a keyhole
+	add(vec(0.8, 2.6, 7), CFrame.new(0, -0.9, 0), info.glow, NEON)
+	for _, piece in pieces do
+		piece.Parent = seal
+	end
+	return seal
+end
+
+-- The hall itself: ground, walls, roof, and the way back out.
+local function buildShell(floor)
+	local info, folder, kit = floor.info, floor.folder, floor.kit
+	local size, height = Floors.SIZE, Floors.HEIGHT
+	local base = CFrame.new(floor.origin)
+
+	newPart("Ground", vec(size, 6, size), base * CFrame.new(0, -3, 0), info.ground, CONCRETE, folder)
+	newPart("Ceiling", vec(size, 4, size), base * CFrame.new(0, height + 2, 0), kit.darker, Enum.Material.SmoothPlastic, folder).CastShadow = false
+	for line = -4, 4 do -- seams between the plates of the floor, and beams under the roof
+		kit.trim("block", vec(0.5, 0.06, size), CFrame.new(line * 48, 0.02, 0), kit.dark)
+		kit.trim("block", vec(size, 0.06, 0.5), CFrame.new(0, 0.02, line * 48), kit.dark)
+		if line % 2 == 0 then
+			kit.trim("block", vec(size, 7, 5), CFrame.new(0, height - 3.5, line * 48), kit.dark)
+		end
+	end
+
+	for side = 0, 3 do
+		local face = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 0, -size / 2)
+		newPart("Wall", vec(size, height, 4), base * face * CFrame.new(0, height / 2, -2), info.wall, METAL, folder).CastShadow = false
+		kit.solid(vec(size, 9, 3), face * CFrame.new(0, 4.5, 1.5)).CastShadow = false
+		kit.glow(vec(size, 0.5, 0.3), face * CFrame.new(0, 9.4, 2.6))
+		kit.trim("rod", vec(size, 3, 3), face * CFrame.new(0, 47, 2), kit.darker)
+		kit.glow(vec(size, 0.8, 0.4), face * CFrame.new(0, 51, 0.3))
+		for bay = -4, 3 do
+			local x = (bay + 0.5) * size / 8
+			kit.trim("block", vec(36, 24, 0.8), face * CFrame.new(x, 28, 0.4), kit.dark)
+			kit.trim("block", vec(36, 40, 0.8), face * CFrame.new(x, 80, 0.4), kit.dark)
+			if bay > -4 then
+				local rib = face * CFrame.new(bay * size / 8, 0, 0)
+				kit.trim("block", vec(6, 44, 5), rib * CFrame.new(0, 22, 2.5), kit.darker)
+				kit.trim("block", vec(4, height, 3.4), rib * CFrame.new(0, height / 2, 1.7), kit.darker)
+				kit.glow(vec(0.5, 26, 0.3), rib * CFrame.new(0, 26, 5.1))
+			end
 		end
 	end
 
@@ -170,15 +155,30 @@ local function buildShell(floor)
 	local gap = 36
 	local side = (size - gap) / 2
 	for _, direction in { -1, 1 } do
-		newPart("Divider", vec(side, 46, 6), base * CFrame.new(direction * (gap / 2 + side / 2), 23, SEAL_Z), info.wall, CONCRETE, folder)
+		kit.solid(vec(side, 46, 6), CFrame.new(direction * (gap / 2 + side / 2), 23, SEAL_Z), info.wall)
+		kit.solid(vec(7, 50, 11), CFrame.new(direction * (gap / 2 + 3.5), 25, SEAL_Z), kit.darker)
+		kit.glow(vec(1, 40, 0.4), CFrame.new(direction * (gap / 2 + 3.5), 24, SEAL_Z + 5.6))
+		for rib = 1, 4 do
+			kit.trim("block", vec(4, 46, 9), CFrame.new(direction * (gap / 2 + rib * 42), 23, SEAL_Z), kit.dark)
+		end
+		kit.glow(vec(side - 8, 0.6, 0.4), CFrame.new(direction * (gap / 2 + side / 2 + 4), 36, SEAL_Z + 3.1))
+		kit.glow(vec(9, 1.4, 0.4), CFrame.new(direction * 4, 32, SEAL_Z + 3.3) * CFrame.Angles(0, 0, direction * math.rad(38))) -- an arrow down to it
 	end
-	newPart("Divider", vec(gap, 22, 6), base * CFrame.new(0, 35, SEAL_Z), info.wall, CONCRETE, folder)
-	local seal = newPart("Seal", vec(gap, 24, 4), base * CFrame.new(0, 12, SEAL_Z), info.glow, Enum.Material.ForceField, folder)
-	seal:SetAttribute("HitPoints", Levels.power(info.sealLevel) * 14)
-	seal:SetAttribute("Armor", UNREADY)
-	floor.seal = seal
+	kit.solid(vec(gap, 22, 6), CFrame.new(0, 35, SEAL_Z), info.wall)
+	floor.seal = buildSeal(floor, gap)
 	-- Players could jump the wall from rubble, so an unseen part closes it.
 	floor.lid = Buildings.addBarrier(vec(size, height - 46, 4), base * CFrame.new(0, 46 + (height - 46) / 2, SEAL_Z))
+
+	-- The boss's hall.
+	for _, direction in { -1, 1 } do
+		kit.pillar(direction * 66, -128, 9)
+		kit.pillar(direction * 66, -180, 9)
+		kit.grate(direction * 120, ARENA.Z - 4, 60, 40, true)
+		kit.light(vec(direction * 58, 22, ARENA.Z), 58, 1.4)
+	end
+	kit.ring(0, ARENA.Z - 4, 40)
+	kit.ring(0, ARENA.Z - 4, 26)
+	kit.skylight(0, ARENA.Z - 4, 60, 44)
 
 	local back = buildDoor(folder, base * CFrame.new(START + vec(0, 0, 18)), rgb(130, 190, 255))
 	addPrompt(back, "Return to the lobby", "Doorway", function(player)
@@ -250,22 +250,44 @@ local function pickMob(info)
 	return next(info.mobs)
 end
 
+-- A post on a walkway that nobody has taken.
+local function freePerch(floor)
+	local free = {}
+	for _, perch in floor.kit.perches do
+		if not perch.mob or perch.mob.gone then
+			table.insert(free, perch)
+		end
+	end
+	return free[1] and free[random:NextInteger(1, #free)]
+end
+
 local function spawnMob(floor)
-	-- In a street, out of the way of whoever is nearest the start.
+	-- Marksmen go to a post. The rest appear in a lane, away from everyone.
+	local kind = pickMob(floor.info)
+	local perch = if kind == "Sentinel" then freePerch(floor) else nil
 	local lane = floor.lanes[random:NextInteger(1, #floor.lanes)]
-	local position = floor.origin + vec(random:NextNumber(-150, 150), 0, lane)
+	local spot = vec(random:NextNumber(-150, 150), 0, lane)
+	local position = if perch then perch.position else floor.origin + spot
 	for _, player in playersOn(floor.number) do
 		local root = Characters.rootOf(player)
 		if root and (root.Position - position).Magnitude < 38 then
 			return
 		end
 	end
-	for _, building in floor.buildings do
-		if Buildings.contains(building, position + Vector3.yAxis * 3) then
-			return
+	if not perch then
+		for _, block in floor.kit.blocked do
+			if math.abs(spot.X - block.x) < block.radius and math.abs(spot.Z - block.z) < block.radius then
+				return
+			end
+		end
+		for _, building in floor.buildings do
+			if Buildings.contains(building, position + Vector3.yAxis * 3) then
+				return
+			end
 		end
 	end
-	local mob = Mobs.spawn(pickMob(floor.info), floor.info.level + random:NextInteger(-1, 1), position, {
+	local mob = Mobs.spawn(kind, floor.info.level + random:NextInteger(-1, 1), position, {
+		stays = perch ~= nil,
 		onDeath = function(mob, credited)
 			floor.alive -= 1
 			floor.mobs[mob] = nil
@@ -280,6 +302,9 @@ local function spawnMob(floor)
 		end,
 	})
 	if mob then
+		if perch then
+			perch.mob = mob
+		end
 		floor.alive += 1
 		floor.mobs[mob] = true
 	end
@@ -303,12 +328,16 @@ end
 
 local function build(floor)
 	local number, info, folder = floor.number, floor.info, floor.folder
+	local plan = FloorPlans[number]
+	Shapes.load()
+	floor.kit = FloorKit.new(folder, floor.origin, info, Floors.HEIGHT)
+	floor.lanes = plan.lanes
 	buildShell(floor)
 	folder.Parent = Buildings.map
+	task.wait()
+	plan.dress(floor.kit, task.wait)
 
-	local plots, lanes = layouts[number]()
-	floor.lanes = lanes
-	for _, plot in plots do
+	for _, plot in plan.plots do
 		if active[number] ~= floor then
 			return -- given up on
 		end
@@ -318,8 +347,6 @@ local function build(floor)
 		}))
 		task.wait() -- a building per frame, so nobody else notices
 	end
-
-	buildLamps(floor)
 
 	Structure.onBreak(floor.seal, function()
 		floor.seal:Destroy()
@@ -410,13 +437,25 @@ function Tower.send(player, number)
 	moving[player] = nil
 end
 
+-- For tests: the waves are over, and the Seal is ready to break.
+function Tower.skipWaves(number)
+	local floor = active[number]
+	if floor and floor.ready and floor.stage == "hunt" then
+		floor.kills = floor.info.kills
+		floor.folder:SetAttribute("Kills", floor.kills)
+		setStage(floor, "seal")
+		floor.seal:SetAttribute("Armor", 0)
+		floor.seal:SetAttribute("HitPoints", 1)
+	end
+end
+
 -- Outside -------------------------------------------------------------------
 
 local function buildOutside()
 	local folder = Instance.new("Folder")
 	folder.Name = "Spire"
 	local width = Floors.WIDTH
-	local stone, dark = rgb(138, 134, 152), rgb(84, 82, 100)
+	local stone, dark = rgb(132, 138, 148), rgb(66, 72, 82)
 	local base = CFrame.new(Floors.TOWER)
 
 	for tier = 1, Floors.TOTAL do
@@ -446,10 +485,21 @@ local function buildOutside()
 
 	-- The gate, facing the lobby.
 	local front = CFrame.new(Floors.TOWER + vec(0, 0, width / 2 + 4))
-	newPart("GateFrame", vec(54, 50, 6), front * CFrame.new(0, 25, 0), dark, SLATE, folder)
-	local gate = newPart("Gate", vec(34, 38, 1), front * CFrame.new(0, 19, 3.2), rgb(40, 96, 170), NEON, folder)
-	gate.Transparency = 0.3
-	gate.CanCollide = false
+	local METAL, light = Enum.Material.Metal, rgb(150, 210, 255)
+	newPart("GateFrame", vec(54, 50, 6), front * CFrame.new(0, 25, 0), dark:Lerp(rgb(20, 24, 30), 0.4), METAL, folder)
+	newPart("GateWell", vec(34, 38, 0.6), front * CFrame.new(0, 19, 3), rgb(14, 18, 24), METAL, folder)
+	for _, side in { -1, 1 } do -- stepped jambs with a line of light in the seam
+		newPart("GateJamb", vec(5, 44, 5), front * CFrame.new(side * 20, 22, 4), rgb(92, 99, 109), METAL, folder)
+		newPart("GateJamb", vec(4, 50, 8), front * CFrame.new(side * 25, 25, 4), dark, METAL, folder)
+		newPart("GateLight", vec(0.5, 36, 0.4), front * CFrame.new(side * 17.2, 19, 6.4), light, NEON, folder).CastShadow = false
+		newPart("GateBrace", vec(17, 3, 4), front * CFrame.new(side * 10, 41, 4.2) * CFrame.Angles(0, 0, side * math.rad(-14)), rgb(92, 99, 109), METAL, folder)
+	end
+	newPart("GateLintel", vec(54, 5, 8), front * CFrame.new(0, 47.5, 4), dark, METAL, folder)
+	newPart("GateLight", vec(26, 0.5, 0.4), front * CFrame.new(0, 45, 8.2), light, NEON, folder).CastShadow = false
+	-- The way in: a thin sheet of light over the dark behind it.
+	local gate = newPart("Gate", vec(34, 38, 0.4), front * CFrame.new(0, 19, 3.8), rgb(110, 180, 230), Enum.Material.ForceField, folder)
+	gate.Transparency = 0.2
+	gate.CanCollide, gate.CastShadow = false, false
 	local prompt = addPrompt(gate, "Choose a floor", "The Spire", function(player)
 		Broadcast.to(player, "gate")
 	end)

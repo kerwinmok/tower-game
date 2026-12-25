@@ -20,8 +20,10 @@ local function apply(duration)
 		Brightness = mood.brightness,
 		Ambient = mood.ambient,
 		OutdoorAmbient = mood.outdoor,
+		EnvironmentDiffuseScale = mood.bounce,
+		EnvironmentSpecularScale = mood.shine,
 	}):Play()
-	TweenService:Create(Lighting.Atmosphere, info, { Density = mood.density, Haze = mood.haze, Color = mood.air }):Play()
+	TweenService:Create(Lighting.Atmosphere, info, { Density = mood.density, Haze = mood.haze, Color = mood.air, Decay = mood.air }):Play()
 	TweenService:Create(tint, info, { TintColor = mood.tint, Contrast = mood.contrast, Saturation = mood.saturation }):Play()
 end
 

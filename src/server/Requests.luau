@@ -129,6 +129,10 @@ if RunService:IsStudio() then
 			Tower.send(player, number)
 		end
 	end }
+	-- Straight to the boss of the floor they are on: one hit opens the Seal.
+	kinds.testBoss = { 2, 2, function(player)
+		Tower.skipWaves(player:GetAttribute("Area"))
+	end }
 end
 
 function Requests.start()
