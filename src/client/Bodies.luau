@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Loadout = require(ReplicatedStorage.Shared.Loadout)
+local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
 local R6Animator = require(ReplicatedStorage.Shared.R6Animator)
 local Frames = require(script.Parent.Frames)
 local Quality = require(script.Parent.Quality)
@@ -86,7 +88,9 @@ local function refreshSword(model)
 	local body = bodies[model]
 	local wants = body ~= nil and Bodies.hasSword(model)
 	if body then
-		body.stance = if wants then "Katana" else "Fists"
+		local mob = CollectionService:HasTag(model, "Mob") and MobTypes[model.Name]
+		body.stance = if wants then "Katana" elseif mob then mob.stance or "Fists" else Loadout.of(model:GetAttribute("Weapon")).stance
+		body.isArmed = mob and mob.stance ~= nil or false
 	end
 	if wants and not swords[model] then
 		local arm = model:FindFirstChild("Right Arm")

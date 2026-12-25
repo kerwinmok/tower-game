@@ -1,17 +1,14 @@
--- Builds each kind of enemy once: an R6 body plus gear made from parts. Bodies
--- are parked out of sight after a fight and used again.
+-- Builds each kind of enemy once: an R6 body in the armor from MobArmor. Bodies are
+-- parked out of sight after a fight and used again.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local MobTypes = require(game:GetService("ReplicatedStorage").Shared.MobTypes)
+local MobArmor = require(script.Parent.MobArmor)
 local PlainBody = require(script.Parent.PlainBody)
 local Ragdoll = require(script.Parent.Ragdoll)
-local attach = require(script.Parent.Attach)
-
-local vec = Vector3.new
-local PLASTIC, METAL = Enum.Material.SmoothPlastic, Enum.Material.Metal
 
 local PARKED = CFrame.new(0, -120, 0)
 local MOST_PARKED = 8 -- of each kind
@@ -26,76 +23,15 @@ local folder = Instance.new("Folder")
 folder.Name = "Mobs"
 folder.Parent = Workspace
 
-local at = CFrame.new
-
-local GEAR = {
-	Scowl = function(model, kind) -- covers the default smile
-		local dark = Color3.fromRGB(30, 24, 24)
-		attach(model, "Head", vec(0.72, 0.36, 0.1), at(0, -0.25, -0.57), kind.skin)
-		attach(model, "Head", vec(0.4, 0.07, 0.06), at(0, -0.27, -0.63), dark)
-		for _, side in { -1, 1 } do
-			attach(model, "Head", vec(0.36, 0.09, 0.08), at(side * 0.21, 0.32, -0.6) * CFrame.Angles(0, 0, side * 0.42), dark)
-		end
-	end,
-	Bandana = function(model, kind)
-		attach(model, "Head", vec(1.28, 0.3, 1.28), at(0, 0.32, 0), kind.accent)
-		attach(model, "Head", vec(0.3, 0.7, 0.12), at(0.15, 0, 0.68) * CFrame.Angles(0.25, 0, 0.2), kind.accent)
-	end,
-	Vest = function(model, kind)
-		attach(model, "Torso", vec(0.72, 1.9, 1.14), at(-0.66, 0, 0), kind.accent:Lerp(Color3.new(), 0.45))
-		attach(model, "Torso", vec(0.72, 1.9, 1.14), at(0.66, 0, 0), kind.accent:Lerp(Color3.new(), 0.45))
-	end,
-	Hood = function(model, kind)
-		attach(model, "Head", vec(1.4, 0.35, 1.4), at(0, 0.62, 0), kind.shirt)
-		attach(model, "Head", vec(1.4, 1.3, 0.25), at(0, 0.05, 0.62), kind.shirt)
-		for _, side in { -1, 1 } do
-			attach(model, "Head", vec(0.2, 1.3, 1.1), at(side * 0.66, 0.05, 0.12), kind.shirt)
-		end
-	end,
-	Mask = function(model, kind)
-		attach(model, "Head", vec(1.1, 0.45, 0.2), at(0, -0.3, -0.56), kind.accent, PLASTIC)
-	end,
-	Mohawk = function(model, kind)
-		for index = -2, 2 do
-			attach(model, "Head", vec(0.22, 0.75 - math.abs(index) * 0.1, 0.24), at(0, 0.8, index * 0.24), kind.accent)
-		end
-	end,
-	Knuckles = function(model)
-		for _, limb in { "Left Arm", "Right Arm" } do
-			attach(model, limb, vec(1.12, 0.3, 1.12), at(0, -0.78, 0), Color3.fromRGB(190, 160, 90), METAL)
-		end
-	end,
-	Coat = function(model, kind)
-		attach(model, "Torso", vec(2.2, 2.1, 0.2), at(0, -0.05, 0.6), kind.shirt)
-		attach(model, "Torso", vec(2.1, 1.7, 0.16), at(0, -1.7, 0.66) * CFrame.Angles(-0.12, 0, 0), kind.shirt)
-		attach(model, "Torso", vec(2.3, 0.35, 1.3), at(0, 0.95, 0), kind.accent)
-		for _, side in { -1, 1 } do
-			attach(model, "Torso", vec(0.5, 2.05, 1.16), at(side * 0.78, 0, 0), kind.shirt)
-			attach(model, if side < 0 then "Left Arm" else "Right Arm", vec(1.25, 0.4, 1.25), at(0, 0.85, 0), kind.accent, METAL)
-		end
-	end,
-	Crown = function(model, kind)
-		attach(model, "Head", vec(1.3, 0.25, 1.3), at(0, 0.6, 0), kind.accent, METAL)
-		for index = 0, 5 do
-			local angle = index / 6 * math.pi * 2
-			attach(model, "Head", vec(0.2, 0.5, 0.2), at(math.cos(angle) * 0.52, 0.92, math.sin(angle) * 0.52), kind.accent, METAL)
-		end
-	end,
-}
-
 local function build(kind)
+	local suit = kind.look.dark -- what shows between the plates
 	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = kind.skin
-	description.LeftArmColor = kind.skin
-	description.RightArmColor = kind.skin
-	description.TorsoColor = kind.shirt
-	description.LeftLegColor = kind.pants
-	description.RightLegColor = kind.pants
+	for _, limb in { "Head", "LeftArm", "RightArm", "Torso", "LeftLeg", "RightLeg" } do
+		description[limb .. "Color"] = suit
+	end
 	local ok, model = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, description, Enum.HumanoidRigType.R6)
 	if not ok or not model:FindFirstChild("Torso") then
-		model = PlainBody(kind.skin)
-		model.Torso.Color = kind.shirt
-		model["Left Leg"].Color, model["Right Leg"].Color = kind.pants, kind.pants
+		model = PlainBody(suit)
 	end
 	for _, child in model:GetChildren() do
 		if child:IsA("LocalScript") or child:IsA("Script") then
@@ -103,10 +39,12 @@ local function build(kind)
 		end
 	end
 	model.PrimaryPart = model.HumanoidRootPart
-	GEAR.Scowl(model, kind)
-	for _, gear in kind.gear do
-		GEAR[gear](model, kind)
+	for _, item in model.Head:GetChildren() do
+		if item:IsA("Decal") then
+			item:Destroy() -- the helmet is its face
+		end
 	end
+	MobArmor(model, kind)
 
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	humanoid.BreakJointsOnDeath = false
@@ -145,6 +83,15 @@ function MobBodies.take(typeName)
 		model.HumanoidRootPart.Anchored = true
 	end
 	return model
+end
+
+-- Shows or hides what can be broken off: "Shield" or "Plate".
+function MobBodies.showPieces(model, name, isShown)
+	for _, part in model:GetChildren() do
+		if part.Name == name then
+			part.Transparency = if isShown then 0 else 1
+		end
+	end
 end
 
 function MobBodies.wake(model)
