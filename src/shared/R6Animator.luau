@@ -68,10 +68,12 @@ function R6Animator.new(model)
 		turning = 0,
 		air = 0,
 		guard = 0, -- 1 while in a fighting stance
+		isArmed = false, -- always in it, as enemies with a shield or rifle are
 		guardUntil = 0,
 		frozenUntil = 0,
 		stance = "Fists",
 		loose = 0, -- 1 when an action has the legs follow the body instead of the ground
+		moving = 0, -- 1 while walking, running or in the air
 		firstPerson = false, -- keeps the arms up where their owner can see them
 		frames = {}, -- where each limb is, for drawing the first-person arms
 	}, R6Animator)
@@ -229,6 +231,7 @@ function R6Animator:movement(dt)
 	local swing, lift = math.sin(self.phase), math.cos(self.phase)
 	local breath = math.sin(self.clock * 2.1)
 	local still = 1 - walk
+	self.moving = math.max(walk, self.air) -- the legs have somewhere to be
 
 	-- The legs point where the body is going. The hips follow half way, and the
 	-- head turns back to keep looking ahead.
@@ -286,9 +289,9 @@ function R6Animator:movement(dt)
 		targets.leftArm = blend(targets.leftArm, pose(-64 - swing * 7, 0, -14 - trail), swept)
 	end
 
-	local wantsGuard = if self.firstPerson or os.clock() < self.guardUntil then 1 else 0
+	local wantsGuard = if self.firstPerson or self.isArmed or os.clock() < self.guardUntil then 1 else 0
 	self.guard += (wantsGuard - self.guard) * math.min(dt * 8, 1)
-	local held = self.guard * (1 - blitz) * (1 - 0.4 * math.min(pace, 1))
+	local held = self.guard * (1 - blitz) * (if self.isArmed then 1 else 1 - 0.4 * math.min(pace, 1))
 	for limb, stance in R6Poses.stances[self.stance] or {} do
 		local target = targets[limb]
 		if limb == "torso" or limb == "head" then
@@ -358,7 +361,17 @@ function R6Animator:applyAction(targets, dt)
 	end
 	for limb, target in to[2] do
 		local start = from[2][limb] or target
-		targets[limb] = blend(targets[limb], blend(start, target, progress), weight)
+		local wanted, share = blend(start, target, progress), weight
+		if action.upper then
+			-- Something held while walking: the legs keep their own stride, and the chest
+			-- turns with the aim but does not sink into a stance.
+			if limb == "rightLeg" or limb == "leftLeg" then
+				share *= 1 - self.moving
+			elseif limb == "torso" then
+				wanted.offset = wanted.offset:Lerp(targets.torso.offset, self.moving)
+			end
+		end
+		targets[limb] = blend(targets[limb], wanted, share)
 	end
 	local before = from.loose or 0
 	self.loose = (before + ((to.loose or 0) - before) * progress) * weight
