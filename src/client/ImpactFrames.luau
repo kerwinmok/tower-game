@@ -12,7 +12,9 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local Elements = require(Shared.Elements)
 local Settings = require(script.Parent.Settings)
 local create = require(script.Parent.Create)
 
@@ -122,6 +124,7 @@ function ImpactFrames.play(side, models, slowness)
 	-- Lines up with the cut, because the cut passes through the camera.
 	line.Rotation = side * Config.Slash.Roll
 	core.Rotation = line.Rotation
+	line.BackgroundColor3 = Elements.of(Players.LocalPlayer:GetAttribute("Element")).color
 	gui.Enabled = true
 	startTime = os.clock()
 	update()
