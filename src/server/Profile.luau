@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
 local Stats = require(ReplicatedStorage.Shared.Stats)
@@ -27,6 +28,7 @@ local TEMPLATE = {
 	dash = "Element",
 	innate = "", -- the element they were born with, chosen when they first join
 	element = "", -- the one in use
+	weapon = Loadout.START, -- the one in hand
 	bag = {},
 	worn = {}, -- [slot] = item id
 	nextItem = 1,

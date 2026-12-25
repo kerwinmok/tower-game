@@ -12,6 +12,7 @@ local Skills = require(ReplicatedStorage.Shared.Skills)
 local Characters = require(script.Parent.Characters)
 local Guard = require(script.Parent.Guard)
 local Hits = require(script.Parent.Hits)
+local Loadouts = require(script.Parent.Loadouts)
 local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Vitals = require(script.Parent.Vitals)
@@ -52,7 +53,7 @@ local function check(player, name, handler, args)
 		return "down"
 	elseif info.unlock and not Progression.has(player, info.unlock) then
 		return "locked"
-	elseif info.weapon and player.Character:GetAttribute("Weapon") ~= info.weapon then
+	elseif info.weapon and Loadouts.weapon(player) ~= info.weapon and not info.draws then
 		return "weapon"
 	end
 	local record = Abilities.recordOf(player)
@@ -91,6 +92,9 @@ local function check(player, name, handler, args)
 	Vitals.spend(player, use.cost)
 	if info.charge then
 		Vitals.useCharge(player, info.charge)
+	end
+	if info.draws then
+		Loadouts.borrow(player, info.weapon, info.draws)
 	end
 	task.spawn(Safe.call, name, handler.run, use)
 	return nil

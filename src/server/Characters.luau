@@ -157,7 +157,7 @@ function Characters.spawn(player)
 	local old = player.Character
 	local humanoid = body:FindFirstChildOfClass("Humanoid")
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
-	body:SetAttribute("Weapon", "Fists")
+	body:SetAttribute("Weapon", Progression.weapon(player))
 	body:PivotTo(Characters.spawnPoint(player))
 	player.Character = body
 	body.Parent = Workspace
