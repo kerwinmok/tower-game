@@ -5,6 +5,7 @@
 	owned is a player's { [id] = rank }. Rank 0 is not bought yet.
 ]]
 
+local Elements = require(script.Parent.Elements)
 local Mastery = require(script.Parent.Mastery)
 
 local Catalog = {}
@@ -30,10 +31,6 @@ Catalog.list = {
 		track = "Movement", name = "Blitz Run", price = 500, mastery = 3, after = "SwiftRun", about = "Hold the run key to burn energy and tear down the street.",
 		ranks = "+3 top speed", evolved = { "Storm Run", "Burns half the energy" },
 	},
-	Normal = {
-		track = "Movement", dash = true, name = "Dash", base = 500, mastery = 1, about = "Cheap and quick to use again.",
-		ranks = "-5% energy, -4% cooldown", evolved = { "Twin Dash", "Two dashes before the cooldown" },
-	},
 	Evade = {
 		track = "Movement", dash = true, name = "Evade Step", price = 300, mastery = 1, about = "A spin with the longest window in which nothing can hit you.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Phantom Step", "Dodging an attack gives its energy back" },
@@ -49,6 +46,45 @@ Catalog.list = {
 	Blink = {
 		track = "Movement", dash = true, name = "Instant Transmission", price = 6000, mastery = 8, about = "Vanish and appear somewhere else. Walls still stop you.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Afterimage", "Strikes everyone where you appear" },
+	},
+
+	-- Elements. The first of each comes with the other two.
+	Light = {
+		track = "Element", element = "Light", name = "Light", price = 2500, mastery = 3, about = "Quick hits that land one after another.",
+		ranks = "+4% damage with Light", evolved = { "Radiance", "Critical hits come more often and deal 35% more" },
+	},
+	LightMove = {
+		track = "Element", element = "Light", name = "Light Barrage", base = 1000, mastery = 2, after = "Light", about = "Eight strikes in half a second.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Starfall Barrage", "Twelve strikes, then a burst of light" },
+	},
+	LightDash = {
+		track = "Element", element = "Light", dash = true, name = "Flash Step", base = 700, mastery = 1, after = "Light", about = "Gone before they see it.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Twin Flash", "Two dashes before the cooldown" },
+	},
+	Fire = {
+		track = "Element", element = "Fire", name = "Fire", price = 2500, mastery = 3, about = "Longer reach, and everything you hit burns.",
+		ranks = "+4% damage with Fire", evolved = { "Inferno", "Burning hurts half as much again" },
+	},
+	FireMove = {
+		track = "Element", element = "Fire", name = "Fireball", base = 1000, mastery = 2, after = "Fire", about = "Throw a ball of fire that bursts where it lands.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Phoenix Volley", "Three fireballs at once" },
+	},
+	FireDash = {
+		track = "Element", element = "Fire", dash = true, name = "Flame Dash", base = 700, mastery = 1, after = "Fire", about = "Leaves a burning trail.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Phoenix Dash", "Ends in an explosion" },
+	},
+	Rock = {
+		track = "Element", element = "Rock", name = "Rock", price = 2500, mastery = 3, about = "Slow, heavy hits that break anything.",
+		ranks = "+4% damage with Rock", evolved = { "Bedrock", "+25 more defense" },
+	},
+	RockMove = {
+		track = "Element", element = "Rock", name = "Stone Edge", base = 1000, mastery = 2, after = "Rock",
+		about = "Coat your weapon in stone: +35% damage, +40 defense for 8 s.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Mountain Edge", "Lasts 10 seconds and heals you" },
+	},
+	RockDash = {
+		track = "Element", element = "Rock", dash = true, name = "Boulder Charge", base = 700, mastery = 1, after = "Rock", about = "Ram through enemies and walls.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Avalanche", "Ends in a shockwave" },
 	},
 
 	-- Fist
@@ -84,15 +120,15 @@ Catalog.list = {
 	},
 }
 
--- The order the shop shows them in.
+-- The order the shop shows them in. Elements have a page of their own.
 Catalog.ORDER = {
-	Movement = { "SwiftRun", "Run", "Normal", "Evade", "Burst", "Long", "Blink" },
+	Movement = { "SwiftRun", "Run", "Evade", "Burst", "Long", "Blink" },
 	Fist = { "Fists", "Slam" },
 	Katana = { "Katana", "Severing", "ThousandCuts", "WorldEnder" },
 }
 
--- What everyone starts with.
-Catalog.FREE = { Fists = 1, Normal = 1 }
+-- What everyone starts with, besides the element they are born with.
+Catalog.FREE = { Fists = 1 }
 
 function Catalog.rank(owned, id)
 	return owned[id] or 0
@@ -140,6 +176,13 @@ function Catalog.problem(owned, id, masteryLevel, shards)
 		return "shards"
 	end
 	return nil
+end
+
+-- Adds an element, with its move and its dash.
+function Catalog.awaken(owned, element, rank)
+	for _, id in Elements.items(element) do
+		owned[id] = math.max(owned[id] or 0, rank or 1)
+	end
 end
 
 function Catalog.nameOf(owned, id)
