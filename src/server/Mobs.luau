@@ -190,6 +190,7 @@ local function knockOut(mob, knock, by, isHeavy)
 		if Progression.special(by, "Hat") then
 			Vitals.gain(by, HARVEST)
 		end
+		Characters.heal(by, Progression.stats(by).leech)
 	end
 
 	local credited = {}
@@ -198,9 +199,10 @@ local function knockOut(mob, knock, by, isHeavy)
 		if player.Parent == Players and isFair and os.clock() - work.at < CREDIT_TIME then
 			table.insert(credited, player)
 			local shards, xp = Economy.kill(mob.kind.worth, mob.level)
-			local paid = Wallet.earn(player, shards, true)
+			local stats = Progression.stats(player)
+			local paid = Wallet.earn(player, shards * (1 + stats.fortune), true)
 			Broadcast.to(player, "shards", position, paid)
-			Progression.addXp(player, xp)
+			Progression.addXp(player, xp * (1 + stats.wisdom))
 			Inventory.drop(player, mob.area, mob.boss, position)
 		end
 	end
@@ -545,7 +547,11 @@ local function land(mob)
 	for _, target in caught(mob) do
 		local flat = (target.root.Position - origin) * FLAT
 		local away = if flat.Magnitude > 0.5 then flat.Unit else look
-		Characters.hurt(target.player, attack.damage * Levels.health(mob.level), (away + Vector3.yAxis * 0.35) * attack.knock)
+		local isHurt = Characters.hurt(target.player, attack.damage * Levels.health(mob.level), (away + Vector3.yAxis * 0.35) * attack.knock)
+		local thorns = Progression.stats(target.player).thorns
+		if isHurt and thorns > 0 then
+			Mobs.hurt(mob, Levels.power(Progression.level(target.player)) * thorns, nil, target.player, { isPlain = true })
+		end
 	end
 	local reach = (attack.radius or attack.reach) * mob.grow
 	if attack.breaks then

@@ -269,7 +269,7 @@ local function upkeep(dt)
 			missingSince[player] = nil
 			local root, humanoid = Characters.rootOf(player)
 			if root and humanoid.Health < humanoid.MaxHealth and now - (lastHurt[player] or 0) > REGEN_DELAY then
-				humanoid.Health = math.min(humanoid.Health + humanoid.MaxHealth * REGEN_PER_SECOND * dt, humanoid.MaxHealth)
+				humanoid.Health = math.min(humanoid.Health + humanoid.MaxHealth * REGEN_PER_SECOND * (1 + Progression.stats(player).mending) * dt, humanoid.MaxHealth)
 			end
 		elseif Profile.get(player) then
 			-- Fell out of the world, or something deleted the body.
