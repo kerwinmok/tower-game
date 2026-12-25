@@ -79,4 +79,97 @@ local flecks = {}
 local burners = {}
 local eyes = Vector3.zero -- where the camera is this frame
 
+local function between(range)
+	return range[1] + (range[2] - range[1]) * math.random()
+end
+
+-- Two directions at right angles to a way and to each other. The first lies flat in the
+-- picture, so that a hook to that side can be seen.
+local function sides(way, position)
+	local side = way:Cross(Workspace.CurrentCamera.CFrame.Position - position)
+	if side.Magnitude < 0.1 then
+		side = way:Cross(if math.abs(way.Y) > 0.95 then Vector3.xAxis else UP)
+	end
+	side = side.Unit
+	return side, side:Cross(way)
+end
+
+--[[
+	How an attachment has to be turned for a strip that leaves it along tangent to lie flat in
+	the picture. FaceCamera does nearly the same, but cuts the ends off at an angle, and then
+	two strips that meet do not fit together.
+]]
+local function facing(position, tangent)
+	tangent = tangent.Unit
+	local across = tangent:Cross(eyes - position)
+	if across.Magnitude < 1e-3 then
+		across = tangent:Cross(if math.abs(tangent.Y) > 0.95 then Vector3.xAxis else UP)
+	end
+	return CFrame.fromMatrix(position, tangent, across.Unit)
+end
+Tongues.facing = facing
+
+local function born(position, way, long, wide, seconds, drift, isLoose)
+	local distance = (Workspace.CurrentCamera.CFrame.Position - position).Magnitude
+	if distance > GONE or #alive >= MOST * Quality.now.particles then
+		return nil
+	end
+	local tongue = pool:take()
+	if not tongue then
+		return nil
+	end
+	local near = math.clamp(distance / (long * 3.4), 0.16, 1) -- one right in front of the eyes would hide everything
+	long, wide = long * near, wide * near
+	tongue.position, tongue.way, tongue.long, tongue.wide = position, way.Unit, long, wide
+	tongue.seconds, tongue.drift, tongue.began, tongue.seed = seconds, drift or Vector3.zero, os.clock(), math.random() * 100
+	tongue.side, tongue.up = sides(tongue.way, position)
+	tongue.hook = (0.4 + math.random() * 0.8) * (if math.random() < 0.5 then -1 else 1)
+	tongue.burner, tongue.spot, tongue.isLoose = nil, nil, isLoose
+	for index, beam in tongue.beams do
+		beam.Enabled = index < 3 or distance < FAR
+		beam.Width0 = 0
+		beam.ZOffset = (index - 2) * long * APART
+		tongue.roots[index].Enabled, tongue.roots[index].Width1, tongue.roots[index].ZOffset = isLoose and beam.Enabled, 0, beam.ZOffset
+	end
+	table.insert(alive, tongue)
+	return tongue
+end
+
+--[[
+	One tongue from a point, along way. It lives for so many seconds, and its base moves
+	with drift, in studs a second.
+]]
+function Tongues.lick(position, way, long, wide, seconds, drift)
+	born(position, way, long, wide, seconds, drift, true)
+end
+
+--[[
+	Something that burns. info has:
+		count             how many tongues at once
+		long, wide        how big they are: { from, to } in studs
+		seconds           how long one lives: { from, to }
+		part, spot()      each starts at a random point of this part's space...
+		position()        ...or anywhere in the world, if there is no part
+		way()             where they point; up if left out, or whatever spot() returns after it
+		isLoose           whether they come to a point at the bottom too, or are cut off there
+		flecks            how likely each is to throw off a loose sliver, from 0 to 1
+	Returns it. Set Enabled to false to let it die down, or give it to Tongues.stop.
+]]
+function Tongues.burn(info)
+	info.Enabled, info.now, info.wait, info.velocity, info.last = if info.Enabled == nil then true else info.Enabled, info.now or 0, 0, Vector3.zero, nil
+	if info.part and not info.isWatched then
+		info.isWatched = true
+		info.part.Destroying:Once(function()
+			Tongues.stop(info)
+		end)
+	end
+	burners[info] = true
+	return info
+end
+
+function Tongues.stop(burner)
+	burner.Enabled = false
+	burners[burner] = nil
+end
+
 return Tongues
