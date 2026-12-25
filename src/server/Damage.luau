@@ -20,7 +20,7 @@ local function base(player, weapon, move, skill)
 		* (if skill then Catalog.skillPower(Catalog.rank(owned, skill)) else 1)
 end
 
--- Against enemies. weapon is Fists or Katana. Returns the damage and whether it
+-- Against enemies. weapon is Fists, Katana or Rings. Returns the damage and whether it
 -- was a critical hit.
 function Damage.toMob(player, weapon, move, skill)
 	local stats = Progression.stats(player)

@@ -1,4 +1,5 @@
--- The move that comes with each element, and what their dashes leave behind.
+-- The quick blast and the move that come with each element, and what their dashes
+-- leave behind.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -7,6 +8,7 @@ local Elements = require(ReplicatedStorage.Shared.Elements)
 local Abilities = require(script.Parent.Abilities)
 local Blast = require(script.Parent.Blast)
 local Broadcast = require(script.Parent.Broadcast)
+local Chain = require(script.Parent.Chain)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
 local Damage = require(script.Parent.Damage)
@@ -40,6 +42,41 @@ local function strikeWall(use, origin, reach, damage, splash, skill)
 	end
 end
 
+local function weaponOf(player)
+	return player.Character:GetAttribute("Weapon") or "Fists"
+end
+
+-- Blasts --------------------------------------------------------------------------
+
+Abilities.define("Weave", {
+	aims = true,
+	prepare = function(use)
+		local name = Progression.element(use.player)
+		if not name or use.args[1] ~= name then
+			return "bad"
+		end
+		use.name, use.tuning, use.cooldownKey = name, Elements.list[name].weave, name .. "Weave"
+		use.rank = Progression.rank(use.player, name)
+		use.cost, use.cooldown = use.tuning.energy, use.tuning.cooldown
+		return nil
+	end,
+	run = function(use)
+		local tuning, player, direction = use.tuning, use.player, use.direction
+		Chain.spend(use)
+		Chain.flow(use, tuning.duration / Progression.stats(player).pace)
+		local targets = Mobs.inFront(use.origin, direction, tuning.reach, tuning.angle)
+		Broadcast.at(use.root.Position, "weave", player, use.name, use.origin, direction, if targets[1] then targets[1].root.Position else nil, use.chained)
+		local push = direction * FLAT * tuning.push + Vector3.yAxis * tuning.lift
+		for index = 1, math.min(#targets, tuning.most) do
+			local amount, isCrit = Damage.toMob(player, weaponOf(player), tuning.damage * use.power)
+			Mobs.hurt(targets[index], amount, push, player, { crit = isCrit, track = "Element", stun = tuning.stun, ignites = tuning.ignites })
+		end
+		if #targets == 0 then
+			strikeWall(use, use.origin, direction * tuning.reach, tuning.wallDamage * use.power, 3)
+		end
+	end,
+})
+
 -- Moves ---------------------------------------------------------------------------
 
 local moves = {}
@@ -54,7 +91,7 @@ function moves.Light(use)
 		end
 		local targets = Mobs.inFront(use.root.Position + offset, direction, tuning.reach, 50)
 		for index = 1, math.min(#targets, STRIKE_MOST) do
-			local amount, isCrit = Damage.toMob(player, use.weapon, tuning.damage, use.skill)
+			local amount, isCrit = Damage.toMob(player, use.weapon, tuning.damage * use.power, use.skill)
 			Mobs.hurt(targets[index], amount, direction * FLAT * 5, player, { crit = isCrit, track = "Element" })
 		end
 	end
@@ -62,7 +99,7 @@ function moves.Light(use)
 	if tuning.burst then
 		local position = use.root.Position + direction * FLAT * 6
 		Broadcast.at(position, "burst", "Light", position, tuning.radius)
-		Blast(player, position, tuning.radius, { damage = tuning.burst, push = 42, lift = 20, weapon = use.weapon, skill = use.skill, track = "Element" })
+		Blast(player, position, tuning.radius, { damage = tuning.burst * use.power, push = 42, lift = 20, weapon = use.weapon, skill = use.skill, track = "Element" })
 	end
 end
 
@@ -82,7 +119,7 @@ local function fly(use, shot, direction)
 		left -= step
 	end
 	Broadcast.at(position, "burst", "Fire", position, tuning.radius, player, shot)
-	Blast(player, position, tuning.radius, { damage = tuning.damage, falloff = 0.5, push = 26, lift = 16, weapon = use.weapon, skill = use.skill, track = "Element" })
+	Blast(player, position, tuning.radius, { damage = tuning.damage * use.power, falloff = 0.5, push = 26, lift = 16, weapon = use.weapon, skill = use.skill, track = "Element" })
 	if hit and not hit.Instance:IsDescendantOf(Workspace.Mobs) then
 		local damage = Damage.toBuilding(player, use.weapon, tuning.wallDamage, use.skill)
 		Structure.strike(hit.Instance, hit.Position, direction, damage, tuning.radius * 0.55, player, "Element")
@@ -112,7 +149,7 @@ function moves.Rock(use)
 	if isUp(use) then
 		local position = use.root.Position - Vector3.yAxis * 3
 		Collapse.shockwave(position, tuning.radius, 40)
-		Blast(player, position, tuning.radius, { damage = tuning.damage, falloff = 0.4, push = 30, lift = 24, weapon = use.weapon, skill = use.skill, track = "Element" })
+		Blast(player, position, tuning.radius, { damage = tuning.damage * use.power, falloff = 0.4, push = 30, lift = 24, weapon = use.weapon, skill = use.skill, track = "Element" })
 	end
 end
 
@@ -130,12 +167,12 @@ Abilities.define("Element", {
 		use.isEvolved = Progression.isEvolved(player, id)
 		use.tuning = Elements.moveOf(name, use.isEvolved)
 		use.cost, use.cooldown = use.tuning.energy, use.tuning.cooldown
-		use.weapon = if player.Character:GetAttribute("Weapon") == "Katana" then "Katana" else "Fists"
+		use.weapon = weaponOf(player)
 		return nil
 	end,
 	run = function(use)
-		-- No punches in the middle of it.
-		use.record.nextPunch = math.max(os.clock(), use.record.nextPunch or 0) + use.tuning.duration * 0.9
+		Chain.spend(use)
+		Chain.flow(use, use.tuning.frees)
 		Broadcast.at(use.root.Position, "element", use.player, use.name, use.isEvolved, use.origin, use.direction)
 		moves[use.name](use)
 	end,
