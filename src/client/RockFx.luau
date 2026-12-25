@@ -419,20 +419,19 @@ local function flat(direction, otherwise)
 	return if way.Magnitude > 0.05 then way.Unit else otherwise
 end
 
--- A few spikes that break out under one point.
+-- A few stones that are heaved up under one point.
 function RockFx.cluster(floor, height, way)
 	for index = 1, 3 do
 		local angle = index / 3 * math.pi * 2 + math.random()
 		local out = vec(math.cos(angle), 0, math.sin(angle))
-		RockFx.spike(floor + out * height * 0.2, height * (1.1 - 0.2 * index), height * 0.34, (out + way * 0.6).Unit, 0.3 + math.random() * 0.2, 0.55)
+		RockFx.heave(floor + out * height * 0.3, height * (1 - 0.18 * index), height * 0.62, (out + way * 0.6).Unit, 0.35 + math.random() * 0.25, 0.55)
 	end
 end
 
 -- A blow that lands. The heavy ones break the ground open below it.
 function RockFx.hit(position, isHeavy, direction)
-	RockFx.debris(position, -direction * 0.5, if isHeavy then 9 else 4, if isHeavy then 0.8 else 0.45, if isHeavy then 26 else 17)
-	Glow.dust(position, if isHeavy then 9 else 3, if isHeavy then 4.4 else 2.4, 11)
-	Glow.halo(position, if isHeavy then 6 else 3, if isHeavy then 0.7 else 0.3, 0.18, ROCK.neon)
+	RockFx.debris(position, -direction * 0.5, if isHeavy then 11 else 6, if isHeavy then 1.1 else 0.6, if isHeavy then 26 else 18)
+	RockFx.dust(position, if isHeavy then 12 else 6, if isHeavy then 4.8 else 3, 12)
 	if not isHeavy then
 		return
 	end
@@ -446,47 +445,48 @@ function RockFx.hit(position, isHeavy, direction)
 end
 
 --[[
-	A row of spikes that runs along the ground and gets taller, at speed studs a second.
-	met is how far along it there is an enemy, each of whom gets a bigger bunch of them.
+	A boulder that tears along the ground at speed studs a second, growing as it goes, and
+	breaks apart at the end. met is how far along it there is an enemy, each of whom gets the
+	ground heaved up below them.
 ]]
 function RockFx.line(from, way, reach, speed, met)
 	local floor = RockFx.floor(from)
 	if not floor then
 		return
 	end
-	local across = way:Cross(UP)
-	local count = math.max(math.floor((reach - 2) / 2.5), 2)
-	for index = 1, count do
-		local share = index / count
-		local ahead = 2.4 + (reach - 2.4) * share
-		task.delay(ahead / speed, function()
-			local spot = floor + way * ahead
-			local side = if index % 2 == 0 then 1 else -1
-			local height = 1.5 + 3.4 * share
-			RockFx.spike(spot + across * side * (0.35 + share * 0.7), height, 0.8 + 0.75 * share, (way + across * side * 0.55).Unit, 0.32 + math.random() * 0.16, 0.5 + 0.2 * share)
-			if index % 2 == 0 then
-				RockFx.spike(spot - across * side * (1.1 + share * 0.8) - way * 0.8, height * 0.55, 0.6 + 0.4 * share, (way - across * side).Unit, 0.55, 0.45)
-				Glow.dust(spot, 4, 3 + 2 * share, 15, Vector2.new(60, 60))
-				RockFx.debris(spot + UP * 0.5, UP * 0.6, 2, 0.5, 18)
-			end
-		end)
-	end
+	local starts = 2.6
+	local boulder = RockFx.boulder(5.2)
+	RockFx.dust(floor + way * starts, 8, 3.4, 16, Vector2.new(70, 70))
+	RockFx.rift(floor + way * starts, way, reach - starts, speed, 1.8)
+	Frames.run((reach - starts) / speed, function(progress)
+		if boulder then
+			local share = 0.5 + 0.5 * math.min(progress * 1.6, 1)
+			boulder:grow(share)
+			boulder:move(floor + way * (starts + (reach - starts) * progress) + UP * boulder.size * share * 0.36, way)
+		end
+	end, function()
+		local spot = floor + way * reach
+		if boulder then
+			boulder:smash(way)
+		end
+		RockFx.fracture(spot, 8, 2)
+		RockFx.cluster(spot, 4.6, way)
+		RockFx.dust(spot, 9, 6, 20, Vector2.new(75, 75))
+		Glow.ring(spot + UP * 0.4, 8, 0.6, 0.24, ROCK.pale)
+		CameraFx.shakeFrom(spot, 0.45, 80)
+		Sfx.playAt("rockHeavy", spot, 0.9)
+	end)
 	for index, distance in met do
 		if index <= 5 then
 			task.delay(distance / speed, function()
-				RockFx.cluster(floor + way * distance, 6, way)
-				RockFx.debris(floor + way * distance + UP, UP * 0.9, 6, 0.8, 26)
-				CameraFx.shakeFrom(floor + way * distance, 0.3, 60)
+				local spot = floor + way * distance
+				RockFx.cluster(spot, 4.4, way)
+				RockFx.debris(spot + UP, UP * 0.9, 6, 0.9, 26)
+				RockFx.dust(spot, 6, 4, 18, Vector2.new(60, 60))
+				CameraFx.shakeFrom(spot, 0.3, 60)
 			end)
 		end
 	end
-	task.delay(reach / speed, function()
-		local spot = floor + way * reach
-		RockFx.fracture(spot, 8, 2)
-		RockFx.cluster(spot, 5.4, way)
-		Glow.ring(spot + UP * 0.4, 7, 1, 0.24, ROCK.neon)
-		Sfx.playAt("rockHeavy", spot, 0.8)
-	end)
 	CameraFx.shakeFrom(from, 0.28, 60)
 end
 
