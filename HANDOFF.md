@@ -2,13 +2,13 @@
 
 Written on 24 December 2026, at the end of Phase 4. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
-**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built. The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
+**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements the user asked for after them. The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
 ## What this is
 
 A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
 
-- `src/` is the real source: 102 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 110 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -74,6 +74,21 @@ Tested in Studio with no console errors: all three sets from the front and back,
 
 Not tested: how others see your gear, a drop from a real enemy (they came from a test command that uses the same code), the gear menu on a phone, and the meshes in a published game.
 
+### What the elements added
+The user asked for elements to imbue attacks with, one you are born with, a move and a dash for each that you can upgrade, nicer attack animations and crisper sound.
+- `shared/Elements.luau` has every number. **Light** is faster and weaker, with more critical hits. **Fire** reaches further and burns. **Rock** is slower and hits harder, with defense and more damage to walls.
+- **Born with one:** picked at random for a new save, 8% stronger for that player, shown in a banner. The other two are awakened with Shards.
+- **Moves (C):** Light Barrage, Fireball, and Stone Edge, which coats the blade or fists in stone. **Dashes (Q):** Flash Step, Flame Dash (leaves a burning trail) and Boulder Charge (rams enemies and walls). Each has ranks and an evolved form in `Catalog`.
+- X changes element, and the menu has an Element page. The mastery track "Element" grows with every hit.
+- Server: `Elemental.luau` (moves and dashes), `Blast.luau`, burning in `Mobs.luau`. Client: `Element.luau`, `ElementFx.luau`, `StoneCoat.luau`.
+- Players move themselves, so the server sees the end of a dash late. `arrival` in `Elemental.luau` waits for it; without that, trails had no length.
+- **Animations:** every strike in `R6Poses.luau` was redone with a wind-up, a snap and a follow-through. The katana now has four swings in a row, and each element its own last punch.
+- **Sound:** `client/Sfx.luau` builds each sound from layers and starts every recording where it gets loud. Many used to begin 0.1 to 1 second late.
+
+Tested in Studio: all three with fists, the katana, moves and dashes; buying, imbuing, and the X and Z keys; burning, kills, wall breaking, and both ultimates. No errors from the game. 60 fps; one frame of 42 ms in one run and one of 35 ms in another, none over 25 ms during World Ender. The sound mix never reached its limit.
+
+Not tested: how others see the elements, the Element page and buttons on a phone, and a boss. Nobody has listened to the new sounds yet: they were picked by name and by measuring them.
+
 ### Changing a model
 1. Blender 5.3.1 is in `C:\Users\kerwi\.tools\blender\`. It is a portable copy, so nothing is installed.
 2. Look at a piece: in `assets/blender`, run `blender --background --factory-startup --python preview.py -- alley out.png front back` (or `lantern`, `railbreaker`, `extras`, `katana`).
@@ -86,7 +101,7 @@ Studio shows a file's vertex colours without converting them, so `export.py` wri
 
 ### Left for later phases on purpose
 - Bow mastery, the bow and all bow items (Phase 5). Add "Bow" to `Mastery.ORDER` and `Catalog.ORDER`, and a `bow` extra stat to `Gear`.
-- Flurry Rush, Crescent Wave, Iaido Rush, a real katana combo (Phase 5). The katana's left click is still one slash.
+- Flurry Rush, Crescent Wave, Iaido Rush, a real katana combo (Phase 5). The katana's left click now has four swings, but no special third hit.
 - Slam and both ultimates work with any weapon in hand. Phase 5 ties skills to weapons (E, R and T).
 - Shards and gear are safe at once. Carrying and banking them is Phase 8.
 - The gate doesn't show Power yet, and cleared floors don't grow with the player (Phase 8).
@@ -136,7 +151,7 @@ No other packages are needed.
    On 24 December the 94 scripts in the place and in `src/` were compared and matched exactly.
 5. Save with Ctrl+S while the test is stopped. Don't rebuild the place with `rojo build` over `Destruction.rbxl`: that would drop the settings below.
 
-**Keys:** left click attack (hold for heavy), Q dash, Z change dash, Shift Blitz Run, E Meteor Slam, R Thousand Cuts, T World Ender, 1 and 2 weapons, V view, M menu, F doorways.
+**Keys:** left click attack (hold for heavy), Q dash, Z change dash, Shift Blitz Run, E Meteor Slam, C element move, X change element, R Thousand Cuts, T World Ender, 1 and 2 weapons, V view, M menu, F doorways.
 
 **Test players (Studio only):** `[` and `]` switch between five ready-made players, from "New player" to "Everything". They live in `src/shared/TestStages.luau`. Progress resets on Stop until the game is published.
 
@@ -149,7 +164,7 @@ No other packages are needed.
 
 - **Rules** (`Catalog`, `Gear`, `Mastery`, `Economy`, `Stats`, `ProfileStore`) are plain modules. Clone `Shared` in Edit mode, `require` the clone and check it. A plain `require` returns an old cached copy.
 - **Systems** must be driven through real keys or the remotes. `require` from the Studio tool loads a separate copy that shares nothing with the running game.
-- **Remotes:** `Act` for abilities (`id, name, ...`), `Ask` for everything else (`buy`, `wear`, `takeOff`, `salvage`, `reroll`, `spend`, `dash`, `travel`), `Data` for private progress, `Fx` for effects. In Studio, `Ask` also takes `testStage` (1 to 5), `testFloor` (1 to 3), `testGear` (how many random items) and `testDrop` (set 1 to 3, rarity 1 to 5: drops one in front of you).
+- **Remotes:** `Act` for abilities (`id, name, ...`), `Ask` for everything else (`buy`, `wear`, `takeOff`, `salvage`, `reroll`, `spend`, `dash`, `travel`), `Data` for private progress, `Fx` for effects. In Studio, `Ask` also takes `testStage` (1 to 5), `testFloor` (1 to 3), `testElement` (Light, Fire or Rock), `testGear` (how many random items) and `testDrop` (set 1 to 3, rarity 1 to 5: drops one in front of you).
 - **Mouse clicks** sent by the Studio tool don't count the 58-pixel top bar: subtract 58 from a screenshot's y.
 - The user sometimes plays during a test. Check for recent input before stopping it or sending keys.
 - After each phase: no console errors, 60 fps with 25 enemies and an ultimate, no frame over 33 ms.
@@ -163,6 +178,8 @@ No other packages are needed.
 | Mastery speed | `shared/Mastery.luau` |
 | Items, odds, stats, specials | `shared/Gear.luau` |
 | Gear models | `assets/blender/`, `shared/GearModel.luau`, `server/Outfit.luau`, `client/GearFx.luau` |
+| Elements | `shared/Elements.luau`, `server/Elemental.luau`, `client/ElementFx.luau` |
+| Sounds | `client/Sfx.luau` |
 | Level curve and power | `shared/Levels.luau` |
 | Stats | `shared/Stats.luau` |
 | Every ability's cost and cooldown | `shared/Skills.luau`, `shared/Dashes.luau` |
