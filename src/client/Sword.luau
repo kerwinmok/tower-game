@@ -74,6 +74,13 @@ local AURAS = {
 	end,
 }
 
+-- Gives any other blade the same flames or glints.
+function Sword.aura(element, part, scale)
+	if AURAS[element.name] then
+		AURAS[element.name](part, scale)
+	end
+end
+
 local function newPart(name, mesh, scale, anchored, parent)
 	local part = GearModel.copy(mesh)
 	if not part then -- better a plain bar than an empty hand
@@ -96,7 +103,7 @@ end
 function Sword.new(parent, anchored, scale, owner)
 	scale = scale or 1
 	local look = lookOf(owner)
-	local sword = setmetatable({ pieces = {}, welds = {}, grip = GRIP.Rotation + GRIP.Position * scale }, Sword)
+	local sword = setmetatable({ pieces = {}, welds = {}, grip = Sword.gripOf(scale) }, Sword)
 	for name, mesh in PIECES do
 		local part, offset = newPart(name, mesh, scale, anchored, parent)
 		sword.pieces[part] = offset
@@ -132,10 +139,7 @@ function Sword.new(parent, anchored, scale, owner)
 					Lifetime = NumberRange.new(0.25, 0.5), Rate = 26, Speed = NumberRange.new(0.2, 0.8),
 				}, part)
 			end
-			local aura = AURAS[look.element.name]
-			if aura then
-				aura(part, scale)
-			end
+			Sword.aura(look.element, part, scale)
 		end
 	end
 	return sword
@@ -168,9 +172,13 @@ function Sword:weldTo(limb, grip)
 	end
 end
 
--- roll turns it around the blade.
-function Sword:place(armFrame, roll)
-	local grip = armFrame * self.grip * CFrame.Angles(0, 0, roll or 0)
+-- Where the handle is on an arm of some size.
+function Sword.gripOf(scale)
+	return GRIP.Rotation + GRIP.Position * scale
+end
+
+-- grip is where the handle is in the world.
+function Sword:place(grip)
 	for part, offset in self.pieces do
 		part.CFrame = grip * offset
 	end
