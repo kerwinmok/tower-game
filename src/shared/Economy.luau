@@ -8,7 +8,7 @@ local Economy = {
 
 -- Each of these returns Shards, then XP. level is that of the enemies around.
 
--- For an enemy. worth comes from MobTypes: 1 for a Thug, 16 for the Gang Lord.
+-- For an enemy. worth comes from MobTypes: 1 for a Squire, 16 for the Iron Regent.
 function Economy.kill(worth, level)
 	return worth * (5 + 1.3 * level), worth * (20 + 6 * level)
 end
