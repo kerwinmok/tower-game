@@ -7,13 +7,16 @@ local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CutPlane = require(ReplicatedStorage.Shared.CutPlane)
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Abilities = require(script.Parent.Abilities)
+local Blast = require(script.Parent.Blast)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
 local Damage = require(script.Parent.Damage)
+local Elemental = require(script.Parent.Elemental)
 local Goals = require(script.Parent.Goals)
 local Guard = require(script.Parent.Guard)
 local Hits = require(script.Parent.Hits)
@@ -41,17 +44,6 @@ local function findStructure(origin, reach)
 	return Workspace:Raycast(origin, reach, params)
 end
 
--- Enemies in front of the player and not behind a wall, nearest first.
-local function inFront(use, reach, angle)
-	local found = {}
-	for _, near in Mobs.near(use.origin, reach) do
-		if Hits.isAhead(use.origin, use.direction, near.mob.root.Position, angle) and Hits.reaches(use.origin, near.mob.root, near.mob.scale) then
-			table.insert(found, near.mob)
-		end
-	end
-	return found
-end
-
 local function punchMove(step)
 	return if step == 0 then Weapons.Fists.heavy else Weapons.Fists.combo[step]
 end
@@ -61,6 +53,7 @@ Abilities.define("Punch", {
 	aims = true,
 	prepare = function(use)
 		local fists, record = Weapons.Fists, use.record
+		local pace = Progression.stats(use.player).pace
 		local step = use.args[1]
 		if not punchMove(step) then
 			return "bad"
@@ -71,29 +64,31 @@ Abilities.define("Punch", {
 		local nextPunch = record.nextPunch or 0
 		if now < nextPunch - GRACE then
 			return "cooldown"
-		elseif step == 0 and now - (record.punchedAt or 0) < fists.chargeAfter + fists.chargeTime * 0.6 then
+		elseif step == 0 and now - (record.punchedAt or 0) < fists.chargeAfter + fists.chargeTime * 0.6 / pace then
 			return "cooldown"
 		elseif step > 1 and step ~= (record.step or 0) + 1 then
 			step = 1 -- skipped ahead in the combo
 		end
 		record.punchedAt, record.step = now, step % #fists.combo
-		record.nextPunch = math.max(now, nextPunch) + punchMove(step).duration * 0.95
+		record.nextPunch = math.max(now, nextPunch) + punchMove(step).duration * 0.95 / pace
 		use.step = step
 		return nil
 	end,
 	run = function(use)
 		local player, step, direction = use.player, use.step, use.direction
-		local move = punchMove(step)
-		Broadcast.at(use.root.Position, "punch", player, move.anim)
+		local move, stats = punchMove(step), Progression.stats(player)
+		local reach = Weapons.Fists.range * stats.reach + 1
+		local anim = if step == #Weapons.Fists.combo then Elements.of(Progression.element(player)).finisher else move.anim
+		Broadcast.at(use.root.Position, "punch", player, anim, stats.pace)
 		local push = (direction * FLAT + Vector3.yAxis * 0.1) * move.knock + Vector3.yAxis * (move.lift or 0)
-		local targets = inFront(use, Weapons.Fists.range + 1, 50)
+		local targets = Mobs.inFront(use.origin, direction, reach, 50)
 		for index = 1, math.min(#targets, 3) do
 			local amount, isCrit = Damage.toMob(player, "Fists", move.damage)
 			Mobs.hurt(targets[index], amount, push, player, { heavy = step == 0 or step == 4, crit = isCrit, track = "Fist" })
 			Vitals.gain(player, HIT_ENERGY)
 		end
 		if #targets == 0 then
-			local hit = findStructure(use.origin, direction * (Weapons.Fists.range + 1))
+			local hit = findStructure(use.origin, direction * reach)
 			if hit then
 				local splash = move.splash and (if Progression.isEvolved(player, "Fists") then move.evolvedSplash else move.splash)
 				Structure.strike(hit.Instance, hit.Position, direction, Damage.toBuilding(player, "Fists", move.damage), splash, player, "Fist")
@@ -102,20 +97,29 @@ Abilities.define("Punch", {
 	end,
 })
 
+-- The first argument is which of the four swings it is. They take turns leaning
+-- to either side, and the cut leans with them.
 Abilities.define("Slash", {
 	aims = true,
 	prepare = function(use)
-		use.side = use.args[1]
-		return if use.side == 1 or use.side == -1 then nil else "bad"
+		use.swing = use.args[1]
+		if type(use.swing) ~= "number" or not Weapons.Katana.swings[use.swing] then
+			return "bad"
+		end
+		use.side = if use.swing % 2 == 1 then -1 else 1
+		use.cooldown /= Progression.stats(use.player).pace
+		return nil
 	end,
 	run = function(use)
 		local player, origin, direction, side = use.player, use.origin, use.direction, use.side
-		local report = { player = player, origin = origin, direction = direction, side = side }
+		local stats = Progression.stats(player)
+		local impactAt = Config.Slash.ImpactAt / stats.pace
+		local report = { player = player, origin = origin, direction = direction, side = side, swing = use.swing, pace = stats.pace }
 		local owned = Progression.owned(player)
-		local reach = Config.Slash.MobRange * (if Catalog.isEvolved(owned, "Katana") then 1.5 else 1)
-		for _, mob in inFront(use, reach, 55) do
+		local reach = Config.Slash.MobRange * stats.reach * (if Catalog.isEvolved(owned, "Katana") then 1.5 else 1)
+		for _, mob in Mobs.inFront(origin, direction, reach, 55) do
 			local amount, isCrit = Damage.toMob(player, "Katana", Config.Slash.Damage)
-			task.delay(Config.Slash.ImpactAt, Mobs.hurt, mob, amount, direction * FLAT * 34, player, { heavy = true, crit = isCrit, track = "Katana" })
+			task.delay(impactAt, Mobs.hurt, mob, amount, direction * FLAT * 34, player, { heavy = true, crit = isCrit, track = "Katana" })
 			Vitals.gain(player, HIT_ENERGY)
 		end
 
@@ -135,7 +139,7 @@ Abilities.define("Slash", {
 				if mostFloors > 0 and body.cuttable and not body.busy and body.building.cuts < Config.Slash.MaxCuts then
 					report.cut = Slicer.cutFalling(body, hit.Position, normal, player)
 				elseif not body.busy then
-					task.delay(Config.Slash.ImpactAt, function()
+					task.delay(impactAt, function()
 						if body.root.Parent then
 							Collapse.push(body, (direction + Vector3.yAxis * 0.35).Unit * Config.Slash.RubblePush)
 						end
@@ -146,7 +150,7 @@ Abilities.define("Slash", {
 				if hit.Distance < (if cutsWalls then Config.Slash.WallRange else reach) then
 					local move = if cutsWalls then Config.Slash.WallDamage else Config.Slash.Damage
 					local splash = if cutsWalls then Config.Slash.WallSplash else nil
-					task.delay(Config.Slash.ImpactAt, function()
+					task.delay(impactAt, function()
 						if hit.Instance.Parent then
 							Structure.strike(hit.Instance, hit.Position, direction, Damage.toBuilding(player, "Katana", move), splash, player, "Katana")
 						end
@@ -179,12 +183,7 @@ Abilities.define("Slam", {
 local function shockwave(use, position, radius, damage)
 	local player = use.player
 	Collapse.shockwave(position, radius, Config.Slam.PushSpeed)
-	for _, near in Mobs.near(position, radius) do
-		local away = (near.mob.root.Position - position) * FLAT
-		away = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
-		local amount, isCrit = Damage.toMob(player, "Fists", damage * (1 - 0.5 * math.max(near.distance, 0) / radius), "Slam")
-		Mobs.hurt(near.mob, amount, away * 40 + Vector3.yAxis * 30, player, { heavy = true, crit = isCrit, track = "Fist" })
-	end
+	Blast(player, position, radius, { damage = damage, falloff = 0.5, push = 40, lift = 30, skill = "Slam", track = "Fist" })
 	Structure.strike(use.root, position + Vector3.yAxis * 2, Vector3.yAxis, Damage.toBuilding(player, "Fists", damage, "Slam"), radius * 0.45, player, "Fist")
 end
 
@@ -214,7 +213,10 @@ Abilities.define("SlamLand", {
 Abilities.define("Dash", {
 	prepare = function(use)
 		local data = Profile.get(use.player)
-		local name = data and data.dash or "Normal"
+		if not data then
+			return "bad"
+		end
+		local name = Dashes.idOf(data.dash, data.element)
 		local dash = Dashes.of(name, Progression.isEvolved(use.player, name))
 		local direction = use.args[1]
 		if use.args[2] ~= name or not Hits.isVector(direction) or (direction * FLAT).Magnitude < 0.5 then
@@ -259,11 +261,7 @@ Abilities.define("Dash", {
 			end
 			if dash.strikes then
 				Broadcast.at(use.to, "smash", use.to - Vector3.yAxis * 2.5, STRIKE_RADIUS)
-				for _, near in Mobs.near(use.to, STRIKE_RADIUS) do
-					local away = ((near.mob.root.Position - use.to) * FLAT + use.direction * 0.1).Unit
-					local amount, isCrit = Damage.toMob(player, "Fists", dash.strikes)
-					Mobs.hurt(near.mob, amount, away * 40 + Vector3.yAxis * 16, player, { heavy = true, crit = isCrit })
-				end
+				Blast(player, use.to, STRIKE_RADIUS, { damage = dash.strikes, push = 40, lift = 16 })
 			end
 			return
 		end
@@ -279,6 +277,7 @@ Abilities.define("Dash", {
 				end
 			end
 		end
+		Elemental.dashed(use)
 	end,
 })
 
