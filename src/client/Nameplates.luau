@@ -3,6 +3,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local MobTypes = require(game:GetService("ReplicatedStorage").Shared.MobTypes)
 local Cinema = require(script.Parent.Cinema)
 local Pool = require(script.Parent.Pool)
 local create = require(script.Parent.Create)
@@ -55,7 +56,8 @@ local function add(model)
 		return
 	end
 	shown[model] = plate
-	plate.title.Text = string.format("%s  %d", string.upper(model:GetAttribute("Role") or model:GetAttribute("Title")), model:GetAttribute("Level"))
+	local kind, title = MobTypes[model.Name], string.upper(model:GetAttribute("Role") or model:GetAttribute("Title"))
+	plate.title.Text = if kind and kind.dummy then title else string.format("%s  %d", title, model:GetAttribute("Level"))
 	plate.gui.StudsOffsetWorldSpace = Vector3.new(0, 2.2 * model:GetScale(), 0)
 	plate.gui.Adornee, plate.gui.Enabled = head, true
 	local function refresh(health)

@@ -17,6 +17,9 @@
 	along the line that is shown while it aims.
 
 	look is what it wears, for server/MobArmor, and stance how it holds that.
+
+	A dummy stands where it is put, never fights back, is whole again a few seconds after the
+	last hit and teaches nobody anything.
 ]]
 
 local rgb, vec = Color3.fromRGB, Vector3.new
@@ -97,6 +100,21 @@ return {
 				reach = 9, width = 9, damage = 0.18, knock = 54, recover = 1.1, cooldown = 6, breaks = 1.2,
 			},
 		},
+	},
+	Dummy = {
+		name = "Training Dummy", role = "Dummy", dummy = true,
+		health = 60, worth = 0, walk = 0, scale = 1.1, stance = "Dummy",
+		weak = { limb = "Head", at = vec(0, 0.1, -0.6), out = vec(0, 0, -1), size = 1 },
+		look = { helm = "Bucket", plate = rgb(150, 122, 88), dark = rgb(78, 64, 50), accent = rgb(96, 72, 50) },
+		attacks = {},
+	},
+	PlatedDummy = {
+		name = "Plated Dummy", role = "Plated Dummy", dummy = true,
+		health = 60, worth = 0, walk = 0, scale = 1.2, stance = "Dummy",
+		plates = { health = 0.25, cut = 0.55 },
+		weak = { limb = "Torso", at = vec(0, 0.35, -0.72), out = vec(0, 0, -1), size = 1.1 },
+		look = { helm = "Bucket", isHeavy = true, plate = rgb(132, 136, 142), dark = rgb(78, 64, 50), accent = rgb(96, 72, 50) },
+		attacks = {},
 	},
 	Regent = {
 		name = "The Iron Regent", role = "Boss",

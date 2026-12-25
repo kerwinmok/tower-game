@@ -163,7 +163,9 @@ return function(model, kind)
 	both("Leg", "wedge", vec(0.7, 0.4, 0.32), at(0, 0.02, -0.62) * turn(0, 180), "accent")
 	both("Leg", "block", vec(1.12, 0.26, 1.42), at(0, -0.9, -0.14), "dark")
 
-	arms[look.arms](add, both)
+	if look.arms then
+		arms[look.arms](add, both)
+	end
 
 	if look.pack then -- a reactor on its back, which is where it hurts
 		add("Torso", "octo", vec(1.4, 1.5, 0.5), at(0, 0.3, 0.8), "dark")
