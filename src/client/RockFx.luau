@@ -217,6 +217,201 @@ function RockFx.fracture(floor, radius, lasts)
 	end)
 end
 
+-- The ground tears open along a line, at speed studs a second, with stones pushed aside.
+function RockFx.rift(from, way, reach, speed, lasts)
+	local across = way:Cross(UP)
+	local steps = math.max(math.floor(reach / 3.4), 2)
+	local last = from
+	for index = 1, steps do
+		local side = if index % 2 == 0 then 1 else -1
+		local to = from + way * reach * index / steps + across * side * (if index == steps then 0 else 0.3 + math.random() * 0.5)
+		local start = last
+		last = to
+		task.delay(reach * index / steps / speed, function()
+			local crack, glow = cracks:take(), Glow.part(ROCK.pale)
+			local frame, long = CFrame.lookAt((start + to) / 2, to) + UP * 0.03, (to - start).Magnitude
+			if crack then
+				crack.Size, crack.CFrame, crack.Transparency = vec(1.1, 0.07, long * 1.08), frame, 0
+			end
+			if glow then
+				glow.Size, glow.CFrame = vec(0.2, 0.09, long), frame
+			end
+			Frames.run(lasts, function(progress)
+				if glow then
+					glow.Color = ROCK.neon:Lerp(COLD, math.min(progress / 0.45, 1))
+					glow.Transparency = math.clamp((progress - 0.5) / 0.2, 0, 1)
+				end
+				if crack then
+					crack.Transparency = math.clamp((progress - 0.75) / 0.25, 0, 1)
+				end
+			end, function()
+				if crack then
+					crack.CFrame = AWAY
+					cracks:give(crack)
+				end
+				if glow then
+					Glow.give(glow)
+				end
+			end)
+			RockFx.heave(to + across * side * (1.7 + math.random() * 0.6), 1.5 + math.random() * 1.1, 1.7, (across * side + way * 0.5).Unit, 0.45, lasts * 0.4)
+		end)
+	end
+end
+
+-- Boulders ----------------------------------------------------------------------------
+
+--[[
+	A boulder that flies: three stones pushed into each other, so that it has faces in every
+	shade, with pebbles that follow it, a thick tail of dust, thin lines of sand and a few
+	embers. RockFx.boulder gives one of a size, or nil if there are too many. It goes where
+	boulder:move puts it, and boulder:stop lets the dust settle.
+]]
+local CORE = {
+	{ color = SAND, size = vec(1, 0.96, 0.98), turn = CFrame.identity },
+	{ color = TAN, size = vec(0.97, 0.99, 0.95), turn = CFrame.Angles(0.7, 0.9, 0.3) },
+	{ color = EARTH, size = vec(0.94, 0.93, 0.97), turn = CFrame.Angles(-0.5, 2, 1.1) },
+}
+local PEBBLES, PUFFS = 5, 3
+local DENSE = 2.6 -- puffs of dust for each length of itself that it flies
+local SETTLES = 1.5 -- seconds
+
+local Boulder = {}
+Boulder.__index = Boulder
+
+local boulders = Pool.new(14, function()
+	local boulder = setmetatable({ core = {}, pebbles = {}, lines = {}, dust = {} }, Boulder)
+	for index, look in CORE do
+		boulder.core[index] = Shapes.part("stone", Vector3.one, { Name = "Boulder", CFrame = AWAY, Material = STONE, Color = look.color, Parent = Glow.folder })
+	end
+	for index = 1, PEBBLES do
+		boulder.pebbles[index] = Shapes.part("stone", Vector3.one, { Name = "Pebble", CFrame = AWAY, Material = STONE, Color = shadeOf(index), Parent = Glow.folder })
+	end
+	boulder.wake = create("Part", {
+		Name = "Wake", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1, Size = Vector3.one, CFrame = AWAY,
+	}, Glow.folder)
+	-- Several, for the places it has been to since the last frame.
+	for index = 1, PUFFS do
+		boulder.dust[index] = create("ParticleEmitter", {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = DUST, LightInfluence = 0.8, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-50, 50),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.4, 0.58), NumberSequenceKeypoint.new(1, 1) }),
+			Lifetime = NumberRange.new(0.5, 1.2), SpreadAngle = Vector2.new(24, 24), EmissionDirection = Enum.NormalId.Back, Drag = 3, Enabled = false,
+		}, create("Attachment", {}, boulder.wake))
+	end
+	boulder.grit = create("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/SquareParticle.png", Color = ColorSequence.new(ROCK.pale, ROCK.neon), LightEmission = 0.8, LightInfluence = 0, Brightness = 2,
+		Lifetime = NumberRange.new(0.3, 0.8), SpreadAngle = Vector2.new(35, 35), EmissionDirection = Enum.NormalId.Back, Drag = 2, Acceleration = vec(0, -14, 0), Enabled = false,
+	}, boulder.wake)
+	for index = 1, 4 do
+		boulder.lines[index] = create("Trail", {
+			Attachment0 = create("Attachment", {}, boulder.wake), Attachment1 = create("Attachment", {}, boulder.wake), Lifetime = 0.1, LightInfluence = 0.6, FaceCamera = true,
+			Color = DUST, Transparency = NumberSequence.new(0.5, 1), WidthScale = NumberSequence.new(1, 0), Enabled = false,
+		}, boulder.wake)
+	end
+	return boulder
+end)
+
+function RockFx.boulder(size)
+	local boulder = boulders:take()
+	if not boulder then
+		return nil
+	end
+	boulder.size, boulder.spin, boulder.gone, boulder.owed, boulder.last = size, math.random() * 6, 0, 0, nil
+	boulder.wake.Size = vec(size * 0.7, size * 0.7, size * 0.2)
+	for _, dust in boulder.dust do
+		dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.55), NumberSequenceKeypoint.new(1, size * 1.6) })
+		dust.Speed = NumberRange.new(size, size * 5)
+	end
+	boulder.grit.Speed = NumberRange.new(size * 2, size * 8)
+	boulder.grit.Size = NumberSequence.new(0.05 + size * 0.03, 0)
+	for index, line in boulder.lines do
+		local angle = index / 4 * math.pi * 2 + 0.6
+		local out = vec(math.cos(angle), math.sin(angle), 0) * size * 0.46
+		line.Attachment0.Position, line.Attachment1.Position = out, out * 1.13
+	end
+	for index, pebble in boulder.pebbles do
+		pebble.Size = vec(1, 0.75, 0.85) * size * (0.12 + 0.05 * (index % 3))
+	end
+	boulder:grow(1)
+	return boulder
+end
+
+-- How big it is, of its whole size.
+function Boulder:grow(share)
+	self.share = share
+	for index, look in CORE do
+		self.core[index].Size = look.size * self.size * share
+	end
+end
+
+function Boulder:move(position, way)
+	local moved = if self.last then (position - self.last).Magnitude else 0
+	self.last = position
+	self.gone += moved
+	self.spin += moved / self.size * 1.3
+	local size, frame = self.size * self.share, CFrame.lookAlong(position, way)
+	local parts, frames = {}, {}
+	local rolling = frame * CFrame.Angles(-self.spin, 0, 0)
+	for index, look in CORE do
+		parts[index], frames[index] = self.core[index], rolling * look.turn
+	end
+	local now = os.clock()
+	for index, pebble in self.pebbles do
+		local angle = index / PEBBLES * math.pi * 2 + now * 2.4
+		local back = math.min(size * (0.35 + 0.42 * index), self.gone)
+		table.insert(parts, pebble)
+		table.insert(frames, frame * CFrame.new(math.cos(angle) * size * 0.66, math.sin(angle) * size * 0.6, back) * CFrame.Angles(now * 9 + index, now * 7, 0))
+	end
+	table.insert(parts, self.wake)
+	table.insert(frames, frame * CFrame.new(0, 0, size * 0.3))
+	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	if not self.isFlying then
+		self.isFlying = true
+		self.grit.Rate = 45 * Quality.now.particles
+		self.grit.Enabled = self.grit.Rate > 0
+		for _, line in self.lines do
+			line:Clear()
+			line.Enabled = true
+		end
+	end
+	self.owed = math.min(self.owed + moved / self.size * DENSE * Quality.now.particles, PUFFS * 2)
+	local puffs = math.floor(self.owed)
+	self.owed -= puffs
+	for index, dust in self.dust do
+		dust.Parent.Position = vec(math.random() - 0.5, math.random() - 0.5, 0) * size * 0.4 + Vector3.zAxis * moved * (index - 1) / PUFFS
+		if puffs >= index then
+			dust:Emit(math.ceil((puffs - index + 1) / PUFFS))
+		end
+	end
+end
+
+function Boulder:stop()
+	self.isFlying, self.grit.Enabled = false, false
+	for _, line in self.lines do
+		line.Enabled = false
+	end
+	for _, list in { self.core, self.pebbles } do
+		for _, part in list do
+			part.CFrame = AWAY
+		end
+	end
+	task.delay(SETTLES, function()
+		self.wake.CFrame = AWAY
+		boulders:give(self)
+	end)
+end
+
+-- It breaks apart on something, and most of it goes on in the direction it had.
+function Boulder:smash(way)
+	local position, size = self.last, self.size
+	self:stop()
+	if not position then
+		return
+	end
+	RockFx.debris(position, way * 0.45 + UP * 0.35, 6 + size * 2, size * 0.42, 14 + size * 4)
+	RockFx.dust(position, 6 + size * 2, size * 1.5, 8 + size * 3)
+	Glow.sparks(position, ROCK.pale, 6)
+end
+
 -- Put together ------------------------------------------------------------------------
 
 local function flat(direction, otherwise)
