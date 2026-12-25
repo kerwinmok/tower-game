@@ -1,6 +1,6 @@
 # The Spire: handoff notes
 
-Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the sci-fi knights rework. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
+Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the stances and the Rock rework. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
 **Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" below first: it replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
@@ -17,7 +17,7 @@ A Roblox game: first person (V switches to third), R6 characters, a city you can
 | Phase | State |
 |---|---|
 | 1. Foundation: bug fixes, one checked path for abilities, effect pools, saving | Done |
-| 2. Stats, energy, ultimate charge, HUD | Done |
+| 2. Stats, energy, ultimates, HUD | Done. Ultimates have a plain cooldown since 25 December |
 | 3. Default run, directional Blitz Run, five dashes, lighting, Settings, keybinds | Done |
 | 4. Shards, shop, mastery, ranks, gear, inventory | **Done.** Checks still open are listed below |
 | 5. Weapons: Fist, Katana and Bow with their skills | Not started |
@@ -42,7 +42,7 @@ On 25 December 2026 the user asked for eight things in one long message: knight 
 
 **Bow** ("Longwatch", key 4). Hold left click to draw, E Volley, R Skyfall (the rain), T Last Horizon. Q stays the dash; the message had suggested Q for the rain. Light is an instant piercing beam, Fire bursts, ignores armor and leaves burning ground, Rock cracks shields and staggers. Numbers are in `shared/Quiver.luau` and `Weapons.Bow`.
 
-**Rings.** Three on each hand (`shared/RingPool.luau`). Throws take turns between the hands, each ring has to fly back first, and every ring has a time by which it is back whatever happens. Six pips around the crosshair show them. Charging only moves the upper body, so the legs keep walking.
+**Rings.** Three on each hand (`shared/RingPool.luau`). Throws take turns between the hands, each ring has to fly back first, and every ring has a time by which it is back whatever happens. Six pips around the crosshair show them. How they fly home changed later, see "Stances, cooldowns and Rock". Charging only moves the upper body, so the legs keep walking.
 
 **Fire.** `client/FireFx.luau` draws it in layers from one shared particle budget. `server/BurnZones.luau` looks after burning ground: six zones for each player at most, of which two can hurt the same enemy at once, with a crisp ring at the exact damage radius.
 
@@ -65,6 +65,21 @@ Tested in Studio with no console errors: entering Floor 1 from the Tower Hub; fi
 When Studio loses or regains focus, frames of 30 to 90 ms are normal: other windows share the graphics chip. Check that before blaming the game for a dip.
 
 Not tested: Varric at a fair level, how others see any of it, controllers, the tablet layout, an R15 body, the new sounds by ear, and the Fire, Evade, Burst and Long dashes through walls.
+
+### Stances, cooldowns and Rock
+Later on 25 December the user asked for six fixes: cooldowns instead of a charge for the ultimates, a stronger Rock, rings that never fire by accident, a faster and lighter ring return, a longsword stance for the rings, and a World Cut stance for the katana.
+
+- **Ultimates** cost nothing and wait for a fixed time (`isUltimate` and `cooldown` in `shared/Skills.luau`: 45 to 90 s). Hits no longer fill anything. Every cooldown clears on a new life, except the ultimates of a player who gave up with the reset button. Changing weapon or element clears nothing: each one keeps counting, so swapping is no way around a cooldown.
+- **Stances** are a `Form` on the character, kept by `server/Forms.luau` and listed under `forms` in `shared/Loadout.luau`. A form can change the skills, the reticle, the model and the name on the badge. It ends with a new weapon or a new life.
+- **Rings, left click:** pressing starts the charge and nothing leaves the hand until the button does. Under 0.15 s (`tap` in `shared/Weapons.luau`) it is a normal throw, over that the charged shot. `client/Striker.luau` decides.
+- **Rings on their way home** are not drawn. `client/RingRig.luau` hides the ring, sends one white beam to the wrist and shows the ring again with a flash. Nothing about it is replicated: the server only keeps the times in `shared/RingPool.luau`.
+- **Longsword** (E, form `Blade`): `client/Blade.luau`, `client/Longsword.luau`, `Weapons.RingBlade`. Four cuts on click, a lunge when held, 1.4 s between switches. Rings still in the air are called into the sword.
+- **World Cut** (E, form `World`): `client/Slash.luau`, `server/Katana.luau`, the shared line of a hit in `server/Line.luau`. 30 energy and 5 s for each one. When it is not ready the click is a normal cut, with a line of text under the reticle that says why.
+- **Rock:** 42% more damage, shields and armor break twice as fast (`cracks`), heavy hits throw off even steady enemies (`staggers`) and coat the player in stone for 2.5 s (`plate`, `Progression.plate`). The blast is now **Fault Line**, a row of spikes along the ground. `client/RockFx.luau` draws all of it from pools: spikes (`spike` in `shared/Shapes.luau`), cracks, pieces and plates.
+
+Tested in Studio with no console errors: taps and holds with the rings give exactly one attack each; switching with three rings in the air; pressing E again at once does nothing; World Cut ready, on cooldown and without energy; both stances ending on a new weapon and a new life; ultimates ready again after a knock-out, but not after the reset button; the sword with all three elements; Fault Line breaking a Bulwark's shield; fists and bow. About 60 fps, 99% of frames under 23 ms; one frame of 130 ms in one run and one of 36 ms in another, neither repeated.
+
+Not tested: how others see the stances and Rock, controllers, phones, the new sounds by ear, and a boss.
 
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
@@ -94,7 +109,7 @@ Not tested: how others see your gear, a drop from a real enemy (they came from a
 
 ### What the elements added
 The user asked for elements to imbue attacks with, one you are born with, a move and a dash for each that you can upgrade, nicer attack animations and crisper sound.
-- `shared/Elements.luau` has every number. **Light** is faster and weaker, with more critical hits. **Fire** reaches further and burns. **Rock** is slower and hits harder, with defense and more damage to walls.
+- `shared/Elements.luau` has every number. **Light** is faster and weaker, with more critical hits. **Fire** reaches further and burns. **Rock** is slower and hits much harder, with defense, and breaks shields, armor and walls.
 - **Born with one:** picked at random for a new save, 8% stronger for that player, shown in a banner. The other two are awakened with Shards.
 - **Moves (C):** Light Barrage, Fireball, and Stone Edge, which coats the blade or fists in stone. **Dashes (Q):** Flash Step, Flame Dash (leaves a burning trail) and Boulder Charge (rams enemies and walls). Each has ranks and an evolved form in `Catalog`.
 - X changes element, and the menu has an Element page. The mastery track "Element" grows with every hit.
@@ -111,7 +126,7 @@ Not tested: how others see the elements, the Element page and buttons on a phone
 The user asked for fighting that feels intuitive, like Jujutsu Kaisen: hit about three times and use an ability, animation cancels, and a light blast to weave between normal attacks that stuns and adds damage.
 - **Early presses** are kept in order (`client/Combo.luau`): three quick clicks and an ability give three punches and then the ability. A hit always lands before an ability takes over, and the rest of its animation is cut short. A dash calls off a punch that has not landed.
 - **Chain:** up to three basic hits in a row make the next ability 10% stronger each (`Weapons.Chain`). `server/Chain.luau` decides; the diamonds under the crosshair show it. An ability also cuts short the wait for the next punch or cut.
-- **Blasts** on the right mouse button (`weave` in `shared/Elements.luau`, `client/Weave.luau`, `Elemental.luau`): Light Blast stuns, Flare sets off the burn that is left, Rock Spike launches. They come with the element, and its rank shortens the cooldown.
+- **Blasts** on the right mouse button (`weave` in `shared/Elements.luau`, `client/Weave.luau`, `Elemental.luau`): Light Blast stuns, Flare sets off the burn that is left, Fault Line launches everyone along a line. They come with the element, and its rank shortens the cooldown.
 - **Stuns** are in `Mobs.luau`. A boss is stunned for half as long, and then not again for 6 seconds.
 - **Katana:** four cuts in a row, by clicking or holding, for the same damage per second as the one slow slash before. Whole buildings are still cut at most every 1.5 seconds (`cutEvery`).
 - Measured with Light and fists, before critical hits: about 250 damage per second with punches alone, 300 with the blast woven in.
@@ -122,11 +137,11 @@ Not tested: controllers, the extra button on a phone, how others see the blasts,
 
 ### What the rings added
 The user asked for a legendary weapon in the spirit of the ten rings: six of them, three on each arm, with as many moves as possible. They are our own: **Six Vows**, 12,000 Shards, after Slam. After playing the first version the user said they must feel POWERFUL: farther, faster, through buildings, recoil, slower to fire, and never weaker than the katana.
-- **Moves:** five strikes on click (two shots, a whip, a wheel, and all six as one bolt), a held shot with all six on one arm, Vow Volley (E), Iron Orbit (R), Sixfold Fall (T), and a kick off the rings with a second jump in mid-air. **3** takes them in hand. With nobody close, the whip and the wheel become shots (`far` in `Weapons.Rings`).
+- **Moves:** a throw on click, a held shot with all six on one arm, the longsword stance (E), Iron Orbit (R), Sixfold Fall (T), and a kick off the rings with a second jump in mid-air. **3** takes them in hand.
 - **Shots pierce.** `shoot` in `server/Rings.luau` follows a line through enemies and walls, at 420 studs a second, until a wall is too strong or `walls` runs out. `client/Walls.luau` guesses the same line so the screen can show it at once; the two share `Weapons.Through`.
-- **Toppling:** `Structure.topple` throws a whole building over. It blows out the ground floor first: with that left standing, the rest stays put however hard it is pushed. To test it, measure the highest point over the plot (or look), not the building's model, which only holds what is still attached. A move does it to buildings of up to `topples` floors: 2 for the fifth strike and the volley, 4 for the held shot, more when evolved. In the city buildings have 2 to 4 floors.
+- **Toppling:** `Structure.topple` throws a whole building over. It blows out the ground floor first: with that left standing, the rest stays put however hard it is pushed. To test it, measure the highest point over the plot (or look), not the building's model, which only holds what is still attached. A move does it to buildings of up to `topples` floors: 4 for the held shot, more when evolved. In the city buildings have 2 to 4 floors.
 - **Recoil:** `recoil` (studs a second, backwards) and `kick` (degrees) in `Weapons.Rings`, `WEIGHTS` in `client/Rings.luau`, and the third pose of each strike in `R6Poses.luau`.
-- **Damage per second,** in plain punches before critical hits: rings about 5, held shot 6, katana and fists 3.4.
+- **Damage per second,** in plain punches before critical hits: ring throws about 5.2, held shot 6.7, longsword 5.9, katana 3.4 plus about 1.6 from World Cut, fists 3.4. The rings must stay ahead of the katana.
 - The rings are built in Studio's own shapes (`client/RingRig.luau`), so nothing was uploaded. Each kind of flight is one function there.
 - `client/Striker.luau` is the combo and charge code that the fists and the rings share; `server/Steps.luau` is its check on the server.
 
@@ -229,6 +244,8 @@ No other packages are needed.
 | Weapons and elements together | `shared/Loadout.luau`, `server/Loadouts.luau`, `client/Arsenal.luau` |
 | Bow | `shared/Quiver.luau`, `server/Bow.luau`, `server/Arrows.luau`, `client/Bow.luau`, `client/BowRig.luau` |
 | Fire | `client/FireFx.luau`, `server/BurnZones.luau` |
+| Rock | `client/RockFx.luau`, `client/StoneCoat.luau` |
+| Stances | `shared/Loadout.luau`, `server/Forms.luau`, `client/Blade.luau`, `client/Longsword.luau`, `client/Slash.luau` |
 | First-person arms | `client/ViewModel.luau` |
 | Enemies | `shared/MobTypes.luau`, `server/Mobs.luau`, `server/MobArmor.luau` |
 | Rings | `shared/Weapons.luau`, `server/Rings.luau`, `client/Rings.luau`, `client/RingRig.luau` |
@@ -250,7 +267,7 @@ No other packages are needed.
 - Start weak with fists and work up. Cutting whole buildings with left click is a feat that takes 3 hours or more. The legendary rings may topple small ones.
 - Ultimates never recharge in under 45 seconds.
 - Enemies are street gangs and later monsters. They get knocked out, not sliced.
-- One Energy bar plus an ultimate charge. Gear has a fixed main stat plus random extras. The death and Recall rules in PLAN.md are approved.
+- One Energy bar. Ultimates have a fixed cooldown and no charge (changed by the user on 25 December). Gear has a fixed main stat plus random extras. The death and Recall rules in PLAN.md are approved.
 - The server decides currency, damage, energy, cooldowns and teleports. Movement, camera and effects stay on the client.
 - A bow whose full draw becomes a fiery nuke (Sunfall, Phase 6).
 - Pause after Phases 6 and 9 so the user can play.
