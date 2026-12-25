@@ -25,6 +25,7 @@ local Abilities = require(Client.Abilities)
 local ActionState = require(Client.ActionState)
 local Actor = require(Client.Actor)
 local Arsenal = require(Client.Arsenal)
+local Blade = require(Client.Blade)
 local Bodies = require(Client.Bodies)
 local Bow = require(Client.Bow)
 local BowRig = require(Client.BowRig)
@@ -97,6 +98,7 @@ Run.start()
 Combo.start()
 Striker.start()
 Rings.start()
+Blade.start()
 Bow.start()
 Hud.start()
 Menu.start()
@@ -120,32 +122,25 @@ Music.start()
 
 local actions = Keybinds.actions
 
-Arsenal.attack("Fists", {
-	press = function()
-		Fists:press()
-	end,
-	release = function()
-		Fists:release()
-	end,
-	cancel = function()
-		Fists:cancel()
-	end,
-})
-Arsenal.attack("Rings", {
-	press = function()
-		Rings.striker:press()
-	end,
-	release = function()
-		Rings.striker:release()
-	end,
-	cancel = function()
-		Rings.striker:cancel()
-	end,
-})
+-- The three that are clicked for a combo and held for a heavy hit.
+for name, striker in { Fists = Fists, Rings = Rings.striker, Blade = Blade.striker } do
+	Arsenal.attack(name, {
+		press = function()
+			striker:press()
+		end,
+		release = function()
+			striker:release()
+		end,
+		cancel = function()
+			striker:cancel()
+		end,
+	})
+end
 Arsenal.attack("Katana", { press = Slash.press, release = Slash.release, cancel = Slash.release })
 Arsenal.attack("Bow", { press = Bow.press, release = Bow.release, cancel = Bow.cancel })
 Arsenal.skill("Slam", Slam.use)
-Arsenal.skill("RingVolley", Rings.volley)
+Arsenal.skill("WorldStance", Slash.toggle)
+Arsenal.skill("RingBlade", Blade.toggle)
 Arsenal.skill("RingOrbit", Rings.orbit)
 Arsenal.skill("BowVolley", Bow.volley)
 Arsenal.skill("BowRain", Bow.rain)
@@ -266,6 +261,8 @@ end
 local handlers = {
 	-- Buildings
 	slash = Slash.confirmed,
+	worldCut = Slash.worldSeen,
+	refreshed = Abilities.clearCooldowns,
 	crash = WorldFx.crash,
 	glass = WorldFx.glass,
 	fade = WorldFx.fade,
@@ -294,7 +291,7 @@ local handlers = {
 		end
 	end,
 	ringStrike = Rings.struck,
-	ringVolley = Rings.volleySeen,
+	bladeStrike = Blade.struck,
 	ringOrbit = Rings.orbitSeen,
 	ringBurst = Rings.burst,
 	ringStep = Rings.stepSeen,
