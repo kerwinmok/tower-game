@@ -13,6 +13,9 @@ local BY_MATERIAL = {
 	[Enum.Material.Sandstone] = { hp = 0.38, armor = 3 },
 	[Enum.Material.Brick] = { hp = 0.42, armor = 4 },
 	[Enum.Material.Concrete] = { hp = 0.8, armor = 7 },
+	[Enum.Material.Limestone] = { hp = 0.8, armor = 7 },
+	[Enum.Material.Slate] = { hp = 0.8, armor = 7 },
+	[Enum.Material.Plaster] = { hp = 0.8, armor = 7 },
 	[Enum.Material.Metal] = { hp = 1.1, armor = 8 },
 }
 local DEFAULT = { hp = 0.5, armor = 5 }

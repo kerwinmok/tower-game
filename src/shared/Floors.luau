@@ -7,6 +7,7 @@
 ]]
 
 local rgb = Color3.fromRGB
+local Material = Enum.Material
 
 local Floors = {}
 
@@ -45,12 +46,19 @@ function Floors.levelOf(area)
 	return if info then info.level else 2
 end
 
--- How the light looks in the city, and inside each floor.
-Floors.cityMood = {
-	clock = 14.6, brightness = 3, ambient = rgb(70, 64, 66), outdoor = rgb(128, 118, 118),
-	density = 0.28, haze = 1.4, air = rgb(214, 202, 190), tint = rgb(255, 249, 240), contrast = 0.05, saturation = 0.08,
-	bounce = 0.5, shine = 0.6, -- how much of the sky's light is on everything
-	-- Far things fade into the sky. Indoors there is none, so floors keep density low.
+--[[
+	How the light and the air look in the city, and inside each floor:
+		density, air       how soon far things fade, and the colour they fade into
+		haze, glare, decay the glow around the sun, and the sky on the other side of it
+		bounce, shine      how much of the sky's light is on everything, and mirrored in it
+		motes, mist        what drifts through the air: specks, and thin fog over the ground
+		rises              specks that fly up like embers, instead of floating
+]]
+Floors.cityMood = { -- the last hour of sun
+	clock = 16.85, brightness = 3.1, warmth = rgb(255, 178, 108), ambient = rgb(60, 58, 74), outdoor = rgb(108, 104, 126),
+	density = 0.33, offset = 0.2, haze = 2.2, glare = 0.36, air = rgb(232, 194, 160), decay = rgb(112, 100, 128),
+	tint = rgb(255, 248, 238), contrast = 0.1, saturation = 0.1, bloom = 0.75, rays = 0.15,
+	bounce = 0.6, shine = 1, motes = rgb(255, 222, 170), mist = rgb(236, 204, 176),
 }
 
 Floors.list = {
@@ -58,6 +66,10 @@ Floors.list = {
 		name = "Hangar Bay", level = 3, scale = 1.4, kills = 10, alive = 9, sealLevel = 4,
 		mobs = { Squire = 5, Reaver = 2, Sentinel = 2 }, boss = "Bulwark", bossLevel = 6, bossTitle = "Orn, the Dock Warden", bossSize = 1.75, reward = 400, shards = 250,
 		ground = rgb(104, 112, 122), wall = rgb(98, 112, 130), glow = rgb(150, 210, 255),
+		skin = {
+			ground = Material.Concrete, wall = Material.Metal, paint = Material.Concrete,
+			wear = { tone = rgb(104, 112, 122), slabs = 90, materials = { Material.DiamondPlate, Material.Metal, Material.Concrete, Material.Rubber }, cracks = 16, stains = 22, puddles = 9 },
+		},
 		mood = {
 			clock = 13.6, brightness = 2.6, ambient = rgb(146, 154, 166), outdoor = rgb(160, 170, 182),
 			density = 0.08, haze = 0.4, air = rgb(176, 190, 206), tint = rgb(242, 248, 255), contrast = 0.1, saturation = 0,
@@ -67,7 +79,11 @@ Floors.list = {
 	{ -- black iron lit by molten metal
 		name = "The Foundry", level = 7, scale = 2.6, kills = 14, alive = 11, sealLevel = 8,
 		mobs = { Squire = 4, Reaver = 2.5, Sentinel = 2, Bulwark = 1.2 }, boss = "Vanguard", bossLevel = 10, bossTitle = "Varric, the Forgemaster", bossSize = 1.75, reward = 1200, shards = 650,
-		ground = rgb(132, 124, 118), wall = rgb(134, 120, 110), glow = rgb(255, 152, 70),
+		ground = rgb(108, 98, 92), wall = rgb(124, 100, 88), glow = rgb(255, 152, 70),
+		skin = {
+			ground = Material.Slate, wall = Material.Brick, paint = Material.Basalt,
+			wear = { tone = rgb(108, 98, 92), slabs = 100, materials = { Material.Cobblestone, Material.CorrodedMetal, Material.DiamondPlate, Material.Basalt }, cracks = 22, stains = 30 },
+		},
 		mood = {
 			clock = 15.8, brightness = 2.6, ambient = rgb(184, 164, 150), outdoor = rgb(192, 172, 156),
 			density = 0.1, haze = 0.6, air = rgb(208, 132, 84), tint = rgb(255, 243, 230), contrast = 0.08, saturation = 0,
@@ -78,6 +94,10 @@ Floors.list = {
 		name = "Reactor Core", level = 11, scale = 4.2, kills = 18, alive = 12, sealLevel = 12,
 		mobs = { Squire = 3, Reaver = 2.5, Sentinel = 2, Bulwark = 1.5, Vanguard = 1.8 }, boss = "Regent", bossLevel = 14, reward = 3000, shards = 1400,
 		ground = rgb(148, 158, 162), wall = rgb(156, 170, 176), glow = rgb(104, 236, 214),
+		skin = {
+			ground = Material.Marble, wall = Material.CeramicTiles, paint = Material.Metal,
+			wear = { tone = rgb(148, 158, 162), slabs = 90, materials = { Material.CeramicTiles, Material.Granite, Material.Metal, Material.DiamondPlate }, cracks = 8, stains = 6, puddles = 8 },
+		},
 		mood = {
 			clock = 13.2, brightness = 1.8, ambient = rgb(118, 128, 130), outdoor = rgb(142, 154, 156),
 			density = 0.08, haze = 0.4, air = rgb(188, 206, 206), tint = rgb(242, 252, 250), contrast = 0.1, saturation = -0.04,
