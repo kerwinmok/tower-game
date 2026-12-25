@@ -85,4 +85,41 @@ local function buildCache()
 	Fixtures.prompt(spot, "Open the supply cache", "Supplies", Cache.open)
 end
 
+-- A table with the Spire on it, made of light. Floors can be chosen here too.
+local function buildTable()
+	local kit = FloorKit.new(folder, Vector3.zero, { wall = WALL, glow = rgb(92, 134, 164) }, 22)
+	local spot = Layout.STATIONS.Floors
+	local place = at(spot)
+	kit.solid(vec(5, 2.4, 5), place * at(0, 1.2, 0), kit.darker)
+	kit.drum(spot.X, 2.8, spot.Z, 10, 0.8, kit.dark, METAL, true)
+	kit.ring(spot.X, spot.Z, 6.4, kit.glowColor)
+	for number, info in Floors.list do
+		local wide, y = 5.6 - number * 0.9, 3.4 + (number - 1) * 2.3
+		local color = info.glow:Lerp(rgb(20, 24, 30), 0.3)
+		for _, layer in { { "octo", vec(wide, 1.7, wide), 0.95, 0.72 }, { "octo", vec(wide + 0.3, 0.12, wide + 0.3), 0.1, 0.1 }, { "block", vec(wide * 0.34, 0.7, wide * 0.34), 0.55, 0.3 } } do
+			kit.trim(layer[1], layer[2], place * at(0, y + layer[3], 0), color, NEON).Transparency = layer[4]
+		end
+	end
+	kit.trim("spike", vec(1.4, 2.4, 1.4), place * at(0, 3.4 + #Floors.list * 2.3 + 1.2, 0), kit.glowColor, NEON).Transparency = 0.4
+	local middle = kit.trim("block", Vector3.one, place * at(0, 3, 0))
+	middle.Transparency = 1
+	Fixtures.prompt(middle, "Choose a floor", "The Spire", function(player)
+		Broadcast.to(player, "station", "Floors")
+	end)
+end
+
+function Yard.build(parent)
+	folder = parent
+	buildTable()
+	buildTraining()
+	buildPads()
+	buildCache()
+end
+
+function Yard.start()
+	for _, dummy in Layout.DUMMIES do
+		Mobs.spawn(dummy.kind, 1, dummy.at, { stays = true, facing = Vector3.xAxis })
+	end
+end
+
 return Yard
