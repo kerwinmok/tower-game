@@ -17,6 +17,7 @@ local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
+local Fixtures = require(script.Parent.Fixtures)
 local FloorKit = require(script.Parent.FloorKit)
 local FloorPlans = require(script.Parent.FloorPlans)
 local Goals = require(script.Parent.Goals)
@@ -45,46 +46,6 @@ local Tower = {}
 local active = {} -- [number] = floor
 
 -- Building ------------------------------------------------------------------
-
-local function addPrompt(part, action, object, callback)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = action
-	prompt.ObjectText = object
-	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 14
-	prompt.RequiresLineOfSight = false
-	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by the client's Hud module
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	local eyeLevel = Instance.new("Attachment") -- doors are tall, and their middle is off the screen up close
-	eyeLevel.Position = vec(0, 4 - part.Size.Y / 2, 0)
-	eyeLevel.Parent = part
-	prompt.Parent = eyeLevel
-	prompt.Triggered:Connect(callback)
-	return prompt
-end
-
--- A glowing doorway standing on the floor. Returns the glowing part.
-local function buildDoor(folder, cframe, color)
-	local steel, dark = rgb(92, 98, 108), rgb(40, 43, 50)
-	local function trim(size, offset, tone, material)
-		Shapes.part("block", size, { Name = "Trim", CFrame = cframe * offset, Color = tone, Material = material or PAINT, Parent = folder })
-	end
-	for side = -1, 1, 2 do
-		newPart("Post", vec(2.4, 15, 3), cframe * CFrame.new(side * 6.4, 7.5, 0), steel, PAINT, folder)
-		trim(vec(1, 15.6, 3.8), CFrame.new(side * 7.6, 7.8, 0), dark)
-		trim(vec(2.6, 2.6, 3.4), CFrame.new(side * 5.4, 13.6, 0) * CFrame.Angles(0, 0, math.pi / 4), dark)
-		trim(vec(0.3, 11, 3.2), CFrame.new(side * 5.3, 6, 0), color, NEON)
-	end
-	newPart("Lintel", vec(16.4, 2.4, 3.6), cframe * CFrame.new(0, 16.2, 0), steel, PAINT, folder)
-	trim(vec(8, 0.4, 3.8), CFrame.new(0, 16.2, 0), color, NEON)
-	trim(vec(15.4, 0.3, 5), CFrame.new(0, 0.15, 0), dark, Enum.Material.DiamondPlate)
-	local glow = newPart("Doorway", vec(10.4, 15, 0.4), cframe * CFrame.new(0, 7.5, 0), color, Enum.Material.ForceField, folder)
-	glow.CanCollide, glow.CastShadow = false, false
-	local sheet = newPart("Sheet", vec(10.4, 15, 0.2), cframe * CFrame.new(0, 7.5, 0), color, PAINT, folder)
-	sheet.CanCollide, sheet.CanQuery, sheet.CastShadow, sheet.Transparency = false, false, false, 0.72
-	return glow
-end
 
 -- The gate in front of the boss: a sheet of light behind bars, with a lock in the middle.
 -- Whatever is on it goes away with it.
@@ -180,8 +141,8 @@ local function buildShell(floor)
 	kit.ring(0, ARENA.Z - 4, 26)
 	kit.skylight(0, ARENA.Z - 4, 60, 44)
 
-	local back = buildDoor(folder, base * CFrame.new(START + vec(0, 0, 18)), rgb(130, 190, 255))
-	addPrompt(back, "Return to the lobby", "Doorway", function(player)
+	local back = Fixtures.door(folder, base * CFrame.new(START + vec(0, 0, 18)), rgb(130, 190, 255))
+	Fixtures.prompt(back, "Return to the lobby", "Doorway", function(player)
 		Tower.send(player, 0)
 	end)
 end
@@ -194,8 +155,8 @@ end
 local function openExit(floor)
 	local nextNumber = floor.number + 1
 	local isLast = Floors.list[nextNumber] == nil
-	local door = buildDoor(floor.folder, CFrame.new(floor.origin + EXIT), rgb(255, 220, 120))
-	addPrompt(door, if isLast then "Return to the lobby" else "Climb to floor " .. nextNumber, "Doorway", function(player)
+	local door = Fixtures.door(floor.folder, CFrame.new(floor.origin + EXIT), rgb(255, 220, 120))
+	Fixtures.prompt(door, if isLast then "Return to the lobby" else "Climb to floor " .. nextNumber, "Doorway", function(player)
 		Tower.send(player, if isLast then 0 else nextNumber)
 	end)
 end
