@@ -155,4 +155,68 @@ function RockFx.debris(position, direction, count, size, force)
 	end)
 end
 
+-- Cracks ------------------------------------------------------------------------------
+
+local cracks = Pool.new(80, function()
+	return create("Part", {
+		Name = "Crack", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+		Material = Enum.Material.SmoothPlastic, Color = rgb(16, 13, 13), CFrame = AWAY,
+	}, Glow.folder)
+end)
+
+-- The ground splits open around a point: dark cracks that get thinner on their way out,
+-- with a glow inside that goes out long before they close.
+function RockFx.fracture(floor, radius, lasts)
+	local dark, lit = {}, {}
+	local arms = math.round(math.clamp(4 + radius / 4, 4, 8) * math.max(Quality.now.particles, 0.4))
+	local first = math.random() * math.pi * 2
+	for arm = 1, arms do
+		local heading = first + arm / arms * math.pi * 2 + (math.random() - 0.5) * 0.5
+		local from = floor
+		local length = radius * (0.75 + math.random() * 0.35) / 3
+		for step = 1, 3 do
+			heading += (math.random() - 0.5) * 1.1
+			local to = from + vec(math.cos(heading), 0, math.sin(heading)) * length
+			local crack = cracks:take()
+			if not crack then
+				break
+			end
+			local wide = (0.22 + radius * 0.017) * (1.3 - 0.36 * step)
+			crack.Size, crack.Transparency = vec(wide, 0.07, length * 1.06), 0
+			crack.CFrame = CFrame.lookAt((from + to) / 2, to) + UP * 0.03
+			table.insert(dark, crack)
+			local glow = step < 3 and Glow.part(ROCK.pale)
+			if glow then
+				glow.Size = vec(wide * 0.22, 0.09, length * 1.02)
+				glow.CFrame = crack.CFrame
+				table.insert(lit, glow)
+			end
+			from = to
+		end
+	end
+	local shade
+	Frames.run(lasts, function(progress)
+		local step = math.floor(progress * 24) / 24
+		if shade == step then
+			return
+		end
+		shade = step
+		for _, glow in lit do
+			glow.Color = if step < 0.08 then ROCK.pale:Lerp(ROCK.neon, step / 0.08) else ROCK.neon:Lerp(COLD, math.min((step - 0.08) / 0.4, 1))
+			glow.Transparency = math.clamp((step - 0.55) / 0.2, 0, 1)
+		end
+		for _, crack in dark do
+			crack.Transparency = math.clamp((step - 0.75) / 0.25, 0, 1)
+		end
+	end, function()
+		for _, glow in lit do
+			Glow.give(glow)
+		end
+		for _, crack in dark do
+			crack.CFrame = AWAY
+			cracks:give(crack)
+		end
+	end)
+end
+
 return RockFx
