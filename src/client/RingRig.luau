@@ -464,7 +464,7 @@ local function drawRing(rig, ring, frame, scale, glow, element, body)
 		ring.shine, ring.element, ring.body, ring.isWhite = shine, element, body, caught < 0.08
 		ring.band.Color = body
 		ring.line.Color = if ring.isWhite then WHITE else element.dark:Lerp(element.neon, 0.25 + 0.75 * shine)
-		ring.trail.Color = ColorSequence.new(element.color)
+		ring.trail.Color = ColorSequence.new(element.glow)
 	end
 	-- Around a first-person arm the trails would be right in front of the eyes.
 	set(ring.trail, "Enabled", glow > 0.3 and scale > 0.3 and not ring.isBlade and Quality.now.particles > 0)

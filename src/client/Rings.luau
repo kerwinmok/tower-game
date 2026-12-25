@@ -34,6 +34,7 @@ local Settings = require(script.Parent.Settings)
 local Sfx = require(script.Parent.Sfx)
 local Striker = require(script.Parent.Striker)
 local View = require(script.Parent.View)
+local RockFx = require(script.Parent.RockFx)
 local ViewModel = require(script.Parent.ViewModel)
 local Walls = require(script.Parent.Walls)
 local WorldFx = require(script.Parent.WorldFx)
@@ -75,19 +76,42 @@ local function impact(position, element, isBig, direction)
 	Glow.sparks(position, element.pale, if isBig then 18 else 8)
 end
 
+-- Rock does not glow: what the others light up, it tears dust and stones out of.
+local function trailOfDust(muzzle, direction, reach, isBig)
+	local step = if isBig then 9 else 7
+	for index = 1, math.min(math.floor(reach / step), 7) do
+		task.delay(index * step / moves.speed, RockFx.dust, muzzle + direction * index * step, if isBig then 4 else 2, if isBig then 4 else 2, 5)
+	end
+	if isBig then
+		RockFx.debris(muzzle + direction * 5, direction, 8, 0.7, 34)
+	end
+end
+
 -- What it looks like when a shot leaves: the air bursts open in front of the hand, and a
 -- line is left hanging along the way it went.
 local function blastOff(move, root, muzzle, direction, reach, element)
 	local isBig = move.path ~= "shot"
 	-- Far enough ahead to stay clear of the eyes in first person.
 	local size = if isBig then 7 else 2.4
-	hoopAt(muzzle + direction * 7, direction, size, if isBig then 0.4 else 0.18, 0.18, element.pale)
-	hoopAt(muzzle + direction * 12, direction, size * 0.8, if isBig then 0.3 else 0.14, 0.22, element.neon)
+	local isRock = element.name == "Rock"
+	if isRock then
+		trailOfDust(muzzle, direction, reach, isBig)
+	end
+	hoopAt(muzzle + direction * 7, direction, size, if isRock then 0.12 elseif isBig then 0.4 else 0.18, 0.18, element.pale)
+	if isRock and not isBig then
+		return
+	end
+	if not isRock then
+		hoopAt(muzzle + direction * 12, direction, size * 0.8, if isBig then 0.3 else 0.14, 0.22, element.neon)
+	end
 	Glow.streak(muzzle + direction * (reach / 2 + 2), direction, reach, if isBig then 0.5 else 0.2, if isBig then 0.1 else 0.04, element.pale)
 	if isBig then
 		-- The blow goes into the ground behind them too.
-		Glow.flash(muzzle + direction * 3, element.color, 30, 6, 0.2)
+		Glow.flash(muzzle + direction * 3, element.glow, 30, 6, 0.2)
 		Glow.dust(root.Position - UP * 2.6, 14, 5, 26, Vector2.new(80, 80))
+		if isRock then
+			return
+		end
 		Glow.ring(root.Position - UP * 2.7, 12, 0.9, 0.3, element.neon)
 		for index = 1, math.min(math.floor(reach / 18), 6) do -- and rings out all along the line
 			task.delay(index * 18 / moves.speed, hoopAt, muzzle + direction * index * 18, direction, size * 0.8, 0.3, 0.28, element.neon)
@@ -282,7 +306,7 @@ local function playOrbit(who, body)
 	Glow.ring(feet, 13, 1.3, 0.34, element.neon)
 	Glow.ring(feet + UP * 0.3, 7, 0.7, 0.24, element.pale)
 	Glow.dust(feet, 14, 5, 22, Vector2.new(80, 80))
-	Glow.flash(root.Position, element.color, 26, 4, 0.25)
+	Glow.flash(root.Position, element.glow, 26, 4, 0.25)
 	Sfx.playAt("ringOrbit", root.Position, 1)
 	task.wait(0.5)
 	while root.Parent and (who:GetAttribute("Orbit") or 0) > Workspace:GetServerTimeNow() do
@@ -320,7 +344,7 @@ end
 -- The end of an evolved orbit.
 function Rings.burst(who, position, radius)
 	local element = ElementFx.of(who)
-	WorldFx.slam(position - UP * 2.8, radius, element.color)
+	WorldFx.slam(position - UP * 2.8, radius, element.glow)
 	Sfx.playAt("ringsixfold", position, 1)
 end
 
