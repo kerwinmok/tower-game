@@ -177,4 +177,45 @@ local function buildSanctum()
 	station(kit, vec(x - 3.4, 4, z), "Enchant your gear", "Archivist", "Enchant")
 end
 
+local function buildShrine()
+	local spot = STATIONS.Elements
+	local kit = kitOf(rgb(214, 220, 228))
+	kit.trim("octo", vec(34, 0.5, 13), at(spot.X, 0.25, spot.Z - 1), rgb(74, 79, 88), SLATE)
+	for index, name in Elements.ORDER do
+		local element = Elements.list[name]
+		local place = at(spot.X + (index - 2) * 10.5, 0, spot.Z + (if index == 2 then 1.8 else 0))
+		kit.solid(vec(5.4, 1.6, 5.4), place * at(0, 0.8, 0), kit.darker)
+		kit.solid(vec(3.2, 11, 3.2), place * at(0, 7, 0), rgb(56, 60, 68), if name == "Rock" then BASALT else SLATE)
+		for side = -1, 1, 2 do
+			kit.trim("block", vec(0.8, 9.6, 3.8), place * at(side * 1.7, 6.6, 0), kit.dark)
+			kit.trim("block", vec(0.24, 8, 0.2), place * at(side * 0.7, 6.6, -1.7), element.color, NEON)
+		end
+		kit.trim("octo", vec(4.6, 1, 4.6), place * at(0, 12.8, 0), kit.darker)
+		local orb = kit.trim("block", Vector3.one, place * at(0, 15.6, 0))
+		orb.Name, orb.Transparency = "Orb", 1
+		orb:SetAttribute("Element", name)
+		station(kit, (place * at(0, 4, -4)).Position, name, "Element", "Elements", name)
+	end
+end
+
+-- Lines in the ground that lead from the middle to each shop, in its colour.
+local function buildPaths()
+	for page, info in {
+		Weapons = { BLUE, { vec(-13.6, 0.06, -190), vec(-79, 0.06, -190), vec(-79, 0.06, -207) } },
+		Forge = { AMBER, { vec(13.6, 0.06, -191), vec(79, 0.06, -191), vec(79, 0.06, -207) } },
+		Enchant = { GOLD, { vec(13.6, 0.06, -188.6), vec(126, 0.06, -188.6) } },
+	} do
+		kitOf(info[1]).conduit(info[2], if page == "Enchant" then 0.24 else 0.3)
+	end
+end
+
+function Halls.build(parent)
+	folder = parent
+	buildArms()
+	buildForge()
+	buildSanctum()
+	buildShrine()
+	buildPaths()
+end
+
 return Halls
