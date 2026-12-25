@@ -54,6 +54,8 @@ local BURN_FOR, BURN_TICKS = 3, 6 -- seconds, and how many times it hurts in tha
 local BROKEN = 1.6 -- seconds an enemy reels for when its shield or armor breaks
 local PIERCED_SHIELD = 0.6 -- of a hit that ignores armor gets through a shield
 
+local MENDS = 4 -- seconds after the last hit that a training dummy is whole again
+
 local STAGGER, HEAVY_STAGGER = 0.38, 0.8 -- seconds a hit interrupts an enemy for
 local HELD = 0.45 -- how much of a push still moves a stunned enemy, so it stays in reach
 
@@ -72,7 +74,7 @@ local pathTokens = PATHS_PER_SECOND
 
 --[[
 	options: onDeath(mob, players), leash (false for bosses), stays (keeps its post, for the
-	ones up on catwalks), and for a boss made
+	ones up on catwalks), facing (which way it looks at first), and for a boss made
 	from a normal enemy: title, size and toughness.
 	Returns nil if its body could not be made.
 ]]
@@ -99,8 +101,10 @@ function Mobs.spawn(typeName, level, position, options)
 	model:SetAttribute("Plates", if kind.plates then 1 else nil)
 	MobBodies.showPieces(model, "Shield", true)
 	MobBodies.showPieces(model, "Plate", true)
-	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3 * size) * CFrame.Angles(0, random:NextNumber(0, 6), 0))
+	local turn = if options.facing then CFrame.lookAlong(Vector3.zero, options.facing) else CFrame.Angles(0, random:NextNumber(0, 6), 0)
+	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3 * size) * turn)
 	MobBodies.wake(model)
+	model.HumanoidRootPart.Anchored = kind.dummy == true
 
 	local mob = {
 		type = typeName, kind = kind, level = level,
@@ -341,6 +345,16 @@ local function guard(mob, damage, player, how, cracks)
 	return damage, note
 end
 
+-- A training dummy is as tough as an enemy of the level of whoever hits it.
+local function match(mob, level)
+	if mob.level ~= level then
+		mob.level = level
+		mob.humanoid.MaxHealth = mob.kind.health * Levels.power(level)
+		mob.humanoid.Health = mob.humanoid.MaxHealth
+		mob.plates = if mob.kind.plates then mob.humanoid.MaxHealth * mob.kind.plates.health else 0
+	end
+end
+
 --[[
 	how: heavy (staggers for longer), stun (seconds it cannot do anything), ignites
 	(sets off what is left to burn, this much harder), crit, track (the mastery this hit
@@ -357,6 +371,9 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	end
 	how = how or {}
 	knock = knock or Vector3.zero
+	if mob.kind.dummy and player and not mob.mendAt then
+		match(mob, Progression.level(player))
+	end
 	local most = mob.humanoid.MaxHealth
 	local cracks, staggers = how.cracks or 1, nil
 	if player and not how.isPlain and not how.isBurn then
@@ -387,7 +404,7 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		if mob.humanoid.Health < most * FINISH_BELOW and Progression.special(player, "Gloves") then
 			damage *= FINISH_BONUS
 		end
-		if how.track then
+		if how.track and not mob.kind.dummy then
 			local share = math.min(damage, mob.humanoid.Health) / most
 			Training.hit(player, how.track, share * mob.kind.health * (mob.options.toughness or 1), mob.level)
 		end
@@ -400,7 +417,12 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		mob.attackers[player] = work
 		mob.target = mob.target or player
 	end
-	mob.humanoid.Health = math.max(mob.humanoid.Health - damage, 0)
+	local left = mob.humanoid.Health - damage
+	if mob.kind.dummy then
+		mob.mendAt = os.clock() + MENDS
+		left = if left <= 0 then most else left -- it never goes down
+	end
+	mob.humanoid.Health = math.max(left, 0)
 	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn, note)
 	if mob.humanoid.Health <= 0 then
 		knockOut(mob, knock, player, how.heavy)
@@ -613,6 +635,20 @@ end
 
 local think = {}
 
+-- All a training dummy ever does is put itself back together.
+local function mend(mob, now)
+	if not mob.mendAt or now < mob.mendAt then
+		return
+	end
+	mob.mendAt = nil
+	mob.humanoid.Health = mob.humanoid.MaxHealth
+	if mob.kind.plates then
+		mob.plates = mob.humanoid.MaxHealth * mob.kind.plates.health
+		mob.model:SetAttribute("Plates", 1)
+		MobBodies.showPieces(mob.model, "Plate", true)
+	end
+end
+
 function think.idle(mob, now)
 	local nearest, distance = nearestPlayer(mob)
 	if nearest and distance < (if mob.boss then 140 elseif mob.kind.keeps then FAR_NOTICE else NOTICE) then
@@ -735,6 +771,9 @@ local function step(mob, now)
 		end
 	elseif mob.master and mob.master.gone then
 		Mobs.remove(mob)
+	elseif mob.kind.dummy then
+		mend(mob, now)
+		mob.nextThink = now + 0.25
 	else
 		think[mob.state](mob, now, math.min(now - mob.lastThink, 1))
 		mob.lastThink = now
