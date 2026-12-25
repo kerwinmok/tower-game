@@ -251,7 +251,15 @@ function R6Animator:movement(dt)
 	local wasAir = self.air
 	self.air = math.clamp(self.air + (if rising then dt * 9 else -dt * 12), 0, 1)
 	if wasAir > 0.5 and self.air <= 0.5 then
-		self:jolt("torso", vec(-90, 0, 0), vec(0, -9, 0))
+		-- The body lands first, and the arms and head after it.
+		self:jolt("torso", vec(-190, 0, 0), vec(0, -15, 0))
+		self:jolt("head", vec(-260, 0, 0), vec(0, -5, 0))
+		self:jolt("rightArm", vec(60, 0, 520), vec(2, 9, 0))
+		self:jolt("leftArm", vec(60, 0, -520), vec(-2, 9, 0))
+		if speed < 6 then
+			self:jolt("rightLeg", vec(-260, 0, 160))
+			self:jolt("leftLeg", vec(260, 0, -160))
+		end
 	end
 
 	local wantsBlitz = if self.isRunning and speed > RUN_SPEED * 0.8 then 1 else 0
@@ -275,29 +283,33 @@ function R6Animator:movement(dt)
 	local hips = if self.firstPerson then 0 else facing * 0.52
 	local along = math.rad(self.heading - hips) -- the way it moves, seen from the hips
 
-	local reach = (14 + 32 * pace + 10 * blitz) * walk
+	local reach = (14 + 38 * pace + 14 * blitz) * walk
+	local toWay = CFrame.Angles(0, math.rad(facing), 0)
 	local function legPose(sign)
 		local raised = math.max(lift * sign, 0)
-		local pitch = (swing * sign * reach + raised * 16 * pace + 5 * pace) * stride
-		return leg(sign, pitch, facing, raised * (0.16 + 0.5 * pace + 0.12 * blitz) * walk)
+		local pitch = (swing * sign * reach + raised * 22 * pace + 5 * pace) * stride
+		local target = leg(sign, pitch, facing, raised * (0.16 + 0.62 * pace + 0.2 * blitz) * walk)
+		-- The whole leg goes with the step, as if it bent at the knee.
+		target.offset += toWay * vec(0, 0, -swing * sign * (0.34 * pace + 0.2 * blitz) * walk * stride)
+		return target
 	end
 
-	local lean = (3 * walk + 8 * pace + 17 * blitz) * (if self.isBackward then 0.45 else 1)
-	local bank = math.clamp(self.turning * 0.035, -11, 11) * pace
-	local pitch = -lean * math.cos(along) + math.clamp(self.push.Z * 0.07, -9, 9)
-	local roll = lean * math.sin(along) + bank - math.clamp(self.push.X * 0.05, -7, 7)
-	local twist = swing * (4 + 7 * pace) * walk * stride
-	local bounce = math.abs(lift) * walk * (0.05 + 0.2 * pace + 0.05 * blitz)
+	local lean = (3 * walk + 12 * pace + 20 * blitz) * (if self.isBackward then 0.45 else 1)
+	local bank = math.clamp(self.turning * 0.05, -16, 16) * pace
+	local pitch = -lean * math.cos(along) + math.clamp(self.push.Z * 0.11, -15, 15)
+	local roll = lean * math.sin(along) + bank - math.clamp(self.push.X * 0.08, -11, 11) + swing * 3.5 * pace * walk
+	local twist = swing * (5 + 11 * pace) * walk * stride
+	local bounce = math.abs(lift) * walk * (0.05 + 0.3 * pace + 0.08 * blitz)
 
 	-- Arms swing against the legs: high and across in front, straight behind.
 	local function armPose(sign)
 		local forward = -swing * sign * stride
 		local front = math.max(forward, 0)
 		return pose(
-			(forward * (26 + 30 * pace) + 14 * pace + front * 18 * pace) * walk + breath * 2 * still * sign,
-			front * 30 * pace * walk * sign,
-			sign * (4 + breath * 1.5 * still + 5 * pace * walk),
-			0, front * 0.12 * pace * walk, -front * 0.18 * pace * walk
+			(forward * (26 + 38 * pace) + 14 * pace + front * 24 * pace) * walk + breath * 2.5 * still * sign,
+			front * 32 * pace * walk * sign,
+			sign * (4 + breath * 2.5 * still + 9 * pace * walk),
+			sign * 0.1 * pace * walk, (front * 0.26 + 0.06) * pace * walk + math.sin(self.clock * 2.1 - 0.9) * 0.05 * still, -forward * 0.42 * pace * walk
 		)
 	end
 
@@ -319,8 +331,8 @@ function R6Animator:movement(dt)
 	else
 		local swept = blitz * math.clamp(math.cos(along), 0, 1)
 		local trail = math.sin(along) * 34
-		targets.rightArm = blend(targets.rightArm, pose(-64 + swing * 7, 0, 14 - trail), swept)
-		targets.leftArm = blend(targets.leftArm, pose(-64 - swing * 7, 0, -14 - trail), swept)
+		targets.rightArm = blend(targets.rightArm, pose(-72 + swing * 13, 0, 20 - trail + lift * 6, 0.12, 0.05 + swing * 0.1, 0.5), swept)
+		targets.leftArm = blend(targets.leftArm, pose(-72 - swing * 13, 0, -20 - trail + lift * 6, -0.12, 0.05 - swing * 0.1, 0.5), swept)
 	end
 
 	local wantsGuard = if self.firstPerson or self.isArmed or os.clock() < self.guardUntil then 1 else 0
@@ -338,12 +350,12 @@ function R6Animator:movement(dt)
 	if self.air > 0 then
 		local fall = math.clamp(-velocity.Y / 60, -1, 1) -- -1 going up, 1 coming down
 		local inAir = {
-			torso = pose(-8 + fall * 12, 0, 0),
-			head = pose(6 - fall * 14, 0, 0),
-			rightArm = pose(20, 0, 40 + fall * 42),
-			leftArm = pose(20, 0, -40 - fall * 42),
-			rightLeg = pose(34 - fall * 22, 0, 3, 0, 0.35, 0),
-			leftLeg = pose(-22 + fall * 14, 0, -3, 0, 0.1, 0),
+			torso = pose(-12 + fall * 20, 0, 0),
+			head = pose(8 - fall * 20, 0, 0, 0, 0.08 + fall * 0.12, 0),
+			rightArm = pose(26 - fall * 16, 0, 52 + fall * 56, 0.16, 0.12 + fall * 0.42, 0.1),
+			leftArm = pose(8 + fall * 14, 0, -46 - fall * 62, -0.16, 0.12 + fall * 0.42, 0.1),
+			rightLeg = pose(54 - fall * 34, 0, 4, 0, 0.55, -0.25),
+			leftLeg = pose(-34 + fall * 16, 0, -5, 0, 0.05 + fall * 0.2, 0.2),
 		}
 		for limb, target in inAir do
 			-- Arms flung out wide would cover the view in first person.
