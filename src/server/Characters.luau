@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Broadcast = require(script.Parent.Broadcast)
 local Guard = require(script.Parent.Guard)
@@ -198,7 +199,7 @@ end
 -- Returns false if the player dodged it.
 function Characters.hurt(player, damage, knock)
 	local root, humanoid = Characters.rootOf(player)
-	if not root then
+	if not root or (player:GetAttribute("Area") == 0 and Bastion.contains(root.Position)) then
 		return false
 	end
 	if Characters.isImmune(player) then

@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local AttackShape = require(ReplicatedStorage.Shared.AttackShape)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
@@ -423,13 +424,14 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	end
 end
 
--- The nearest player in the mob's area, and how far away they are.
+-- The nearest player in the mob's area, and how far away they are. Nobody follows anyone
+-- into the Bastion.
 local function nearestPlayer(mob)
 	local best, bestDistance = nil, math.huge
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("Area") == mob.area then
 			local root = Characters.rootOf(player)
-			if root then
+			if root and not (mob.area == 0 and Bastion.contains(root.Position)) then
 				local distance = (root.Position - mob.root.Position).Magnitude
 				if distance < bestDistance then
 					best, bestDistance = player, distance
@@ -644,7 +646,8 @@ function think.chase(mob, now, dt)
 	local target = mob.target
 	local root = target and target.Parent and target:GetAttribute("Area") == mob.area and Characters.rootOf(target)
 	local fromHome = (mob.root.Position - mob.home).Magnitude
-	if not root or (root.Position - mob.root.Position).Magnitude > 150 or (mob.options.leash ~= false and fromHome > GIVE_UP) then
+	local isSafe = root and mob.area == 0 and Bastion.contains(root.Position)
+	if not root or isSafe or (root.Position - mob.root.Position).Magnitude > 150 or (mob.options.leash ~= false and fromHome > GIVE_UP) then
 		mob.target = nil
 		mob.state = "idle"
 		return
