@@ -40,53 +40,43 @@ Weapons.Katana = {
 
 --[[
 	Six Vows: six iron rings, three on each arm, that go where they are sent and
-	come back. Slow to throw and hard to stop: each blow costs its owner a wind-up
-	and a kick back, and lands harder than anything else that can be held.
+	come back. Hard to stop: each blow costs its owner a wind-up and a kick back, and
+	lands harder than anything else that can be held.
 
-	A shot throws one ring, from each hand in turn, and that ring cannot be thrown again
-	until it is back (see RingPool). home is how fast they return. ram and sixfold throw
-	whatever is on the hands at once, and need at least needs of them; each one missing
-	takes a share off the blow.
+	A click throws one ring, from each hand in turn, and that ring cannot be thrown again
+	until it is back (see RingPool). home is how fast they return. Holding gathers all six
+	on one arm. The charge begins as soon as the button goes down, and letting go within
+	tap seconds is a click after all. A heavy blow needs at least needs rings; each one
+	missing takes a share off it, and so does a charge cut short: least and quickest are
+	what is left of its damage, and of the time it takes, with no charge at all.
 
 	path is the way the rings fly, in client/RingRig, and side the arm they leave: 1
-	is the right, -1 the left, and without it both. hitAt is when they leave.
+	is the right, -1 the left. hitAt is when they leave.
 
-	What is thrown has a speed. It goes on through enemies less than width from its
-	line, and through as many walls as walls. topples is the most floors a building
-	can have and still be knocked over by it. The other moves reach angle to each
-	side, hit at most most enemies, and break what is in the directions of sweeps.
+	They go on through enemies less than width from their line, and through as many walls
+	as walls. topples is the most floors a building can have and still be knocked over by
+	it, once it is fully charged.
 
 	recoil is how fast it throws its owner back, and kick how many degrees it throws
 	the view up.
 ]]
 Weapons.Rings = {
-	range = 65,
+	range = 70,
 	reset = 1.2,
 	speed = 420,
-	home = 46,
+	home = 260,
+	tap = 0.15,
 	combo = {
-		{ anim = "RingPalm", path = "shot", side = -1, hitAt = 0.14, duration = 0.52, damage = 2.4, knock = 28, lift = 6, angle = 8, width = 3, walls = 2, splash = 3.2, recoil = 15, kick = 2.4 },
-		{ anim = "RingCross", path = "shot", side = 1, hitAt = 0.14, duration = 0.56, damage = 2.6, knock = 32, lift = 6, angle = 8, width = 3, walls = 2, splash = 3.2, recoil = 17, kick = 2.8 },
-		{ anim = "RingWhip", path = "whip", hitAt = 0.2, duration = 0.74, damage = 3.2, knock = 26, lift = 8, reach = 22, angle = 75, most = 6, sweeps = { -36, 0, 36 }, splash = 3.4, kick = 1.6 },
-		{ anim = "RingWheel", path = "wheel", hitAt = 0.19, duration = 0.76, damage = 3.4, knock = 34, lift = 12, reach = 15, angle = 180, most = 8, sweeps = { 0, 90, 180, 270 }, splash = 3.4, kick = 1.6 },
-		{ anim = "RingBreaker", path = "ram", hitAt = 0.26, duration = 1.1, damage = 7, knock = 72, lift = 22, reach = 95, angle = 8, width = 5, walls = 8, splash = 5.5, evolvedSplash = 7.5, topples = 2, evolvedTopples = 4, recoil = 36, kick = 6, needs = 4 },
+		{ anim = "RingPalm", path = "shot", side = -1, hitAt = 0.09, duration = 0.5, damage = 2.6, knock = 28, lift = 6, angle = 8, width = 3, walls = 2, splash = 3.2, recoil = 15, kick = 2.4 },
+		{ anim = "RingCross", path = "shot", side = 1, hitAt = 0.09, duration = 0.54, damage = 2.8, knock = 32, lift = 6, angle = 8, width = 3, walls = 2, splash = 3.2, recoil = 17, kick = 2.8 },
 	},
 	-- All six on one arm, let go at once.
 	heavy = {
 		anim = "RingSixfold", path = "sixfold", side = 1, hitAt = 0.12, duration = 1.15, damage = 13, knock = 92, lift = 26, reach = 140, angle = 8, width = 6.5, walls = 16, splash = 7, evolvedSplash = 9.5,
-		topples = 4, evolvedTopples = 6, recoil = 50, kick = 9, needs = 3,
+		topples = 4, evolvedTopples = 6, recoil = 50, kick = 9, needs = 3, least = 0.35, quickest = 0.65,
 	},
-	chargeAfter = 0.36,
-	chargeTime = 0.55,
+	chargeTime = 0.8,
 
-	-- Every ring is fired at an enemy ahead, one after another, and drags them back with
-	-- it. With nobody there they go straight on, through whatever is in the way; it
-	-- takes needs of them to bring down a building.
-	volley = {
-		shots = 6, every = 0.13, firstAt = 0.24, duration = 1.28, frees = 1.02, speed = 300, range = 160, angle = 24, most = 6,
-		damage = 2, wallDamage = 3.4, width = 3, walls = 3, splash = 4, topples = 2, needs = 4, pull = 34, recoil = 9, kick = 2.6,
-		evolved = { shots = 12, every = 0.095, damage = 1.4, wallDamage = 2.8, topples = 4, duration = 1.7, frees = 1.42, recoil = 7, kick = 2 },
-	},
 	-- The rings circle their owner, who can go on fighting inside them.
 	orbit = {
 		lasts = 8, every = 0.4, radius = 9, damage = 0.62, push = 12, defense = 60, duration = 0.5, frees = 0.36,
@@ -95,13 +85,29 @@ Weapons.Rings = {
 	-- A kick off the rings in mid-air.
 	step = { most = 2, up = 60, ahead = 24, radius = 8, damage = 2, push = 26, lift = 26 },
 }
--- With nobody close enough for the whip or the wheel, another shot takes their place. So
--- it does for the ram, when too few rings are home.
-Weapons.Rings.combo[3].far, Weapons.Rings.combo[4].far, Weapons.Rings.combo[5].far = 1, 2, 1
-for _, name in { "volley", "orbit" } do
-	local move = Weapons.Rings[name]
-	setmetatable(move.evolved, { __index = move })
-end
+Weapons.Rings.orbit.evolved = setmetatable(Weapons.Rings.orbit.evolved, { __index = Weapons.Rings.orbit })
+
+--[[
+	What the six rings turn into with their other form: a longsword held in both hands. It
+	is clicked and held in the same way. A swing reaches angle to each side, hits at most
+	most enemies, and breaks what is in the directions of sweeps. lunge is how fast it
+	carries its owner at an enemy ahead, and cut how the blade goes: the angle it leans at.
+]]
+Weapons.RingBlade = {
+	reset = 1,
+	tap = 0.15,
+	combo = {
+		{ anim = "BladeCleave", cut = -38, hitAt = 0.1, duration = 0.42, damage = 2.3, knock = 9, lift = 0, reach = 13, angle = 62, most = 6, sweeps = { 0 }, kick = 1.2, lunge = 34 },
+		{ anim = "BladeReturn", cut = 24, hitAt = 0.1, duration = 0.42, damage = 2.5, knock = 9, lift = 0, reach = 13, angle = 62, most = 6, sweeps = { 0 }, kick = 1.2, lunge = 34 },
+		{ anim = "BladeRise", cut = 84, hitAt = 0.11, duration = 0.48, damage = 2.9, knock = 12, lift = 20, reach = 13, angle = 50, most = 6, sweeps = { 0 }, splash = 2.6, kick = 1.8, lunge = 30 },
+		{ anim = "BladeFall", cut = -90, hitAt = 0.16, duration = 0.82, damage = 4.6, knock = 44, lift = 16, reach = 15, angle = 70, most = 8, sweeps = { -24, 0, 24 }, splash = 4, kick = 3.4, lunge = 40, isLast = true },
+	},
+	heavy = {
+		anim = "BladeLunge", cut = 8, hitAt = 0.14, duration = 0.95, damage = 9, knock = 70, lift = 18, reach = 19, angle = 46, most = 10, sweeps = { -14, 0, 14 }, splash = 5.5, kick = 5, lunge = 92,
+		isLast = true, least = 0.45, quickest = 0.7, evolvedReach = 1.5,
+	},
+	chargeTime = 0.65,
+}
 
 --[[
 	The bow. Holding the button draws it, and letting go sends the arrow. Pairs of two
@@ -131,6 +137,16 @@ Weapons.Bow = {
 }
 Weapons.Bow.horizonTiming = { releaseAt = 1.25, duration = 2.1 }
 Weapons.Bow.horizon.evolved = setmetatable(Weapons.Bow.horizon.evolved, { __index = Weapons.Bow.horizon })
+
+-- How far a weapon with a tap is charged after this long: 0 to 1.
+function Weapons.charge(moves, seconds, pace)
+	return math.clamp((seconds - moves.tap) / math.max(moves.chargeTime / pace - moves.tap, 0.05), 0, 1)
+end
+
+-- The share of its damage, and of its time, that a heavy blow has with this much charge.
+function Weapons.charged(move, charge)
+	return move.least + (1 - move.least) * charge, move.quickest + (1 - move.quickest) * charge
+end
 
 -- A number between the two of a pair, for how far something is drawn.
 function Weapons.between(pair, charge)

@@ -126,13 +126,14 @@ Catalog.list = {
 		about = "Legendary. Six iron rings that go straight through walls. Slow to throw, and nothing hits harder. Jump again in mid-air to kick off them.",
 		ranks = "+6% ring damage", evolved = { "Unbroken Vows", "Heavy ring hits knock over even the tallest buildings in the city" },
 	},
-	RingVolley = {
-		track = "Rings", name = "Vow Volley", price = 2500, mastery = 2, after = "Rings", about = "Fire all six rings. They drag enemies back to you, or tear through a building.",
-		ranks = "+10% damage, -4% cooldown", evolved = { "Endless Volley", "Every ring goes out twice" },
+	RingBlade = {
+		track = "Rings", name = "Longsword Vow", price = 2500, mastery = 2, after = "Rings",
+		about = "Six rings lock into one longsword. Press again to split them.",
+		ranks = "+10% longsword damage", evolved = { "Oathkeeper", "The charged lunge reaches half as far again" },
 	},
 	RingOrbit = {
 		track = "Rings", ultimate = true, name = "Iron Orbit", price = 4000, mastery = 5, after = "Rings",
-		about = "Takes half your ultimate charge. Rings circle you for 8 s: +60 defense, and they shred anyone close.",
+		about = "Rings circle you for 8 s: +60 defense, and they shred anyone close.",
 		ranks = "+10% damage, -4% cooldown", evolved = { "Unbroken Orbit", "Lasts 11 seconds and ends in a burst" },
 	},
 	RingFall = {
@@ -164,7 +165,7 @@ Catalog.ORDER = {
 	Movement = { "SwiftRun", "Run", "Evade", "Burst", "Long", "Blink" },
 	Fist = { "Fists", "Slam" },
 	Katana = { "Katana", "Severing", "ThousandCuts", "WorldEnder" },
-	Rings = { "Rings", "RingVolley", "RingOrbit", "RingFall" },
+	Rings = { "Rings", "RingBlade", "RingOrbit", "RingFall" },
 	Bow = { "Bow", "BowVolley", "BowRain", "BowHorizon" },
 }
 

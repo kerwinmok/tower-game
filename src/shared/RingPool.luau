@@ -11,8 +11,8 @@ local RingPool = {}
 RingPool.__index = RingPool
 
 RingPool.COUNT = 6
-RingPool.LONGEST = 3.5 -- seconds; no ring stays away for longer than this
-RingPool.HANG = 0.07 -- it stays this long where it got to
+RingPool.LONGEST = 1.6 -- seconds; no ring stays away for longer than this
+RingPool.HANG = 0.04 -- it stays this long where it got to
 local EACH = RingPool.COUNT / 2
 
 function RingPool.new()
