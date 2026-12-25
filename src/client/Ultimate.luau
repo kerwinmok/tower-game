@@ -320,6 +320,30 @@ local function ringFallShots(ground, lift, actor)
 	}
 end
 
+-- What rushes past the camera while it flies through the cuts: crescents and lines of
+-- light, and sparks along the way it goes.
+local function rushOfCuts(at, first, last, color)
+	local count = 0
+	for time = first, last, 0.028 do
+		count += 1
+		local isSpark = count % 2 == 0
+		at(time, function()
+			if not Cinema.isPlaying() then
+				return
+			end
+			local camera = Workspace.CurrentCamera.CFrame
+			local angle = math.random() * math.pi * 2
+			local out = camera.RightVector * math.cos(angle) + camera.UpVector * math.sin(angle)
+			local ahead = camera.Position + camera.LookVector * (17 + math.random() * 20)
+			local crescent = CFrame.lookAlong(ahead + out * (3 + math.random() * 6), out, camera.LookVector) * CFrame.Angles(math.rad(math.random(-50, 50)), 0, math.rad(math.random(-60, 60)))
+			Glow.arc(crescent, math.rad(60 + math.random() * 25), 1, 8 + math.random() * 7, 1.1 + math.random(), 0.17, if isSpark then color else WHITE)
+			if isSpark then
+				Glow.streak(ahead + out * (2 + math.random() * 5), camera.LookVector + out * 0.12, 16 + math.random() * 14, 0.07, 0.02, SPARK)
+			end
+		end)
+	end
+end
+
 -- Choreography ------------------------------------------------------------------------
 
 -- at(time, fn) only runs fn if the ultimate is still going by then.
@@ -331,9 +355,9 @@ function scenes.ThousandCuts(stage, at)
 	local ground = groundFrame(stage.root, stage.position - stage.root.Position)
 	local spots = openSpots(stage.position, radius, tuning.Cuts)
 	WorldFx.thousandCuts(stage.position, radius, spots, color)
-	at(0.45, function()
+	at(tuning.CrouchAt, function()
 		if stage.sees then
-			ImpactFrames.dim(tuning.BurstAt - 0.45)
+			ImpactFrames.dim(tuning.BurstAt - tuning.CrouchAt)
 		end
 	end)
 	if not actor then
@@ -341,17 +365,42 @@ function scenes.ThousandCuts(stage, at)
 	end
 
 	local standing = ground * CFrame.new(0, HIPS, 0)
+	local sky = roomAbove(ground, SKY)
 	actor:moveTo(standing)
-	actor:hold("hip")
 	actor:play("CutsReady")
-	Glow.dust(ground.Position, 10, 4, 12, Vector2.new(80, 80))
-	at(0.66, function()
+	actor:throw(function(time) -- turning over and over, to land in the raised hand point up
+		local left = math.max(1 - time / tuning.CatchAt, 0)
+		return CFrame.new(actor:handPosition()) * ground.Rotation * CFrame.new(left * 2.5, sky * left, -left * 5) * CFrame.Angles(math.rad(90 - 1080 * left), 0, math.rad(40 * left))
+	end)
+	Sfx.playAt("ringSpin", actor.head.Position, 0.9)
+	at(tuning.CatchAt, function()
+		actor:hold("hand")
+		local hand = actor:handPosition()
+		Glow.halo(hand, 4, 0.4, 0.22, WHITE)
+		Glow.sparks(hand, SPARK, 22)
+		Glow.flash(hand, color, 22, 4, 0.25)
+		Sfx.playAt("click", hand, 1.6)
+		Glow.dust(ground.Position, 10, 4, 14, Vector2.new(80, 80))
+	end)
+	at(tuning.CrouchAt, function()
+		Glow.ghost(actor.model, color, 0.35)
+		Glow.dust(ground.Position, 22, 7, 30, Vector2.new(84, 84))
+		Glow.ring(ground.Position + vec(0, 0.3, 0), 14, 0.7, 0.35, WHITE)
+		Sfx.playAt("leap", ground.Position, 0.9)
+	end)
+	at(tuning.StareAt, function()
+		actor:throw(function(time) -- drawn slowly across, right in front of the eyes
+			return CFrame.new(actor.head.Position) * ground.Rotation * CFrame.new(1.5 + time * 0.7, -0.42 + time * 0.2, -1.15) * CFrame.lookAlong(Vector3.zero, vec(-0.96, 0.27, -0.06))
+		end)
+		Sfx.playAt("glint", actor.head.Position, 1.2)
+	end)
+	at(tuning.StareAt + 0.07, function()
 		glint(actor.head.Position + ground.LookVector * 0.75 + vec(0, 0.18, 0), ground)
-		Sfx.playAt("glint", actor.head.Position, 1)
 	end)
 	at(tuning.VanishAt, function()
 		Glow.ghost(actor.model, color, 0.7)
 		Glow.ring(ground.Position + vec(0, 0.3, 0), 13, 1, 0.3, color)
+		Glow.dust(ground.Position, 12, 5, 22, Vector2.new(80, 80))
 		Sfx.playAt("vanish", ground.Position, 1.3)
 		actor:show(false)
 		actor:hold("hand")
@@ -368,6 +417,7 @@ function scenes.ThousandCuts(stage, at)
 			end
 			actor:moveTo(spot)
 			actor:play(pose, true)
+			actor:scatter(0.7)
 			actor:show(true)
 			actor:swish(0.1)
 		end)
