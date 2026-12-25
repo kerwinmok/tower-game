@@ -1,21 +1,23 @@
 --[[
 	Levels, XP, stat points and what a player owns. Level, XP, Highest and Area
-	are attributes, which every screen can read; the rest goes only to the player
-	it belongs to.
+	are attributes, which every screen can read, and so is the Element in use; the
+	rest goes only to the player it belongs to.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Broadcast = require(script.Parent.Broadcast)
 local Profile = require(script.Parent.Profile)
 
-local SHARED = { "points", "dash", "settings", "owned", "bag", "worn" }
+local SHARED = { "points", "dash", "settings", "owned", "bag", "worn", "element", "innate" }
 
 local Progression = {}
 
@@ -23,6 +25,7 @@ local Progression = {}
 Progression.onStats = nil
 
 local computed = {} -- [player] = finished stats
+local stone = {} -- [player] = { power, defense, till } while their weapon is coated in stone
 local starter = Stats.compute(1, Stats.none())
 local nothing = {}
 
@@ -50,6 +53,12 @@ end
 
 function Progression.isEvolved(player, id)
 	return Catalog.isEvolved(Progression.owned(player), id)
+end
+
+-- The element their attacks are imbued with. Nil until their save has loaded.
+function Progression.element(player)
+	local data = Profile.get(player)
+	return data and data.element
 end
 
 -- Is the player wearing a legendary item in this slot?
@@ -83,7 +92,19 @@ function Progression.refresh(player, heal)
 	if not data then
 		return
 	end
-	computed[player] = Stats.compute(data.level, data.points, Gear.sum(data.bag, data.worn))
+	local element = data.element
+	local stats = Stats.compute(
+		data.level, data.points, Gear.sum(data.bag, data.worn),
+		Elements.grasp(element, data.innate, Catalog.rank(data.owned, element), Catalog.isEvolved(data.owned, element))
+	)
+	local coat = stone[player]
+	if coat then
+		for _, kind in { "Fists", "Katana", "Bow", "building" } do
+			stats[kind] *= coat.power
+		end
+		stats.defense += coat.defense
+	end
+	computed[player] = stats
 	if Progression.onStats then
 		Progression.onStats(player, heal)
 	end
@@ -96,6 +117,13 @@ function Progression.setUp(player)
 	if not data then
 		return false
 	end
+	if not Elements.list[data.innate] then
+		data.innate = Elements.ORDER[math.random(#Elements.ORDER)]
+		data.element = data.innate
+		Catalog.awaken(data.owned, data.innate)
+		player:SetAttribute("JustBorn", true) -- their screen makes something of it
+	end
+	player:SetAttribute("Element", data.element)
 	player:SetAttribute("Level", data.level)
 	player:SetAttribute("XP", data.xp)
 	player:SetAttribute("Highest", data.highest)
@@ -105,7 +133,35 @@ function Progression.setUp(player)
 end
 
 function Progression.forget(player)
-	computed[player] = nil
+	computed[player], stone[player] = nil, nil
+end
+
+-- Coats their weapon in stone for a while: harder hits, and more defense. Ends
+-- early when seconds is 0.
+function Progression.reinforce(player, power, defense, seconds)
+	local coat = if seconds > 0 then { power = power, defense = defense } else nil
+	stone[player] = coat
+	player:SetAttribute("Stone", if coat then Workspace:GetServerTimeNow() + seconds else nil) -- until when, for every screen
+	refresh(player, false)
+	if coat then
+		task.delay(seconds, function()
+			if stone[player] == coat then
+				Progression.reinforce(player, 1, 0, 0)
+			end
+		end)
+	end
+end
+
+-- Changes the element their attacks are imbued with, to another they own.
+function Progression.imbue(player, name)
+	local data = Profile.get(player)
+	if not data or not Elements.list[name] or data.element == name or not Progression.has(player, name) then
+		return
+	end
+	data.element = name
+	player:SetAttribute("Element", name)
+	Progression.reinforce(player, 1, 0, 0) -- the stone falls off, and the stats are worked out again
+	Progression.share(player, "element")
 end
 
 local function setLevel(player, data, level, xp)
@@ -131,10 +187,15 @@ function Progression.become(player, stage, mastery)
 			data.owned[id] = stage.owned[id]
 		end
 	end
+	Catalog.awaken(data.owned, data.innate, stage.element)
+	if not data.owned[data.element] then
+		data.element = data.innate
+		player:SetAttribute("Element", data.element)
+	end
 	for track in data.mastery do
 		data.mastery[track] = mastery
 	end
-	data.dash = if data.owned[data.dash] then data.dash else "Normal"
+	data.dash = if data.owned[data.dash] then data.dash else "Element"
 	data.bag, data.worn = {}, {}
 	if stage.set then
 		local random = Random.new()
@@ -216,8 +277,7 @@ end
 
 function Progression.chooseDash(player, name)
 	local data = Profile.get(player)
-	local dash = Dashes.list[name]
-	if data and dash and Progression.has(player, name) then
+	if data and table.find(Dashes.ORDER, name) and (name == "Element" or Progression.has(player, name)) then
 		data.dash = name
 		Progression.share(player, "dash")
 	end

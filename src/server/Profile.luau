@@ -24,7 +24,9 @@ local TEMPLATE = {
 	shards = 0,
 	owned = table.clone(Catalog.FREE), -- what they bought in the shop, and its rank
 	mastery = {}, -- work done in each track, filled in below
-	dash = "Normal",
+	dash = "Element",
+	innate = "", -- the element they were born with, chosen when they first join
+	element = "", -- the one in use
 	bag = {},
 	worn = {}, -- [slot] = item id
 	nextItem = 1,
