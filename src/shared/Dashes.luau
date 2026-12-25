@@ -33,7 +33,7 @@ Dashes.list = {
 	},
 	RockDash = {
 		name = "Boulder Charge", energy = 20, distance = 17, cooldown = 1.4, duration = 0.32, immune = 0.4,
-		shoves = 1.4, movesAll = true, breaks = { damage = 5, splash = 4.4, walls = 4 }, ram = { damage = 5, splash = 5 }, evolved = { burst = { damage = 1.8, radius = 13 } },
+		shoves = 1.8, movesAll = true, breaks = { damage = 6, splash = 4.4, walls = 4 }, ram = { damage = 7, splash = 5.5 }, burst = { damage = 1.2, radius = 9 }, evolved = { burst = { damage = 2.6, radius = 15 } },
 	},
 	Evade = { name = "Evade Step", energy = 16, distance = 17, cooldown = 1, duration = 0.26, immune = 0.5, cancels = true, evolved = { refunds = true } },
 	Burst = { name = "Burst Dash", energy = 24, distance = 28, cooldown = 1.8, duration = 0.26, immune = 0.34, shoves = 0.8, breaks = { damage = 3.4, splash = 3.4, walls = 3 }, evolved = { shoves = 2.4, movesAll = true } },

@@ -74,17 +74,17 @@ Catalog.list = {
 		ranks = "-5% energy, -4% cooldown", evolved = { "Phoenix Dash", "Ends in an explosion" },
 	},
 	Rock = {
-		track = "Element", element = "Rock", name = "Rock", price = 2500, mastery = 3, about = "Slow, heavy hits that break anything.",
+		track = "Element", element = "Rock", name = "Rock", price = 2500, mastery = 3, about = "Slow, crushing hits that shatter shields, armor and walls.",
 		ranks = "+4% damage with Rock", evolved = { "Bedrock", "+25 more defense" },
 	},
 	RockMove = {
 		track = "Element", element = "Rock", name = "Stone Edge", base = 1000, mastery = 2, after = "Rock",
-		about = "Coat your weapon in stone: +35% damage, +40 defense for 8 s.",
-		ranks = "+10% damage, -4% cooldown", evolved = { "Mountain Edge", "Lasts 10 seconds and heals you" },
+		about = "Slam the ground, then fight coated in stone: +35% damage, +40 defense for 8 s.",
+		ranks = "+10% damage, -4% cooldown", evolved = { "Mountain Edge", "A wider slam that heals you, and 10 s of stone" },
 	},
 	RockDash = {
-		track = "Element", element = "Rock", dash = true, name = "Boulder Charge", base = 700, mastery = 1, after = "Rock", about = "Ram through enemies and walls.",
-		ranks = "-5% energy, -4% cooldown", evolved = { "Avalanche", "Ends in a shockwave" },
+		track = "Element", element = "Rock", dash = true, name = "Boulder Charge", base = 700, mastery = 1, after = "Rock", about = "Ram through enemies and walls, and crack the ground.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Avalanche", "Ends in a far bigger shockwave" },
 	},
 
 	-- Fist

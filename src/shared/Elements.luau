@@ -20,6 +20,11 @@ Elements.PER_RANK = 0.04 -- extra damage for each rank of an element
 	knock     how far hits push
 	reach     how far they go
 	burn      share of a hit that is dealt again as fire
+	cracks    multiplies hits on shields and armor
+	staggers  how much longer hits throw an enemy off, which then works on the ones too
+	          steady for it as well
+	plate     a layer of stone that every heavy hit and move leaves for a moment: the defense
+	          it adds, and the seconds it lasts
 	weight    how heavy a hit feels: freeze frames and shake
 	finisher  the last punch of the combo
 	weave     a quick blast from the free hand, made to go between basic hits
@@ -33,7 +38,7 @@ Elements.PER_RANK = 0.04 -- extra damage for each rank of an element
 Elements.none = {
 	name = "",
 	color = rgb(190, 204, 216), accent = rgb(140, 152, 166), neon = rgb(150, 178, 200), pale = rgb(255, 255, 255), dark = rgb(40, 48, 58),
-	pace = 1, damage = 1, building = 1, knock = 1, reach = 1, burn = 0, weight = 1,
+	pace = 1, damage = 1, building = 1, knock = 1, reach = 1, burn = 0, cracks = 1, weight = 1,
 	speed = 0, critChance = 0, critDamage = 0, defense = 0, finisher = "Uppercut",
 }
 
@@ -44,9 +49,9 @@ Elements.list = {
 	Light = {
 		name = "Light",
 		color = rgb(125, 211, 252), accent = rgb(253, 230, 138), neon = rgb(48, 172, 255), pale = rgb(255, 248, 220), dark = rgb(18, 58, 84),
-		pace = 1.25, damage = 0.82, building = 0.85, knock = 0.75, reach = 1, burn = 0, weight = 0.75,
+		pace = 1.25, damage = 0.86, building = 0.85, knock = 0.75, reach = 1, burn = 0, cracks = 1, weight = 0.75,
 		speed = 0.05, critChance = 0.06, critDamage = 0, defense = 0, finisher = "FlashKick",
-		traits = { "25% faster attacks", "18% less damage", "+6% critical chance", "+5% run speed" },
+		traits = { "25% faster attacks", "14% less damage", "+6% critical chance", "+5% run speed" },
 		evolved = { critChance = 0.16, critDamage = 0.35 },
 		weave = {
 			name = "Light Blast", about = "stuns", anim = "LightPalm",
@@ -55,46 +60,48 @@ Elements.list = {
 		},
 		move = {
 			energy = 28, cooldown = 7, duration = 0.5, frees = 0.46, anim = "LightBarrage", animLeft = "LightFlurry", zoom = 4, swishes = true,
-			strikes = 8, every = 0.055, reach = 14, damage = 0.55, wallDamage = 3,
+			strikes = 8, every = 0.055, reach = 14, damage = 0.62, wallDamage = 3,
 			evolved = { strikes = 12, duration = 0.72, frees = 0.7, burst = 1.6, radius = 13 },
 		},
 	},
 	Fire = {
 		name = "Fire",
 		color = rgb(251, 146, 60), accent = rgb(239, 68, 68), neon = rgb(255, 84, 10), pale = rgb(255, 222, 130), dark = rgb(96, 30, 10),
-		pace = 1, damage = 0.92, building = 1, knock = 1, reach = 1.35, burn = 0.22, weight = 1,
+		pace = 1, damage = 0.94, building = 1, knock = 1, reach = 1.35, burn = 0.25, cracks = 1, weight = 1,
 		speed = 0, critChance = 0, critDamage = 0, defense = 0, finisher = "Uppercut",
-		traits = { "Hits set enemies on fire", "35% more reach", "Normal speed", "8% less damage up front" },
-		evolved = { burn = 0.33 },
+		traits = { "Hits set enemies on fire", "35% more reach", "Normal speed", "6% less damage up front" },
+		evolved = { burn = 0.38 },
 		weave = {
 			name = "Flare", about = "sets off the burn", anim = "FlareSweep",
 			energy = 9, cooldown = 2.2, hitAt = 0.08, duration = 0.28,
-			reach = 14, angle = 48, most = 5, damage = 1.2, wallDamage = 2, stun = 0.6, push = 8, lift = 0,
+			reach = 14, angle = 48, most = 5, damage = 1.4, wallDamage = 2, stun = 0.6, push = 8, lift = 0,
 			ignites = 1.25, -- all the fire left on an enemy hurts at once, this much harder
 		},
 		move = {
 			energy = 30, cooldown = 6, duration = 0.36, frees = 0.22, anim = "FireThrow", animLeft = "FireThrowLeft", zoom = 4,
-			throwAt = 0.15, speed = 125, range = 170, radius = 9, damage = 3.2, wallDamage = 5, shots = 1, spread = 0,
-			evolved = { shots = 3, spread = 9, damage = 1.7, wallDamage = 3 },
+			throwAt = 0.15, speed = 125, range = 170, radius = 10, damage = 3.6, wallDamage = 5, shots = 1, spread = 0,
+			evolved = { shots = 3, spread = 9, damage = 1.9, wallDamage = 3 },
 		},
 	},
 	Rock = {
 		name = "Rock",
 		color = rgb(214, 178, 135), accent = rgb(168, 162, 158), neon = rgb(204, 132, 62), pale = rgb(255, 236, 208), dark = rgb(68, 56, 46),
 		trim = rgb(156, 138, 116), -- lit sandstone turns orange, like Fire, unless it starts out greyer
-		pace = 0.82, damage = 1.26, building = 1.4, knock = 1.35, reach = 1, burn = 0, weight = 1.45,
-		speed = 0, critChance = 0, critDamage = 0, defense = 15, finisher = "HammerFist",
-		traits = { "26% more damage", "18% slower attacks", "+15 defense", "40% more damage to walls" },
-		evolved = { defense = 40 },
+		pace = 0.84, damage = 1.42, building = 1.7, knock = 1.6, reach = 1, burn = 0, cracks = 2, staggers = 1.4, weight = 1.65,
+		speed = 0, critChance = 0, critDamage = 0, defense = 20, finisher = "HammerFist",
+		plate = { defense = 45, lasts = 2.5 },
+		traits = { "42% more damage, 16% slower", "Breaks shields and armor twice as fast", "Heavy hits coat you in stone", "70% more damage to walls" },
+		evolved = { defense = 45 },
+		-- A row of spikes along the ground: width to each side of it, and how fast it runs.
 		weave = {
-			name = "Rock Spike", about = "launches", anim = "RockStomp",
-			energy = 10, cooldown = 2.8, hitAt = 0.1, duration = 0.36,
-			reach = 17, angle = 34, most = 3, damage = 1.9, wallDamage = 4, stun = 0.9, push = 0, lift = 34,
+			name = "Fault Line", about = "launches a whole line", anim = "RockStomp",
+			energy = 12, cooldown = 3.2, hitAt = 0.1, duration = 0.36,
+			reach = 28, angle = 34, width = 4.5, speed = 170, most = 8, damage = 2.7, wallDamage = 7, stun = 0.9, push = 12, lift = 36, cracks = 2,
 		},
 		move = {
-			energy = 32, cooldown = 16, duration = 0.55, frees = 0.32, anim = "RockBrace", zoom = 7,
-			landAt = 0.22, lasts = 8, power = 1.35, defense = 40, radius = 11, damage = 1.4,
-			evolved = { lasts = 10, heals = 0.2 },
+			energy = 32, cooldown = 14, duration = 0.55, frees = 0.32, anim = "RockBrace", zoom = 7,
+			landAt = 0.22, lasts = 8, power = 1.35, defense = 40, radius = 16, damage = 3.4, how = { cracks = 2, stagger = 1.2 },
+			evolved = { lasts = 10, heals = 0.2, radius = 20 },
 		},
 	},
 }
