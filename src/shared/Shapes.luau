@@ -4,6 +4,7 @@
 
 		octo    a block with its four long edges cut off, standing along Y
 		taper   the same, but narrower at the bottom
+		spike   a splinter of rock standing along Y, that comes to a point away from the middle
 ]]
 
 local GeometryService = game:GetService("GeometryService")
@@ -13,6 +14,8 @@ local OPTIONS = { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity
 local BASE = 4 -- they are cut at this size, since very small cuts are not exact
 local EDGE = 1.17 -- how far the cut edges are from the middle, where 1.41 is a sharp corner
 local NARROW = 0.72 -- the bottom of a taper, compared with its top
+-- How high up each side of a spike breaks off, how much it narrows, and where its point is.
+local SPIKE = { breaks = { 0.3, 0.12, 0.44, 0.2 }, narrows = 0.12, point = vec(0.1, 0, -0.07) }
 local AWAY = CFrame.new(0, -400, 0)
 
 local Shapes = {}
@@ -43,8 +46,24 @@ local function make()
 		cuts[side + 1] = block(vec(BASE * 3, BASE * 3, BASE), out * CFrame.new(0, BASE / 2, BASE / 2) * CFrame.Angles(lean, 0, 0) * CFrame.new(0, -BASE / 2, BASE / 2))
 	end
 	local taper = GeometryService:SubtractAsync(octo, cuts, OPTIONS)[1]
+	-- A spike leans in a little up to where it breaks off, at another height on each side,
+	-- and from there steeply to its point.
+	local shards = {}
+	local slant = math.atan2(BASE * SPIKE.narrows, BASE)
+	for side, breaks in SPIKE.breaks do
+		local turn = CFrame.Angles(0, (side - 1) * math.pi / 2, 0)
+		local height = BASE * (breaks - 0.5)
+		local reach = BASE / 2 - BASE * SPIKE.narrows * breaks
+		local point = turn:VectorToObjectSpace(SPIKE.point * BASE).Z
+		local steep = math.atan2(reach - point, BASE / 2 - height)
+		for _, plane in { { -BASE / 2, BASE / 2, slant }, { height, reach, steep } } do
+			table.insert(shards, block(vec(BASE * 3, BASE * 5, BASE), turn * CFrame.new(0, plane[1], plane[2]) * CFrame.Angles(-plane[3], 0, 0) * CFrame.new(0, 0, BASE / 2)))
+		end
+	end
+	local spike = GeometryService:SubtractAsync(octo, shards, OPTIONS)[1]
 	finish("octo", octo)
 	finish("taper", taper)
+	finish("spike", spike)
 end
 
 -- Makes the shapes, if that has not happened yet. Waits until they are there.
