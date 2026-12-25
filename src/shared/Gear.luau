@@ -4,7 +4,12 @@
 
 	An item is { id, set, slot, rarity, subs = { { stat, quality }, ... } }, where
 	quality runs from 0 to 1. Only the server makes them.
+
+	The Smith and the Enchanter add to it: level from 1 to MOST_LEVEL (see Forging), and
+	enchant = { id, rank } (see Enchants). An item without them never went there.
 ]]
+
+local Enchants = require(script.Parent.Enchants)
 
 local rgb = Color3.fromRGB
 
@@ -14,6 +19,8 @@ Gear.BAG = 60
 Gear.SLOTS = { "Hat", "Body", "Gloves", "Legs" }
 Gear.PITY = 5 -- bosses in a row without a Rare before one is certain
 Gear.MOB_CHANCE = 0.07
+Gear.MOST_LEVEL = 10
+Gear.PER_LEVEL = 0.05 -- of its main stats, added by every level
 
 Gear.RARITIES = {
 	{ name = "Common", color = rgb(190, 196, 208), subs = 0, main = 1, salvage = 8 },
@@ -81,9 +88,11 @@ local LABELS = {
 }
 local WHOLE = { energy = true, health = true, defense = true }
 local LESS = { dashCost = true, cooldown = true, charge = true } -- these take away
+local LEVEL_WORTH = 0.5 -- how much more a level makes an item worth as salvage, of what it was
 
 function Gear.nameOf(item)
-	return Gear.SETS[item.set][item.slot]
+	local name = Gear.SETS[item.set][item.slot]
+	return if item.level then string.format("%s +%d", name, item.level) else name
 end
 
 function Gear.rarityOf(item)
@@ -108,7 +117,7 @@ end
 function Gear.lines(item)
 	local lines = {}
 	for stat, value in MAIN[item.slot] do
-		local amount = value * strength(item) * Gear.rarityOf(item).main
+		local amount = value * strength(item) * Gear.rarityOf(item).main * (1 + (item.level or 0) * Gear.PER_LEVEL)
 		table.insert(lines, { stat, if WHOLE[stat] then math.round(amount) else amount })
 	end
 	table.sort(lines, function(a, b)
@@ -145,7 +154,9 @@ function Gear.sum(bag, worn)
 	for _, slot in Gear.SLOTS do
 		local item = worn[slot] and find(bag, worn[slot])
 		if item then
-			for _, line in Gear.lines(item) do
+			local lines = Gear.lines(item)
+			table.insert(lines, Enchants.line(item)) -- adds nothing if it has none
+			for _, line in lines do
 				total[line[1]] = (total[line[1]] or 0) + line[2]
 			end
 		end
@@ -154,11 +165,11 @@ function Gear.sum(bag, worn)
 end
 
 function Gear.salvage(item)
-	return math.round(Gear.rarityOf(item).salvage * strength(item))
+	return math.round(Gear.rarityOf(item).salvage * strength(item) * (1 + (item.level or 0) * LEVEL_WORTH))
 end
 
 function Gear.rerollPrice(item)
-	return Gear.salvage(item) * 2
+	return math.round(Gear.rarityOf(item).salvage * strength(item)) * 2
 end
 
 -- Making items --------------------------------------------------------------------
