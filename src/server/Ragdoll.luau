@@ -8,6 +8,9 @@
 
 local Ragdoll = {}
 
+-- Moving parts of gear hang on joints of this name, and stay on when the body goes limp.
+Ragdoll.GEAR_JOINT = "GearJoint"
+
 -- Adds the loose joints, switched off. Do this once, when a body is built.
 function Ragdoll.rig(model)
 	for _, joint in model:GetDescendants() do
@@ -37,7 +40,7 @@ end
 
 function Ragdoll.set(model, limp)
 	for _, item in model:GetDescendants() do
-		if item:IsA("Motor6D") and item.Name ~= "RootJoint" then
+		if item:IsA("Motor6D") and item.Name ~= "RootJoint" and item.Name ~= Ragdoll.GEAR_JOINT then
 			item.Enabled = not limp
 			if item.Part1 and item.Part1.Name ~= "Head" then
 				item.Part1.CanCollide = limp
