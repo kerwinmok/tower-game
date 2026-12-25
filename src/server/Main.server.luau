@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local Abilities = require(script.Parent.Abilities)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
@@ -39,6 +40,7 @@ Guard.topSpeed = function(player)
 	return base * Progression.stats(player).speed
 end
 
+GearModel.load()
 Profile.start()
 City.start()
 Collapse.start()

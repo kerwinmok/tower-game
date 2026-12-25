@@ -70,6 +70,7 @@ function Progression.share(player, key)
 	for _, name in if type(key) == "string" then { key } else SHARED do
 		values[name] = data[name]
 	end
+	player:SetAttribute("KatanaRank", Catalog.rank(data.owned, "Katana")) -- everyone can see how good the blade is
 	if not key then
 		values.saving = if Profile.isTemporary() then "temporary" elseif Profile.canSave(player) then "on" else "off"
 	end

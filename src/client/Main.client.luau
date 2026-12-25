@@ -14,19 +14,24 @@ end
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Gear = require(ReplicatedStorage.Shared.Gear)
+local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local TestStages = require(ReplicatedStorage.Shared.TestStages)
 local Client = script.Parent
 local Abilities = require(Client.Abilities)
 local ActionState = require(Client.ActionState)
+local Actor = require(Client.Actor)
 local Bodies = require(Client.Bodies)
 local CameraFx = require(Client.CameraFx)
 local CharacterFx = require(Client.CharacterFx)
+local Cinema = require(Client.Cinema)
 local Crosshair = require(Client.Crosshair)
 local Dash = require(Client.Dash)
 local Data = require(Client.Data)
+local Drops = require(Client.Drops)
 local Fists = require(Client.Fists)
 local FloorChooser = require(Client.FloorChooser)
 local Frames = require(Client.Frames)
+local GearFx = require(Client.GearFx)
 local Glow = require(Client.Glow)
 local Hud = require(Client.Hud)
 local ImpactFrames = require(Client.ImpactFrames)
@@ -58,8 +63,11 @@ Abilities.start()
 ActionState.start()
 Bodies.start()
 CharacterFx.start()
+Cinema.start()
 CameraFx.start()
 View.start()
+Actor.start()
+GearFx.start()
 ImpactFrames.start()
 Mood.start()
 Hud.build()
@@ -182,6 +190,18 @@ local function rootOf(model)
 	return model and model:FindFirstChild("HumanoidRootPart")
 end
 
+-- One slow turn around a boss as it goes down.
+local function filmKnockout(position)
+	local camera = Workspace.CurrentCamera.CFrame
+	if not Settings.get("cutscenes") or Cinema.isPlaying() or ActionState.isDown() or (camera.Position - position).Magnitude > 120 then
+		return
+	end
+	local ahead = camera.LookVector * Vector3.new(1, 0, 1)
+	Cinema.play({
+		{ start = 0, finish = 1.2, ease = "both", fov = { 58, 46 }, roll = { -5, 3 }, orbit = { 15, 105 }, radius = { 17, 13 }, height = { 2, 5 }, lookAt = Vector3.zero },
+	}, CFrame.lookAlong(position, if ahead.Magnitude > 0.05 then ahead.Unit else Vector3.zAxis))
+end
+
 local handlers = {
 	-- Buildings
 	slash = Slash.confirmed,
@@ -266,6 +286,9 @@ local handlers = {
 	end,
 	knockout = function(model, position, limpFor)
 		Bodies.fadeOut(model, limpFor)
+		if model and model:GetAttribute("Boss") then
+			filmKnockout(position)
+		end
 		WorldFx.hitSpark(position, true)
 		Sfx.playAt("thump", position, 1.2)
 	end,
@@ -321,11 +344,13 @@ local handlers = {
 
 	-- Gear
 	gear = function(item, position)
+		while Cinema.isPlaying() do -- it would not be seen during an ultimate
+			task.wait(0.2)
+		end
 		local rarity = Gear.rarityOf(item)
 		Hud.toast(string.format("%s %s", rarity.name, Gear.nameOf(item)), rarity.color)
 		if position then
-			Glow.flash(position, rarity.color, 18, 3, 0.6)
-			Glow.ring(position - Vector3.yAxis * 2, 4 + item.rarity * 2, 0.8, 0.5, rarity.color)
+			Drops.show(item, position)
 		end
 	end,
 	gearSold = function(item, paid)

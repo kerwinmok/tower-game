@@ -98,6 +98,18 @@ if RunService:IsStudio() then
 			Inventory.give(player, Gear.roll(random:NextInteger(1, #Gear.SETS), true, false, random))
 		end
 	end }
+	-- One item of a chosen set and rarity, dropped in front of the player.
+	kinds.testDrop = { 3, 3, function(player, set, rarity)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and Gear.SETS[set] and Gear.RARITIES[rarity] then
+			local item = Gear.roll(set, true, false, random)
+			item.rarity, item.subs = rarity, {}
+			for _ = 1, Gear.RARITIES[rarity].subs do
+				Gear.addSub(item, random)
+			end
+			Inventory.give(player, item, root.Position + root.CFrame.LookVector * 9)
+		end
+	end }
 	kinds.testFloor = { 2, 2, function(player, number)
 		if type(number) == "number" and Floors.list[number] then
 			Progression.openFloor(player, number)
