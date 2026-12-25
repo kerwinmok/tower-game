@@ -1,0 +1,21 @@
+-- Hits every enemy around a point, harder the closer they are to it.
+
+local Damage = require(script.Parent.Damage)
+local Mobs = require(script.Parent.Mobs)
+
+local FLAT = Vector3.new(1, 0, 1)
+
+--[[
+	hit: damage in plain punches, push and lift (speeds), and what Damage and Mobs
+	need to know about it: weapon (Fists if left out), skill and track.
+	falloff is the share of the damage lost at the edge.
+]]
+return function(player, position, radius, hit)
+	for _, near in Mobs.near(position, radius) do
+		local away = (near.mob.root.Position - position) * FLAT
+		away = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
+		local share = 1 - (hit.falloff or 0) * math.max(near.distance, 0) / radius
+		local amount, isCrit = Damage.toMob(player, hit.weapon or "Fists", hit.damage * share, hit.skill)
+		Mobs.hurt(near.mob, amount, away * hit.push + Vector3.yAxis * hit.lift, player, { heavy = true, crit = isCrit, track = hit.track })
+	end
+end

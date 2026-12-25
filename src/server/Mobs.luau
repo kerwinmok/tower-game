@@ -43,6 +43,7 @@ local PATHS_PER_SECOND = 4 -- for all enemies together
 local ORB_CHANCE = 0.16
 local FINISH_BELOW, FINISH_BONUS = 0.3, 1.4 -- the Executioner gloves
 local HARVEST = 10 -- energy from the Soul Harvest hat
+local BURN_FOR, BURN_TICKS = 3, 6 -- seconds, and how many times it hurts in that time
 
 local FLAT = Vector3.new(1, 0, 1)
 
@@ -102,6 +103,7 @@ end
 
 local function forget(mob)
 	byModel[mob.model] = nil
+	mob.model:SetAttribute("Burning", nil)
 	local index = table.find(Mobs.all, mob)
 	if index then
 		table.remove(Mobs.all, index)
@@ -136,6 +138,17 @@ function Mobs.near(position, reach)
 	table.sort(found, function(a, b)
 		return a.distance < b.distance
 	end)
+	return found
+end
+
+-- Enemies in front of someone and not behind a wall, nearest first.
+function Mobs.inFront(origin, direction, reach, angle)
+	local found = {}
+	for _, near in Mobs.near(origin, reach) do
+		if Hits.isAhead(origin, direction, near.mob.root.Position, angle) and Hits.reaches(origin, near.mob.root, near.mob.scale) then
+			table.insert(found, near.mob)
+		end
+	end
 	return found
 end
 
@@ -184,9 +197,35 @@ local function knockOut(mob, knock, by, isHeavy)
 	end
 end
 
+-- Sets an enemy on fire. More fire adds to what is left to burn.
+local function ignite(mob, damage, player, track)
+	mob.burn = mob.burn or { left = 0, at = os.clock() + BURN_FOR / BURN_TICKS }
+	mob.burn.left += damage
+	mob.burn.ticks, mob.burn.by, mob.burn.track = BURN_TICKS, player, track
+	mob.model:SetAttribute("Burning", true)
+end
+
+local function smoulder(mob, now)
+	local burn = mob.burn
+	if now < burn.at then
+		return
+	end
+	local share = burn.left / burn.ticks
+	burn.left -= share
+	burn.ticks -= 1
+	burn.at += BURN_FOR / BURN_TICKS
+	if burn.ticks <= 0 then
+		mob.burn = nil
+		mob.model:SetAttribute("Burning", nil)
+	end
+	local by = if burn.by.Parent then burn.by else nil
+	Mobs.hurt(mob, share, nil, by, { isBurn = true, track = burn.track, noCharge = true })
+end
+
 --[[
 	how: heavy (staggers for longer), crit, noCharge (does not fill the Ultimate),
-	track (the mastery this hit trains).
+	track (the mastery this hit trains), isBurn (only hurts), and isPlain (not a hit
+	of the player's own, so their element has no part in it).
 ]]
 function Mobs.hurt(mob, damage, knock, player, how)
 	if mob.gone then
@@ -195,6 +234,13 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	how = how or {}
 	knock = knock or Vector3.zero
 	local most = mob.humanoid.MaxHealth
+	if player and not how.isPlain and not how.isBurn then
+		local stats = Progression.stats(player)
+		knock *= stats.knock
+		if stats.burn > 0 then
+			ignite(mob, damage * stats.burn, player, how.track)
+		end
+	end
 	if player then
 		if mob.humanoid.Health < most * FINISH_BELOW and Progression.special(player, "Gloves") then
 			damage *= FINISH_BONUS
@@ -203,7 +249,9 @@ function Mobs.hurt(mob, damage, knock, player, how)
 			local share = math.min(damage, mob.humanoid.Health) / most
 			Training.hit(player, how.track, share * mob.kind.health * (mob.options.toughness or 1), mob.level)
 		end
-		Goals.reach(player, "combo", Style.hit(player))
+		if not how.isBurn then
+			Goals.reach(player, "combo", Style.hit(player))
+		end
 		local work = mob.attackers[player] or { damage = 0 }
 		work.damage += math.min(damage, mob.humanoid.Health)
 		work.at = os.clock()
@@ -215,9 +263,11 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		end
 	end
 	mob.humanoid.Health = math.max(mob.humanoid.Health - damage, 0)
-	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player)
+	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn)
 	if mob.humanoid.Health <= 0 then
 		knockOut(mob, knock, player, how.heavy)
+		return
+	elseif how.isBurn then
 		return
 	end
 
@@ -506,7 +556,7 @@ local function onCrash(body, change)
 		if math.max(gap.X, gap.Y, gap.Z) < 3 then
 			local away = (mob.root.Position - cframe.Position) * FLAT
 			away = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
-			Mobs.hurt(mob, power * math.min(change / 10, 6), away * 30, owner, { heavy = true })
+			Mobs.hurt(mob, power * math.min(change / 10, 6), away * 30, owner, { heavy = true, isPlain = true })
 		end
 	end
 end
@@ -519,6 +569,9 @@ function Mobs.start()
 		pathTokens = math.min(pathTokens + dt * PATHS_PER_SECOND, PATHS_PER_SECOND)
 		local now = os.clock()
 		for _, mob in table.clone(Mobs.all) do
+			if mob.burn and not mob.gone then
+				Safe.call("Burning", smoulder, mob, now)
+			end
 			if not mob.gone and now >= mob.nextThink and not Safe.call("Enemy " .. mob.type, step, mob, now) then
 				Mobs.remove(mob)
 				if mob.options.onDeath then
