@@ -4,19 +4,20 @@
 local Client = script.Parent.Parent
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Enchants = require(ReplicatedStorage.Shared.Enchants)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Data = require(Client.Data)
 local Showcase = require(Client.Showcase)
 local Ui = require(Client.Ui)
 local create = require(Client.Create)
+local BagGrid = require(script.Parent.BagGrid)
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-local COLUMNS = 3
-local CELL, GAP = Vector2.new(104, 92), 7
 local FIGURE = Vector2.new(286, 318)
 local BAG_LEFT = FIGURE.X + 38
-local BAG_WIDE, SIDE_WIDE = 342, 250
+local SIDE_WIDE = 250
+local ENCHANT = Color3.fromRGB(253, 226, 150)
 local JUNK = 2 -- the rarest that "Salvage junk" takes
 
 -- How much Power would change with this item worn instead.
@@ -71,47 +72,8 @@ return function(frame)
 	end
 
 	-- Bag
-	local bag = create("ScrollingFrame", {
-		Name = "Bag", Position = UDim2.fromOffset(BAG_LEFT, 56), Size = UDim2.new(0, BAG_WIDE, 1, -126), BackgroundTransparency = 1, BorderSizePixel = 0,
-		ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	}, frame)
-	create("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingTop = UDim.new(0, 3) }, bag)
-	create("UIGridLayout", { CellSize = UDim2.fromOffset(CELL.X, CELL.Y), CellPadding = UDim2.fromOffset(GAP, GAP), FillDirectionMaxCells = COLUMNS, SortOrder = Enum.SortOrder.LayoutOrder }, bag)
-	local cells = {} -- made as they are needed, then used again
-	local shownIds = {}
-	local function cellAt(index)
-		local cell = cells[index]
-		if not cell then
-			local button = Ui.button({ Name = "Item" .. index, LayoutOrder = index, BackgroundColor3 = Ui.DARK }, bag)
-			cell = {
-				button = button,
-				stroke = Ui.stroke(button, Ui.GREY),
-				icon = Showcase.icon({ Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 1, -21) }, 1.32, button),
-				set = Ui.label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 13), Font = Ui.TEXT, TextSize = 13, TextColor3 = Ui.SOFT }, button),
-				worn = Ui.rounded(Ui.label({ Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(38, 14), BackgroundTransparency = 0, BackgroundColor3 = Ui.BUY, TextSize = 11, Text = "WORN" }, button), 4),
-			}
-			button.Activated:Connect(function()
-				choose(shownIds[index])
-			end)
-			cells[index] = cell
-		end
-		return cell
-	end
-	-- Pictures are only made for the items that can be seen.
-	local sorted = {}
-	local function showIcons()
-		local scale = math.max(bag.AbsoluteSize.X / BAG_WIDE, 0.1)
-		local row = CELL.Y + GAP
-		local first = math.floor(bag.CanvasPosition.Y / scale / row) - 1
-		local last = first + math.ceil(bag.AbsoluteSize.Y / scale / row) + 2
-		for index = math.max(first * COLUMNS + 1, 1), math.min((last + 1) * COLUMNS, #sorted) do
-			cells[index].icon(sorted[index])
-		end
-	end
-	bag:GetPropertyChangedSignal("CanvasPosition"):Connect(showIcons)
-	bag:GetPropertyChangedSignal("AbsoluteSize"):Connect(showIcons)
-	local empty = Ui.label({ Position = UDim2.fromOffset(BAG_LEFT, 80), Size = UDim2.fromOffset(BAG_WIDE - 20, 60), Font = Ui.TEXT, TextSize = 14, TextColor3 = Ui.SOFT, TextWrapped = true, Text = "Enemies in the Spire drop gear, and every boss does." }, frame)
-	local junk = Ui.button({ Name = "Junk", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, BAG_LEFT, 1, -20), Size = UDim2.fromOffset(BAG_WIDE - 12, 38), TextSize = 14 }, frame)
+	local showBag = BagGrid.build({ Name = "Bag", Position = UDim2.fromOffset(BAG_LEFT, 56), Size = UDim2.new(0, BagGrid.WIDE, 1, -126) }, frame, choose)
+	local junk = Ui.button({ Name = "Junk", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, BAG_LEFT, 1, -20), Size = UDim2.fromOffset(BagGrid.WIDE - 12, 38), TextSize = 14 }, frame)
 
 	-- One item
 	local side = Ui.rounded(Ui.frame({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 56), Size = UDim2.new(0, SIDE_WIDE, 1, -76), BackgroundColor3 = Ui.PANEL }, frame), 10)
@@ -130,6 +92,7 @@ return function(frame)
 		subs[index] = { text = text, button = button }
 	end
 	local special = Ui.label({ Position = UDim2.fromOffset(14, 264), Size = UDim2.new(1, -28, 0, 50), TextSize = 14, TextColor3 = Ui.GOLD, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, side)
+	local enchant = Ui.label({ Position = UDim2.fromOffset(14, 320), Size = UDim2.new(1, -28, 0, 66), TextSize = 14, TextColor3 = ENCHANT, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, side)
 	local change = Ui.label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -110), Size = UDim2.new(1, -28, 0, 20), TextSize = 15, TextXAlignment = LEFT }, side)
 	local wear = Ui.button({ Name = "Wear", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -58), Size = UDim2.new(1, -28, 0, 42) }, side)
 	local salvage = Ui.button({ Name = "Salvage", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -28, 0, 36), TextSize = 15 }, side)
@@ -199,6 +162,9 @@ return function(frame)
 		local extra = Gear.specialOf(item)
 		special.Text = if extra then extra.name .. "\n" .. extra.about else ""
 
+		local held = item.enchant
+		enchant.Text = if held then Enchants.nameOf(item) .. "\n" .. Enchants.describe(Enchants.find(item.slot, held[1]), held[2]) else ""
+
 		local difference, own = powerChange(item)
 		change.Text = if isWorn then string.format("%d Power", own) else string.format("%+d Power", difference)
 		change.TextColor3 = if isWorn then Ui.SOFT elseif difference >= 0 then Ui.GREEN else Ui.RED
@@ -221,35 +187,16 @@ return function(frame)
 			shown.button.BackgroundColor3 = if item then Ui.DARK:Lerp(Gear.rarityOf(item).color, 0.14) else Ui.DARK
 		end
 
-		sorted = table.clone(Data.bag)
-		table.sort(sorted, function(a, b)
-			if a.rarity ~= b.rarity then
-				return a.rarity > b.rarity
-			elseif a.set ~= b.set then
-				return a.set > b.set
-			end
-			return a.id > b.id
-		end)
+		local sorted = BagGrid.sorted()
 		selected = selected or (sorted[1] and sorted[1].id)
-		for index, item in sorted do
-			local cell = cellAt(index)
-			shownIds[index] = item.id
-			cell.button.Visible = true
-			cell.button.BackgroundColor3 = (if item.id == selected then Ui.GREY else Ui.DARK):Lerp(Gear.rarityOf(item).color, 0.14)
-			cell.stroke.Color = Gear.rarityOf(item).color
-			cell.set.Text = Gear.SETS[item.set].title
-			cell.worn.Visible = Data.worn[item.slot] == item.id
-		end
-		for index = #sorted + 1, #cells do
-			cells[index].button.Visible = false
-		end
+		showBag(sorted, function(item)
+			return item.id == selected
+		end)
 		count.Text = string.format("Bag %d / %d", #sorted, Gear.BAG)
-		empty.Visible = #sorted == 0
 		local ids, total = junkIds()
 		junk.Text = if #ids > 0 then string.format("Salvage %d Common and Uncommon for %s", #ids, Ui.number(total)) else "No Common or Uncommon to salvage"
 		junk.TextTransparency = if #ids > 0 then 0 else 0.5
 		refreshSide()
-		showIcons()
 
 		local items, key = {}, tostring(Players.LocalPlayer:GetAttribute("Element"))
 		local chosen = selected and Gear.find(Data.bag, selected)
