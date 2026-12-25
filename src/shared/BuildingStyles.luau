@@ -82,16 +82,16 @@ end
 BuildingStyles.styles = {
 	-- The city: pale armored housing around the Spire.
 	Habitat = {
-		width = 24, depth = 24, wall = rgb(150, 144, 138), wallMaterial = CONCRETE, trim = rgb(74, 78, 88), trimMaterial = METAL,
-		glass = rgb(150, 190, 210), strip = rgb(255, 224, 170), ribs = 3, roof = "Vents",
+		width = 24, depth = 24, wall = rgb(158, 148, 138), wallMaterial = Enum.Material.Limestone, trim = rgb(74, 78, 88), trimMaterial = METAL,
+		glass = rgb(92, 116, 130), strip = rgb(214, 170, 112), ribs = 3, roof = "Vents",
 	},
 	Command = {
-		width = 28, depth = 22, wall = rgb(96, 106, 120), wallMaterial = METAL, trim = rgb(190, 194, 200), trimMaterial = CONCRETE,
-		glass = rgb(110, 170, 220), strip = rgb(190, 226, 255), ribs = 5, roof = "Mast",
+		width = 28, depth = 22, wall = rgb(96, 106, 120), wallMaterial = METAL, trim = rgb(168, 172, 180), trimMaterial = Enum.Material.Slate,
+		glass = rgb(66, 94, 122), strip = rgb(140, 178, 206), ribs = 5, roof = "Mast",
 	},
 	Exchange = {
-		width = 30, depth = 24, wall = rgb(178, 164, 142), wallMaterial = CONCRETE, trim = rgb(88, 74, 62), trimMaterial = METAL,
-		glass = rgb(180, 210, 200), strip = rgb(255, 196, 110), ribs = 2, awning = rgb(122, 58, 46), sign = rgb(255, 186, 96), roof = "Tank",
+		width = 30, depth = 24, wall = rgb(172, 148, 122), wallMaterial = Enum.Material.Plaster, trim = rgb(88, 74, 62), trimMaterial = METAL,
+		glass = rgb(104, 126, 122), strip = rgb(206, 128, 58), ribs = 2, awning = rgb(122, 58, 46), sign = rgb(214, 132, 62), roof = "Tank",
 	},
 
 	-- Floor 1, the hangar
