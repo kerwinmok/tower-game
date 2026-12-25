@@ -1,4 +1,5 @@
--- Animates every R6 body on this screen: you, other players and enemies.
+-- Animates every R6 body on this screen: you, other players, enemies, and the people who
+-- live in the Bastion (tagged Keeper, with how they stand as their Stance attribute).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -91,8 +92,9 @@ local function refreshSword(model)
 	if body then
 		local mob = CollectionService:HasTag(model, "Mob") and MobTypes[model.Name]
 		local weapon, form = model:GetAttribute("Weapon"), model:GetAttribute("Form")
-		body.stance = if mob then mob.stance or "Fists" elseif wants and weapon ~= "Katana" then "Katana" else Loadout.of(weapon, form).stance
-		body.isArmed = mob and mob.stance ~= nil or false
+		local stance = model:GetAttribute("Stance")
+		body.stance = if mob then mob.stance or "Fists" elseif stance then stance elseif wants and weapon ~= "Katana" then "Katana" else Loadout.of(weapon, form).stance
+		body.isArmed = stance ~= nil or mob and mob.stance ~= nil or false
 	end
 	if wants and not swords[model] then
 		local arm = model:FindFirstChild("Right Arm")
@@ -277,10 +279,12 @@ function Bodies.start()
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
 	end
-	CollectionService:GetInstanceAddedSignal("Mob"):Connect(add)
-	CollectionService:GetInstanceRemovedSignal("Mob"):Connect(Bodies.remove)
-	for _, model in CollectionService:GetTagged("Mob") do
-		task.spawn(add, model)
+	for _, tag in { "Mob", "Keeper" } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(Bodies.remove)
+		for _, model in CollectionService:GetTagged(tag) do
+			task.spawn(add, model)
+		end
 	end
 	RunService.PreSimulation:Connect(step)
 end
