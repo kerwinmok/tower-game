@@ -105,4 +105,108 @@ local function widen(spear, size)
 	end
 end
 
+-- A spear that stays, for show. Returns its part, which points the way that it looks.
+function LightFx.still(size, long)
+	local spear = make()
+	show(spear, size, true)
+	widen(spear, size)
+	spear.tail.Position = vec(0, 0, long)
+	return spear.part
+end
+
+-- A ring in the air that something goes straight through. A double one has a second, finer
+-- line just inside it.
+function LightFx.halo(position, direction, radius, thickness, seconds, isDouble)
+	if (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < math.max(radius * 0.8, CLOSE) then
+		return
+	end
+	local frame = CFrame.lookAlong(position, direction) * CFrame.Angles(-math.pi / 2, 0, 0)
+	Glow.arc(frame, math.pi, radius * 0.72, radius, thickness, seconds, LIGHT.glow)
+	if isDouble then
+		Glow.arc(frame, math.pi, radius * 0.6, radius * 0.86, thickness * 0.5, seconds * 0.9, LIGHT.pale)
+	end
+end
+
+--[[
+	A spear from one point to another. info has:
+		size    how long its head is, about
+		fly     seconds it takes to get there
+		hold    seconds it stays there before it fades
+		ring    how wide the widest ring is, in studs from its middle; none if left out
+		apart   how far the rings are from each other
+		lines   how many fine lines come in behind it
+]]
+function LightFx.spear(from, to, info)
+	local along = to - from
+	local reach = along.Magnitude
+	if reach < 0.5 then
+		return
+	end
+	local direction, size = along.Unit, info.size
+	local fly, hold = info.fly or 0.05, info.hold or 0.06
+	local turned = CFrame.lookAlong(Vector3.zero, direction) * CFrame.Angles(0, 0, math.random() * math.pi)
+	local spear = spears:take()
+	if spear then
+		local total = fly + hold + FADE
+		show(spear, size, true)
+		widen(spear, size)
+		Frames.run(total, function(progress)
+			local now = progress * total
+			local gone = reach * math.min(now / fly, 1)
+			spear.part.CFrame = turned + from + direction * gone
+			spear.tail.Position = vec(0, 0, math.max(gone, size * HEAD.back))
+			if now > fly + hold then
+				local fade = (now - fly - hold) / FADE
+				widen(spear, size * (1 - fade) ^ 1.5)
+			end
+		end, function()
+			for _, item in spear.strips do
+				item.beam.Enabled = false
+			end
+			spear.part.CFrame = AWAY
+			spears:give(spear)
+		end)
+	end
+
+	if info.ring then
+		local count = math.clamp(math.floor(reach / (info.apart or reach / 4)), 1, 12)
+		for index = 1, count do
+			local share = (index - 0.35) / count
+			local wide = RINGS[(index - 1) % #RINGS + 1] * info.ring
+			task.delay(fly * share, LightFx.halo, from + along * share, direction, wide, 0.05 + wide * 0.04, 0.24 + 0.05 * (index % 3), wide > info.ring * 0.6)
+		end
+	end
+	for _ = 1, math.round((info.lines or 0) * Quality.now.particles) do
+		local angle, away = math.random() * math.pi * 2, size * (0.35 + math.random() * 0.6)
+		local out = turned:VectorToWorldSpace(vec(math.cos(angle), math.sin(angle), 0)) * away
+		local long = size * (1.6 + math.random() * 2.2)
+		local spot = to - direction * (size * (0.8 + math.random()) + long / 2)
+		Glow.streak(spot + out, direction * long - out * 0.7, long, 0.03 + size * 0.005, 0.05, LIGHT.pale)
+	end
+end
+
+-- Something was hit: the point of a spear comes out on the other side.
+function LightFx.hit(position, isHeavy, direction)
+	local size = if isHeavy then 2.6 else 1.4
+	LightFx.spear(position - direction * size * 1.4, position + direction * size * 1.2, { size = size, fly = 0.03, hold = 0.03, lines = if isHeavy then 5 else 2 })
+	LightFx.halo(position, direction, if isHeavy then 3.6 else 1.7, if isHeavy then 0.2 else 0.12, if isHeavy then 0.26 else 0.18, isHeavy)
+	Glow.motes(position, LIGHT.glow, if isHeavy then 16 else 6, if isHeavy then 0.7 else 0.4, 18)
+	Glow.flash(position, LIGHT.glow, if isHeavy then 22 else 12, 3, 0.14)
+end
+
+-- A star of spears, all the way round.
+function LightFx.burst(position, radius, shown)
+	local first = math.random() * math.pi
+	for index = 1, 8 do
+		local angle = first + index / 8 * math.pi * 2
+		local way = vec(math.cos(angle), (index % 2) * 0.55 - 0.08, math.sin(angle)).Unit
+		LightFx.spear(position + way * radius * 0.12, position + way * radius * (if index % 2 == 0 then 1.05 else 0.8), { size = radius * 0.2, fly = 0.08, hold = 0.07, lines = 1 })
+	end
+	Glow.ring(position, radius * 1.05, 0.5 * shown, 0.32, LIGHT.glow)
+	Glow.ring(position, radius * 0.85, 0.22 * shown, 0.28, LIGHT.pale)
+	Glow.halo(position, radius * 0.7, 0.3 * shown, 0.3, LIGHT.glow)
+	Glow.motes(position, LIGHT.glow, 30 * shown, 0.9, 34)
+	Glow.flash(position, LIGHT.glow, radius * 3, 7 * shown, 0.3)
+end
+
 return LightFx
