@@ -3,7 +3,7 @@
 	hits lands, and below it the chain that makes your next ability stronger.
 
 	Around it is something for the weapon that is held, picked by its reticle in
-	shared/Loadout: a line that leans the way the next slash cuts, six pips that say which
+	shared/Loadout: a line that leans the way the next cut goes, six pips that say which
 	rings are home, or brackets that close as the bow is drawn.
 ]]
 
@@ -15,9 +15,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local RingPool = require(ReplicatedStorage.Shared.RingPool)
+local Skills = require(ReplicatedStorage.Shared.Skills)
 local Toughness = require(ReplicatedStorage.Shared.Toughness)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Abilities = require(script.Parent.Abilities)
+local Blade = require(script.Parent.Blade)
 local Bow = require(script.Parent.Bow)
 local Combo = require(script.Parent.Combo)
 local Data = require(script.Parent.Data)
@@ -41,6 +43,7 @@ local ticks = {}
 local nextLook = 0
 local marks = 0
 local pips, cue = {}, nil -- one for each hit in the chain, and the key to press when it is full
+local hint, hints = nil, 0 -- why an attack was not the one that was asked for
 local shownHits = 0
 
 -- For each kind: builds it in a frame, and returns what keeps it up to date. That one may
@@ -54,20 +57,65 @@ function builders.Dot()
 	end
 end
 
+-- A line that leans the way the next slash will cut. The World Cutting Slash has a second,
+-- far wider one, that grows back out as it recharges.
 function builders.Blade(frame)
 	local blade = Ui.frame({ AnchorPoint = Ui.CENTRE, Size = UDim2.fromOffset(34, 2), BackgroundColor3 = Ui.WHITE }, frame)
+	local sides = {}
+	for index, side in { -1, 1 } do
+		sides[index] = Ui.frame({ AnchorPoint = Vector2.new(if side < 0 then 1 else 0, 0.5), Position = UDim2.new(0.5, side * 34, 0.5, 0), BackgroundColor3 = Ui.WHITE }, blade)
+	end
+	function Slash.onNotReady(reason)
+		if reason == "energy" then
+			Crosshair.hint("World Cut needs " .. Skills.WorldCut.energy .. " energy")
+		else
+			local _, seconds = Abilities.readiness("WorldCut")
+			Crosshair.hint(string.format("World Cut in %.1fs", seconds))
+		end
+	end
 	return function()
 		local _, _, hit = View.aim(Config.Slash.Range)
+		local element, isWorld = Elements.of(Data.element), Slash.isWorld()
 		local isTarget = Slash.cuttable(hit) ~= nil
-		-- The line leans the way the next slash will cut.
 		Ui.set(blade, "Rotation", Slash.side * Config.Slash.Roll)
 		Ui.set(blade, "BackgroundTransparency", if Abilities.readiness("Slash") < 1 then 0.8 elseif isTarget then 0 else 0.5)
 		Ui.set(blade, "Size", UDim2.fromOffset(if isTarget then 54 else 34, 2))
-		return if isTarget then Elements.of(Data.element).color else Ui.WHITE
+		local progress, isReady = Abilities.readiness("WorldCut"), isWorld and Slash.problem() == nil
+		for _, wing in sides do
+			Ui.set(wing, "Visible", isWorld)
+			Ui.set(wing, "Size", UDim2.fromOffset(math.round(38 * progress), if isReady then 3 else 2))
+			Ui.set(wing, "BackgroundColor3", if isReady then element.color elseif progress >= 1 then Ui.ORANGE else Ui.SOFT)
+			Ui.set(wing, "BackgroundTransparency", if isReady then 0 else 0.4)
+		end
+		return if isTarget then element.color elseif isWorld then nil else Crosshair.colorOf(hit and hit.Distance < Config.Slash.MobRange and hit)
 	end
 end
 
--- Three on each side, for the hand each ring lives on. They fill as the ring flies home.
+-- The longsword: a line that leans the way the next cut goes, and gets longer while the
+-- lunge is held back.
+function builders.Longsword(frame)
+	local line = Ui.frame({ AnchorPoint = Ui.CENTRE, Size = UDim2.fromOffset(40, 2), BackgroundColor3 = Ui.WHITE }, frame)
+	local ends = {}
+	for index = 0, 1 do
+		ends[index] = Ui.frame({ AnchorPoint = Ui.CENTRE, Position = UDim2.fromScale(index, 0.5), Size = UDim2.fromOffset(3, 10), BackgroundColor3 = Ui.WHITE }, line)
+	end
+	return function()
+		local charge = Blade.striker:charged()
+		local color = Elements.of(Data.element).color
+		Ui.set(line, "Rotation", if charge then 0 else -Weapons.RingBlade.combo[Blade.striker:upcoming()].cut)
+		Ui.set(line, "Size", UDim2.fromOffset(math.round(40 + 44 * (charge or 0)), if charge then 3 else 2))
+		Ui.set(line, "BackgroundColor3", if charge and charge >= 1 then color else Ui.WHITE)
+		Ui.set(line, "BackgroundTransparency", if charge then 0.1 else 0.45)
+		for _, mark in ends do
+			Ui.set(mark, "BackgroundColor3", color)
+		end
+		local _, _, hit = View.aim(Weapons.RingBlade.combo[1].reach + 1)
+		return Crosshair.colorOf(hit)
+	end
+end
+
+-- Three on each side, for the hand each ring lives on. They fill as the ring flies home,
+-- and close in while all of them are held back for one throw.
 function builders.Rings(frame)
 	local shown = {}
 	for ring = 1, RingPool.COUNT do
@@ -88,8 +136,12 @@ function builders.Rings(frame)
 			TweenService:Create(pip.back, TweenInfo.new(0.35), { BackgroundColor3 = Ui.DARK }):Play()
 		end
 	end
+	local squeeze = create("UIScale", {}, frame)
 	return function()
-		local now, color = os.clock(), Elements.of(Data.element).color
+		local now, element = os.clock(), Elements.of(Data.element)
+		local charge = Rings.striker:charged()
+		local color = if charge and charge >= 1 then element.accent else element.color
+		Ui.set(squeeze, "Scale", if not charge then 1 elseif charge >= 1 then 0.78 else 1 - 0.3 * charge)
 		for ring, pip in shown do
 			local progress = Rings.pool:progress(ring, now)
 			Ui.set(pip.fill, "Size", UDim2.fromScale(1, math.round(progress * 14) / 14))
@@ -162,7 +214,20 @@ function Crosshair.build(gui)
 		plate:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 1) -- sharp, being this small
 		pips[index] = { spot = spot, plate = plate, stroke = Ui.stroke(plate, Ui.WHITE, 1.5), scale = create("UIScale", {}, spot) }
 	end
+	hint = Ui.label({ AnchorPoint = Ui.CENTRE, Position = UDim2.fromOffset(0, 80), Size = UDim2.fromOffset(260, 18), Font = Ui.HEAVY, TextSize = 14, TextColor3 = Ui.ORANGE, TextStrokeTransparency = 1, TextTransparency = 1 }, home)
 	cue = Ui.label({ AnchorPoint = Ui.CENTRE, Position = UDim2.fromOffset(0, 59), Size = UDim2.fromOffset(200, 16), Font = Ui.HEAVY, TextSize = 13, TextStrokeTransparency = 0.5, Visible = false }, home)
+end
+
+-- A few words under the aim point, gone again in a second.
+function Crosshair.hint(text)
+	hints += 1
+	local mine = hints
+	hint.Text, hint.TextTransparency, hint.TextStrokeTransparency = text, 0, 0.5
+	task.delay(0.8, function()
+		if hints == mine then
+			TweenService:Create(hint, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+	end)
 end
 
 local function showChain()
@@ -217,14 +282,14 @@ function Crosshair.colorOf(hit)
 	return if hit.Instance:IsDescendantOf(Workspace.Mobs) then Ui.RED else breakColor(hit) or Ui.WHITE
 end
 
-function Crosshair.update(weapon)
+function Crosshair.update(weapon, form)
 	local isHidden = Ui.isMenuOpen()
 	Ui.set(home, "Visible", not isHidden)
 	showChain()
 	if isHidden then
 		return
 	end
-	local wanted = Loadout.of(weapon).reticle
+	local wanted = Loadout.of(weapon, form).reticle
 	for name, reticle in reticles do
 		Ui.set(reticle.frame, "Visible", name == wanted)
 	end

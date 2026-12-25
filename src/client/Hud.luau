@@ -162,8 +162,9 @@ local function update(dt)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local held = character and character:GetAttribute("Weapon") or "Fists"
-	Crosshair.update(held)
-	AbilityBar.update(character, held)
+	local form = character and character:GetAttribute("Form")
+	Crosshair.update(held, form)
+	AbilityBar.update(character, held, form)
 	local weak = Vitals.update(dt, humanoid)
 	hurtAmount = math.max(hurtAmount - dt * 1.8, weak * 0.5)
 	for _, edge in hurtEdges do
