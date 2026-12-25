@@ -1,14 +1,14 @@
 # The Spire: handoff notes
 
-Written on 24 December 2026, at the end of Phase 4. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
+Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the sci-fi knights rework. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
-**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements the user asked for after them. The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
+**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" below first: it replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
 ## What this is
 
 A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
 
-- `src/` is the real source: 110 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 151 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -35,6 +35,37 @@ A Roblox game: first person (V switches to third), R6 characters, a city you can
 - **Floor goals:** one random bonus goal each time a floor is built.
 - The level cap went from 50 to 20.
 
+### The sci-fi knights rework
+On 25 December 2026 the user asked for eight things in one long message: knight armor, one weapon and one element at a time, a bow, a ring pool, new fire, a first-person viewmodel, new floors and enemies, and a new UI. The look is "futuristic sci-fi knights" (inspired by Destiny 2 and Halo), a matte obsidian UI, and **no purple neon**. The message mentioned HUD and settings mockups, but only its text arrived, so the UI follows the written spec.
+
+**Loadout.** `shared/Loadout.luau` is the one table of weapons, elements and their pairs, and says how to add more. `server/Loadouts.luau` is the only thing that changes either. `client/Arsenal.luau` tells the HUD, the viewmodel and the armor trim about a swap. An ultimate that needs the katana lends it for that move and then gives the old weapon back.
+
+**Bow** ("Longwatch", key 4). Hold left click to draw, E Volley, R Skyfall (the rain), T Last Horizon. Q stays the dash; the message had suggested Q for the rain. Light is an instant piercing beam, Fire bursts, ignores armor and leaves burning ground, Rock cracks shields and staggers. Numbers are in `shared/Quiver.luau` and `Weapons.Bow`.
+
+**Rings.** Three on each hand (`shared/RingPool.luau`). Throws take turns between the hands, each ring has to fly back first, and every ring has a time by which it is back whatever happens. Six pips around the crosshair show them. Charging only moves the upper body, so the legs keep walking.
+
+**Fire.** `client/FireFx.luau` draws it in layers from one shared particle budget. `server/BurnZones.luau` looks after burning ground: six zones for each player at most, of which two can hurt the same enemy at once, with a crisp ring at the exact damage radius.
+
+**First person.** `client/ViewModel.luau` is a separate set of gauntlets on the camera, with bob, sway, recoil and a tuck near walls. Keep it small (see "Arms").
+
+**Floors.** Still three, renamed **Hangar Bay, The Foundry and Reactor Core**. `server/FloorKit.luau` is the trim kit and `server/FloorPlans.luau` the layouts. The kills a floor needs are split into three waves on the HUD, then come the Seal and the boss. The Spire's gate opens the menu's Tower Hub page.
+
+**Enemies.** `shared/MobTypes.luau` has their numbers, `server/MobArmor.luau` their looks: Squire (Infantry), Reaver (Assassin), Sentinel (Marksman, on catwalks), Bulwark (Shield), Vanguard (Armored). Red light is an enemy's eyes, amber light is a weak point. Bosses: Orn, the Dock Warden; Varric, the Forgemaster; The Iron Regent.
+
+**UI.** The HUD is in `client/hud/`, one module for each part, and the menu has three sections: Tower Hub, Armory and Settings (Gameplay, Controls, Camera & Viewmodel, Graphics & VFX, Audio). `shared/SettingsInfo.luau` lists every setting.
+
+**Armor.** The user chose 1B Ghost (set Alley), 2B Crimson Vanguard (Lantern) and 3C Iron Warden (Railbreaker). `alley.py`, `lantern.py` and `railbreaker.py` now build these, with `plating.py`: 55 meshes, about 21,000 triangles a set.
+- Only thin seams, the visor and the chest core light up, in the colours of the owner's element (`ArmorStyles.trim`).
+- Rarity: Common and Uncommon trim is dim, Rare adds a cape, Legendary a crest.
+- `shared/Limbs.luau` finds the part each piece sits on, so the sets fit R6 and are meant to fit R15 too. No R15 body has been tried.
+- **Uploaded on 25 December 2026** to the user's account, with their yes, and in the game. `GearMeshes.luau` holds the new ids. The step B meshes are still on the account but no longer used.
+
+Tested in Studio with no console errors: entering Floor 1 from the Tower Hub; fights on all three floors; Floor 2 to the end; the fight with Orn at level 9, and part of the one with the Iron Regent at level 13; every weapon with every element; the menu and rebinding; the phone layout on a simulated iPhone; the three new sets worn and in the gear menu, first with the stand-in described below and then as uploaded, on the real body, dropped and put on through the game's own system. The capes swing, and at a run they stay behind the legs. About 60 fps. The worst frame was 34 ms, and eight full Legendary sets on screen stayed under 19 ms.
+
+When Studio loses or regains focus, frames of 30 to 90 ms are normal: other windows share the graphics chip. Check that before blaming the game for a dip.
+
+Not tested: Varric at a fair level, how others see any of it, controllers, the tablet layout, an R15 body, the new sounds by ear, and the Fire, Evade, Burst and Long dashes through walls.
+
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
 - `client/Actor.luau` is the stunt double that acts out an ultimate while the real body stands still, hidden.
@@ -47,24 +78,11 @@ Tested in Studio with no console errors: both ultimates in first and third perso
 
 Not tested: how a second player sees an ultimate, and the boss shot in a real boss fight (it was triggered by hand on a normal enemy).
 
-### The new HUD
-The user disliked both bottom corners, so `client/Hud.luau` has a diamond theme that matches the Shards.
-- Bottom left: a level diamond with slanted health, energy and XP bars. Lost health stays pale for a moment before it drains.
-- Bottom right: diamond ability buttons that fill up as they recharge. Ability names show for 6 seconds when they are new or change.
-- `client/Icons.luau` draws the icons from plain frames. Nothing was uploaded.
-- `arrange()` in `Hud.luau` gives touch screens their own layout: bars at the top left, abilities in two rows around the jump button.
-- `HudBackdrop` is a second screen for the dark corners and the red hurt edges, so they reach past a phone's notch.
-
-Tested with no console errors: a new player and a maxed one, both weapons, cooldowns, low energy, part-charged and ready ultimates, damage, the window at 1094 x 526, 1080p, and a simulated iPhone 17 Pro and iPad. Taps on the phone layout work. 60 fps through a dash, a slam and Thousand Cuts, worst frame 31 ms.
-
-When testing taps on a simulated phone with a notch, the MCP mouse tool lands left of and above the button. On the iPhone 17 Pro, tap at the button's AbsolutePosition plus (61, 20).
-
 ### What step B added
-- **Models:** 86 meshes, about 51,000 triangles, made by the Python scripts in `assets/blender/`. Alley is a street reaper, Lantern a demon shogun, Railbreaker a mech. There is also a katana with a sheath, and extra parts for Legendary items.
+- **Models:** made by the Python scripts in `assets/blender/`: three armor sets, since replaced (see the rework above), and a katana with a sheath.
 - `shared/GearModel.luau` loads every mesh once on the server and keeps templates in `ReplicatedStorage.GearModels`. Bodies, first-person arms, menus and drops copy those. `shared/GearMeshes.luau` holds the ids and is made by a script: don't edit it by hand.
 - `server/Outfit.luau` puts it all in a folder `Gear` on the body and hides the avatar's own hats, hair and 3D clothes under it.
-- `client/GearFx.luau` moves everything: cloth, turbine, pistons, orbiting shards, boosters, and the smoke, embers or arcs of a full set. Off beyond 90 studs and on Low.
-- Rarity shows: Common is dull, Uncommon clean, Rare glows, Epic pulses with sparks, Legendary has a halo, back fan, shards or heel wings.
+- `client/GearFx.luau` moves everything: cloth, turbine, pistons, boosters, and the smoke, embers or arcs of a full set. Legs push cloth back so it never cuts through them (`behindLegs`). Off beyond 90 studs and on Low.
 - The katana's look follows its shop rank: plain, glowing edge from rank 3, black with an aura when evolved.
 - `client/Showcase.luau` draws the 3D pictures in the gear menu. Your body there turns when dragged, and tries on the item you click.
 - `client/Drops.luau` shows a found item in a beam of light. Legendary ones get a banner. During an ultimate it waits for the end.
@@ -89,18 +107,47 @@ Tested in Studio: all three with fists, the katana, moves and dashes; buying, im
 
 Not tested: how others see the elements, the Element page and buttons on a phone, and a boss. Nobody has listened to the new sounds yet: they were picked by name and by measuring them.
 
+### What the combat flow added
+The user asked for fighting that feels intuitive, like Jujutsu Kaisen: hit about three times and use an ability, animation cancels, and a light blast to weave between normal attacks that stuns and adds damage.
+- **Early presses** are kept in order (`client/Combo.luau`): three quick clicks and an ability give three punches and then the ability. A hit always lands before an ability takes over, and the rest of its animation is cut short. A dash calls off a punch that has not landed.
+- **Chain:** up to three basic hits in a row make the next ability 10% stronger each (`Weapons.Chain`). `server/Chain.luau` decides; the diamonds under the crosshair show it. An ability also cuts short the wait for the next punch or cut.
+- **Blasts** on the right mouse button (`weave` in `shared/Elements.luau`, `client/Weave.luau`, `Elemental.luau`): Light Blast stuns, Flare sets off the burn that is left, Rock Spike launches. They come with the element, and its rank shortens the cooldown.
+- **Stuns** are in `Mobs.luau`. A boss is stunned for half as long, and then not again for 6 seconds.
+- **Katana:** four cuts in a row, by clicking or holding, for the same damage per second as the one slow slash before. Whole buildings are still cut at most every 1.5 seconds (`cutEvery`).
+- Measured with Light and fists, before critical hits: about 250 damage per second with punches alone, 300 with the blast woven in.
+- `Glow.ring` lies flat, and at eye height it is a bright bar across a first-person view. Use `Glow.halo` for rings in the air.
+- **Controller:** the blast took R1, so the ultimate moved to R3, and changing the view has no button.
+
+Not tested: controllers, the extra button on a phone, how others see the blasts, and the new sounds by ear.
+
+### What the rings added
+The user asked for a legendary weapon in the spirit of the ten rings: six of them, three on each arm, with as many moves as possible. They are our own: **Six Vows**, 12,000 Shards, after Slam. After playing the first version the user said they must feel POWERFUL: farther, faster, through buildings, recoil, slower to fire, and never weaker than the katana.
+- **Moves:** five strikes on click (two shots, a whip, a wheel, and all six as one bolt), a held shot with all six on one arm, Vow Volley (E), Iron Orbit (R), Sixfold Fall (T), and a kick off the rings with a second jump in mid-air. **3** takes them in hand. With nobody close, the whip and the wheel become shots (`far` in `Weapons.Rings`).
+- **Shots pierce.** `shoot` in `server/Rings.luau` follows a line through enemies and walls, at 420 studs a second, until a wall is too strong or `walls` runs out. `client/Walls.luau` guesses the same line so the screen can show it at once; the two share `Weapons.Through`.
+- **Toppling:** `Structure.topple` throws a whole building over. It blows out the ground floor first: with that left standing, the rest stays put however hard it is pushed. To test it, measure the highest point over the plot (or look), not the building's model, which only holds what is still attached. A move does it to buildings of up to `topples` floors: 2 for the fifth strike and the volley, 4 for the held shot, more when evolved. In the city buildings have 2 to 4 floors.
+- **Recoil:** `recoil` (studs a second, backwards) and `kick` (degrees) in `Weapons.Rings`, `WEIGHTS` in `client/Rings.luau`, and the third pose of each strike in `R6Poses.luau`.
+- **Damage per second,** in plain punches before critical hits: rings about 5, held shot 6, katana and fists 3.4.
+- The rings are built in Studio's own shapes (`client/RingRig.luau`), so nothing was uploaded. Each kind of flight is one function there.
+- `client/Striker.luau` is the combo and charge code that the fists and the rings share; `server/Steps.luau` is its check on the server.
+
+### Dashes break walls
+Every dash but the blink goes through walls it is strong enough for (`breaks` in `shared/Dashes.luau`, `breakThrough` in `server/Combat.luau`). The player's own screen opens the wall a moment early (`Walls.open`), or they would stop dead against it. Rock is the strongest.
+
+### Armour drafts
+The user chose from two rounds of nine drafts, `drafts.py` (knights) and `tactical_drafts.py` (futuristic). `draft.py` makes the pictures. The sheets are in `drafts/`, which is not in Git. 3D models are built in Blender.
+
 ### Changing a model
-1. Blender 5.3.1 is in `C:\Users\kerwi\.tools\blender\`. It is a portable copy, so nothing is installed.
-2. Look at a piece: in `assets/blender`, run `blender --background --factory-startup --python preview.py -- alley out.png front back` (or `lantern`, `railbreaker`, `extras`, `katana`).
-3. Export: `blender --background --factory-startup --python export.py -- ../build`.
-4. In Studio: **File > Import**, choose `assets/build/Gear.glb`, keep the settings, press **Import**. This uploads the meshes to the user's account.
+1. Blender 5.3.1 is in `%USERPROFILE%\.tools\blender\`. It is a portable copy, so nothing is installed.
+2. Look at a piece: in `assets/blender`, run `blender --background --factory-startup --python preview.py -- alley out.png front back` (or `lantern`, `railbreaker`, `katana`).
+3. To see it in the game before uploading anything, use `tryout.py` with `Tryout.luau`, which explains how. Take it out again before saving the place.
+   Export: `blender --background --factory-startup --python export.py -- ../build` followed by the sets that changed. Only those need importing; `table.py` keeps the lines of the others.
+4. In Studio: **File > Import**, choose `assets/build/Gear.glb`, keep the settings (creator Me, only as a model, pivot at the scene origin), press **Import**. That button only takes a real click. This uploads the meshes to the user's account, so it needs a yes first.
 5. Run `assets/blender/list_import.luau` in Studio and save its text as `assets/build/imported.txt`.
 6. `python assets/blender/table.py assets/build/imported.txt assets/build/Gear.json src/shared/GearMeshes.luau`, then delete the imported `Scene` from the Workspace.
 
 Studio shows a file's vertex colours without converting them, so `export.py` writes them differently from the previews. Without that, everything comes out far too dark.
 
 ### Left for later phases on purpose
-- Bow mastery, the bow and all bow items (Phase 5). Add "Bow" to `Mastery.ORDER` and `Catalog.ORDER`, and a `bow` extra stat to `Gear`.
 - Flurry Rush, Crescent Wave, Iaido Rush, a real katana combo (Phase 5). The katana's left click now has four swings, but no special third hit.
 - Slam and both ultimates work with any weapon in hand. Phase 5 ties skills to weapons (E, R and T).
 - Shards and gear are safe at once. Carrying and banking them is Phase 8.
@@ -151,7 +198,7 @@ No other packages are needed.
    On 24 December the 94 scripts in the place and in `src/` were compared and matched exactly.
 5. Save with Ctrl+S while the test is stopped. Don't rebuild the place with `rojo build` over `Destruction.rbxl`: that would drop the settings below.
 
-**Keys:** left click attack (hold for heavy), Q dash, Z change dash, Shift Blitz Run, E Meteor Slam, C element move, X change element, R Thousand Cuts, T World Ender, 1 and 2 weapons, V view, M menu, F doorways.
+**Keys:** left click attack (hold for heavy, or to keep cutting), right click element blast, Q dash, Z change dash, Shift Blitz Run, E, R and T the weapon's skills, C element move, X change element, 1 to 4 weapons (fists, katana, rings, bow), V view, M menu, F doorways. All can be changed in Settings.
 
 **Test players (Studio only):** `[` and `]` switch between five ready-made players, from "New player" to "Everything". They live in `src/shared/TestStages.luau`. Progress resets on Stop until the game is published.
 
@@ -164,7 +211,7 @@ No other packages are needed.
 
 - **Rules** (`Catalog`, `Gear`, `Mastery`, `Economy`, `Stats`, `ProfileStore`) are plain modules. Clone `Shared` in Edit mode, `require` the clone and check it. A plain `require` returns an old cached copy.
 - **Systems** must be driven through real keys or the remotes. `require` from the Studio tool loads a separate copy that shares nothing with the running game.
-- **Remotes:** `Act` for abilities (`id, name, ...`), `Ask` for everything else (`buy`, `wear`, `takeOff`, `salvage`, `reroll`, `spend`, `dash`, `travel`), `Data` for private progress, `Fx` for effects. In Studio, `Ask` also takes `testStage` (1 to 5), `testFloor` (1 to 3), `testElement` (Light, Fire or Rock), `testGear` (how many random items) and `testDrop` (set 1 to 3, rarity 1 to 5: drops one in front of you).
+- **Remotes:** `Act` for abilities (`id, name, ...`), `Ask` for everything else (`buy`, `wear`, `takeOff`, `salvage`, `reroll`, `spend`, `dash`, `travel`), `Data` for private progress, `Fx` for effects. In Studio, `Ask` also takes `testStage` (1 to 5), `testFloor` (1 to 3), `testElement` (Light, Fire or Rock), `testGear` (how many random items) `testDrop` (set 1 to 3, rarity 1 to 5: drops one in front of you) and `testBoss` (skips the waves and lets one hit open the Seal).
 - **Mouse clicks** sent by the Studio tool don't count the 58-pixel top bar: subtract 58 from a screenshot's y.
 - The user sometimes plays during a test. Check for recent input before stopping it or sending keys.
 - After each phase: no console errors, 60 fps with 25 enemies and an ultimate, no frame over 33 ms.
@@ -179,28 +226,35 @@ No other packages are needed.
 | Items, odds, stats, specials | `shared/Gear.luau` |
 | Gear models | `assets/blender/`, `shared/GearModel.luau`, `server/Outfit.luau`, `client/GearFx.luau` |
 | Elements | `shared/Elements.luau`, `server/Elemental.luau`, `client/ElementFx.luau` |
+| Weapons and elements together | `shared/Loadout.luau`, `server/Loadouts.luau`, `client/Arsenal.luau` |
+| Bow | `shared/Quiver.luau`, `server/Bow.luau`, `server/Arrows.luau`, `client/Bow.luau`, `client/BowRig.luau` |
+| Fire | `client/FireFx.luau`, `server/BurnZones.luau` |
+| First-person arms | `client/ViewModel.luau` |
+| Enemies | `shared/MobTypes.luau`, `server/Mobs.luau`, `server/MobArmor.luau` |
+| Rings | `shared/Weapons.luau`, `server/Rings.luau`, `client/Rings.luau`, `client/RingRig.luau` |
+| Walls that things go through | `server/Structure.luau`, `client/Walls.luau` |
 | Sounds | `client/Sfx.luau` |
 | Level curve and power | `shared/Levels.luau` |
 | Stats | `shared/Stats.luau` |
 | Every ability's cost and cooldown | `shared/Skills.luau`, `shared/Dashes.luau` |
 | Server checks for abilities | `server/Abilities.luau`, then what they do in `server/Combat.luau` |
 | What is saved | the template in `server/Profile.luau` |
-| Floors | `shared/Floors.luau`, `server/Tower.luau`, `server/Goals.luau` |
+| Floors | `shared/Floors.luau`, `server/FloorKit.luau`, `server/FloorPlans.luau`, `server/Tower.luau`, `server/Goals.luau` |
 | Menus | `client/pages/`, `client/Menu.luau`, `client/Ui.luau` |
-| HUD | `client/Hud.luau`; icons in `client/Icons.luau` |
+| HUD | `client/Hud.luau`, `client/hud/`; icons in `client/Icons.luau` |
 
 ## Decisions the user has made
 
 - Polish Floors 1 to 3 and the city only. **No new floors.**
 - R6 characters only. First person by default, V switches.
-- Start weak with fists and work up. Cutting whole buildings with left click is a feat that takes 3 hours or more.
+- Start weak with fists and work up. Cutting whole buildings with left click is a feat that takes 3 hours or more. The legendary rings may topple small ones.
 - Ultimates never recharge in under 45 seconds.
 - Enemies are street gangs and later monsters. They get knocked out, not sliced.
 - One Energy bar plus an ultimate charge. Gear has a fixed main stat plus random extras. The death and Recall rules in PLAN.md are approved.
 - The server decides currency, damage, energy, cooldowns and teleports. Movement, camera and effects stay on the client.
 - A bow whose full draw becomes a fiery nuke (Sunfall, Phase 6).
 - Pause after Phases 6 and 9 so the user can play.
-- Don't publish, spend Robux, upload assets or change Studio permissions. One exception: our own gear models from NEXT_PLAN.md may be uploaded to the user's account.
+- Don't publish, spend Robux, upload assets or change Studio permissions. One exception: our own gear models from step B of NEXT_PLAN.md may be uploaded to the user's account. Newer models need a yes of their own; the three knight sets got theirs on 25 December.
 - The repo may stay public.
 - Leave the separate obby project (`roblox-obby`) alone.
 - The user is new to Studio: give short, click-by-click steps. Keep replies short and lead with the result.
