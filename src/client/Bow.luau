@@ -30,6 +30,7 @@ local ImpactFrames = require(script.Parent.ImpactFrames)
 local Recoil = require(script.Parent.Recoil)
 local Settings = require(script.Parent.Settings)
 local Sfx = require(script.Parent.Sfx)
+local Smear = require(script.Parent.Smear)
 local Striker = require(script.Parent.Striker)
 local View = require(script.Parent.View)
 local ViewModel = require(script.Parent.ViewModel)
@@ -211,7 +212,7 @@ local function step(dt)
 		CameraFx.punchZoom(-3)
 		local muzzle = muzzleOf(drawing.body)
 		Glow.motes(muzzle, element.pale, 8, 0.12, 3)
-		Glow.flash(muzzle, element.color, 12, 3, 0.16)
+		Glow.flash(muzzle, element.glow, 12, 3, 0.16)
 	elseif held > bow.ready then -- the arms begin to shake
 		CameraFx.shake(dt * 0.9 * math.min((held - bow.ready) / 2, 1))
 	end
@@ -375,9 +376,9 @@ local function filmHorizon(root, direction)
 	local on = CFrame.lookAlong(root.Position, if flat.Magnitude > 0.05 then flat.Unit else root.CFrame.LookVector)
 	View.showBody("horizon", true)
 	return Cinema.play({
-		{ start = 0, finish = 0.62, ease = "out", fov = { 58, 46 }, roll = { -7, -3 }, from = vec(-5.6, 0.1, -7.4), to = vec(-4.4, 0.6, -6), lookAt = vec(0, 0.6, 0) },
-		{ start = 0.62, finish = timing.releaseAt - 0.02, ease = "even", fov = { 34, 28 }, from = vec(1.9, 1.7, -5), to = vec(1.7, 1.6, -4.6), lookAt = vec(0.1, 1.2, 0) },
-		{ start = timing.releaseAt - 0.02, finish = timing.duration - Cinema.LEAVE, ease = "out", fov = { 92, 72 }, roll = { 5, 0 }, from = vec(3.4, 1.9, 7), to = vec(4, 2.6, 10.5), lookAt = vec(0, 2, -40) },
+		{ start = 0, finish = 0.62, ease = "whip", fov = { 104, 78 }, roll = { -24, -5 }, shake = 0.5, from = vec(-6, -2.2, -5.4), to = vec(-3.4, -1.6, -4.8), lookAt = vec(0, 0.3, 0) },
+		{ start = 0.62, finish = timing.releaseAt - 0.02, ease = "even", fov = { 86, 70 }, roll = { 12, 5 }, shake = 0.3, from = vec(1.7, 1, -3.4), to = vec(1.4, 0.9, -2.9), lookAt = vec(0.1, 0.9, 0) },
+		{ start = timing.releaseAt - 0.02, finish = timing.duration - Cinema.LEAVE, ease = "whip", fov = { 112, 80 }, roll = { 20, 0 }, shake = 0.8, from = vec(1.4, 0.4, 3.2), to = vec(3.6, 2.4, 9.5), lookAt = vec(0, 2, -40) },
 	}, on, { hint = "Last Horizon" })
 end
 
@@ -447,6 +448,16 @@ function Bow.horizon()
 	})
 	ultimate = action
 	film = filmHorizon(body.root, direction)
+	task.delay(bow.horizonTiming.releaseAt - 0.02 - Smear.LEAD, function()
+		if film and Cinema.isPlaying() then
+			Smear.play(ElementFx.of(player).glow, 0)
+		end
+	end)
+	task.delay(bow.horizonTiming.duration - Cinema.LEAVE + 0.1, function()
+		if ultimate == action then
+			View.showBody("horizon", false) -- before the camera comes back into their head
+		end
+	end)
 	playHorizon(player, body, origin, direction, tuning.width)
 end
 
