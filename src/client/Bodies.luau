@@ -18,6 +18,7 @@ local Bodies = {}
 
 local bodies = {} -- [model] = animator
 local swords = {} -- [model] = sword
+local sheaths = {} -- [model] = the sheath on the hip
 local drawnUntil = {} -- [model] = time an ultimate's sword goes away
 local connections = {} -- [model] = signals to let go of
 local limbo = {} -- [model] = true while an enemy's body is fading away
@@ -44,6 +45,14 @@ function Bodies.hasSword(model)
 	return model:GetAttribute("Weapon") == "Katana" or (drawnUntil[model] or 0) > os.clock()
 end
 
+local function dropSword(model)
+	if swords[model] then
+		swords[model]:destroy()
+		sheaths[model]:Destroy()
+		swords[model], sheaths[model] = nil, nil
+	end
+end
+
 local function refreshSword(model)
 	local body = bodies[model]
 	local wants = body ~= nil and Bodies.hasSword(model)
@@ -53,12 +62,12 @@ local function refreshSword(model)
 	if wants and not swords[model] then
 		local arm = model:FindFirstChild("Right Arm")
 		if arm then
-			swords[model] = Sword.new(model, false)
+			swords[model] = Sword.new(model, false, 1, model)
 			swords[model]:weldTo(arm)
+			sheaths[model] = Sword.sheath(model, model.Torso)
 		end
 	elseif not wants and swords[model] then
-		swords[model]:destroy()
-		swords[model] = nil
+		dropSword(model)
 	end
 end
 
@@ -92,16 +101,33 @@ function Bodies.remove(model)
 		connection:Disconnect()
 	end
 	connections[model] = nil
-	if swords[model] then
-		swords[model]:destroy()
-		swords[model] = nil
-	end
+	dropSword(model)
 end
 
 local function setFade(model, amount)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") or part:IsA("Decal") then
 			part.LocalTransparencyModifier = amount
+		end
+	end
+end
+
+--[[
+	Hides enemies standing between a camera shot and what it shows, or right
+	next to that. Called every frame while a shot plays, and once with nothing to
+	bring them all back.
+]]
+function Bodies.clearView(from, to)
+	for model, body in bodies do
+		local isBlocking = false
+		if from and not limbo[model] and CollectionService:HasTag(model, "Mob") then
+			local line, offset = to - from, body.root.Position - from
+			local along = math.clamp(offset:Dot(line) / line:Dot(line), 0, 1)
+			isBlocking = (offset - line * along).Magnitude < 6.5 + 2 * body.scale
+		end
+		if (body.isUnseen or false) ~= isBlocking then
+			body.isUnseen = isBlocking
+			setFade(model, if isBlocking then 1 else 0)
 		end
 	end
 end
@@ -158,6 +184,12 @@ local function add(model)
 end
 
 local function watchPlayer(player)
+	player:GetAttributeChangedSignal("KatanaRank"):Connect(function() -- a better blade
+		if player.Character then
+			dropSword(player.Character)
+			refreshSword(player.Character)
+		end
+	end)
 	player.CharacterAdded:Connect(add)
 	player.CharacterRemoving:Connect(Bodies.remove)
 	if player.Character then
