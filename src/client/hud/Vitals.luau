@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
 local Elements = require(ReplicatedStorage.Shared.Elements)
@@ -21,7 +22,7 @@ local player = Players.LocalPlayer
 
 local Vitals = {}
 
-local level, health, healthText, healthMost, energy, energyText, energyGlow, xpBar, xpText, pointsText, shards, gained
+local level, health, healthText, healthMost, plated, energy, energyText, energyGlow, xpBar, xpText, pointsText, shards, gained
 local shownHealth, trailHealth, trailFrom = 1, 1, 0
 local lastShards, gain, gainedAt = 0, 0, 0
 
@@ -37,6 +38,8 @@ function Vitals.build(gui)
 	Ui.list(numbers, 6, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Bottom })
 	healthText = label({ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), Font = Ui.HEAVY, TextSize = 25 }, numbers)
 	healthMost = label({ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 20), LayoutOrder = 1, Font = Ui.TEXT, TextSize = 14, TextColor3 = Ui.SOFT }, numbers)
+	-- While the stone of a heavy Rock hit makes them harder to hurt.
+	plated = label({ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 20), LayoutOrder = 2, Font = Ui.HEAVY, TextSize = 13, TextColor3 = Elements.list.Rock.color, Text = "STONE PLATED", Visible = false }, numbers)
 
 	health = Ui.slantedBar({ Position = UDim2.fromOffset(88, 36), Size = UDim2.fromOffset(334, 16) }, Color3.fromRGB(214, 220, 228), Color3.new(1, 1, 1), plate)
 	for index = 1, 9 do -- tenths
@@ -91,6 +94,7 @@ end
 
 -- Returns how badly hurt the player is, from 0 to 1.
 function Vitals.update(dt, humanoid)
+	set(plated, "Visible", (player:GetAttribute("Plated") or 0) > Workspace:GetServerTimeNow())
 	local now = Abilities.energy()
 	energy.show(math.round(now / Abilities.maxEnergy() * 250) / 250)
 	set(energyText, "Text", tostring(math.floor(now)))

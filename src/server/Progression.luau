@@ -28,6 +28,7 @@ Progression.onStats = nil
 local computed = {} -- [player] = finished stats
 local stone = {} -- [player] = { power, defense, till } while their weapon is coated in stone
 local wards = {} -- [player] = { defense } while the rings circle them
+local plates = {} -- [player] = { defense, till, shownAt }: the stone that heavy hits leave
 local starter = Stats.compute(1, Stats.none())
 local nothing = {}
 
@@ -110,6 +111,7 @@ function Progression.refresh(player, heal)
 		stats.defense += coat.defense
 	end
 	stats.defense += if wards[player] then wards[player].defense else 0
+	stats.defense += if plates[player] then plates[player].defense else 0
 	computed[player] = stats
 	if Progression.onStats then
 		Progression.onStats(player, heal)
@@ -139,7 +141,7 @@ function Progression.setUp(player)
 end
 
 function Progression.forget(player)
-	computed[player], stone[player], wards[player] = nil, nil, nil
+	computed[player], stone[player], wards[player], plates[player] = nil, nil, nil, nil
 end
 
 -- Coats their weapon in stone for a while: harder hits, and more defense. Ends
@@ -155,6 +157,38 @@ function Progression.reinforce(player, power, defense, seconds)
 				Progression.reinforce(player, 1, 0, 0)
 			end
 		end)
+	end
+end
+
+--[[
+	A layer of stone plates, for an element that has them. Heavy hits renew it all the time, so
+	that alone does not work out the stats again or tell anyone more than twice a second.
+]]
+function Progression.plate(player)
+	local data = Profile.get(player)
+	local info = data and Elements.of(data.element).plate
+	if not info then
+		return
+	end
+	local now, plate = os.clock(), plates[player]
+	if not plate then
+		plate = { defense = info.defense, shownAt = 0 }
+		plates[player] = plate
+		refresh(player, false)
+		task.delay(info.lasts, function()
+			while plates[player] == plate and plate.till > os.clock() do
+				task.wait(plate.till - os.clock())
+			end
+			if plates[player] == plate then
+				plates[player] = nil
+				refresh(player, false)
+			end
+		end)
+	end
+	plate.till = now + info.lasts
+	if now - plate.shownAt > 0.5 then
+		plate.shownAt = now
+		player:SetAttribute("Plated", Workspace:GetServerTimeNow() + info.lasts) -- until when, for every screen
 	end
 end
 
@@ -194,6 +228,8 @@ function Progression.imbue(player, name)
 	end
 	data.element = name
 	player:SetAttribute("Element", name)
+	plates[player] = nil
+	player:SetAttribute("Plated", nil)
 	Progression.reinforce(player, 1, 0, 0) -- the stone falls off, and the stats are worked out again
 	Progression.share(player, "element")
 	return true
