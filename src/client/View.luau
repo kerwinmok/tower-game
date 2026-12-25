@@ -19,6 +19,7 @@ local ViewModel = require(script.Parent.ViewModel)
 local ZOOM = 12
 local SHOULDER = Vector3.new(2.2, 0.8, 0) -- the camera looks past the right shoulder
 local FLAT = Vector3.new(1, 0, 1)
+local INSIDE = 4.5 -- studs from the head at which the camera would look through the helmet
 
 local player = Players.LocalPlayer
 
@@ -71,6 +72,20 @@ function View.showBody(reason, isShown)
 	apply()
 end
 
+-- Coming back into the head, the body has to be gone at once. The default camera
+-- scripts fade it out slowly, which fills the screen with the inside of a helmet.
+local function hideNearby(character)
+	local head = character:FindFirstChild("Head")
+	if not head or head.LocalTransparencyModifier >= 1 or (Workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude > INSIDE then
+		return
+	end
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") or part:IsA("Decal") then
+			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
 -- In third person the body turns to face wherever the camera looks.
 local function steer()
 	local character = player.Character
@@ -91,6 +106,9 @@ local function steer()
 	-- The body would turn to face the camera shot.
 	humanoid.AutoRotate = View.firstPerson and not Cinema.isPlaying()
 	humanoid.CameraOffset = if View.firstPerson then Vector3.zero else SHOULDER
+	if View.firstPerson then
+		hideNearby(character)
+	end
 	if View.firstPerson or Ui.isMenuOpen() or Cinema.isPlaying() then
 		return
 	end
