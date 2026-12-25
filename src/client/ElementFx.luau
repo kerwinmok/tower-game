@@ -15,10 +15,12 @@ local Combo = require(script.Parent.Combo)
 local FireFx = require(script.Parent.FireFx)
 local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
+local LightFx = require(script.Parent.LightFx)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
 local RockFx = require(script.Parent.RockFx)
 local Sfx = require(script.Parent.Sfx)
+local Tongues = require(script.Parent.Tongues)
 local WorldFx = require(script.Parent.WorldFx)
 local create = require(script.Parent.Create)
 
@@ -26,13 +28,7 @@ local rgb, vec = Color3.fromRGB, Vector3.new
 local LIGHT, FIRE, ROCK = Elements.list.Light, Elements.list.Fire, Elements.list.Rock
 local UP = Vector3.yAxis
 local BLACK = rgb(8, 6, 12)
-local FLAME = "rbxasset://textures/particles/fire_main.dds"
 local EMBER = "rbxasset://textures/particles/SquareParticle.png"
-local FLAME_COLORS = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, rgb(255, 232, 150)), ColorSequenceKeypoint.new(0.3, rgb(255, 170, 66)), ColorSequenceKeypoint.new(1, rgb(226, 66, 40)),
-})
-local FLAME_FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) })
-
 local ElementFx = {}
 
 function ElementFx.of(player)
@@ -41,18 +37,6 @@ end
 
 local function around(size)
 	return vec(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * size
-end
-
-local function flame(properties, parent)
-	local emitter = create("ParticleEmitter", {
-		Texture = FLAME, LightEmission = 0.9, LightInfluence = 0, Brightness = 2.2, Color = FLAME_COLORS, Transparency = FLAME_FADE,
-		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-160, 160), Enabled = false,
-	}, nil)
-	for name, value in properties do
-		emitter[name] = value
-	end
-	emitter.Parent = parent
-	return emitter
 end
 
 -- Sparks that rise off something burning.
@@ -70,23 +54,13 @@ end
 
 -- Hits ------------------------------------------------------------------------------
 
-local hits = {}
-
-function hits.Light(position, isHeavy)
-	for _ = 1, if isHeavy then 5 else 3 do
-		Glow.streak(position, around(2), if isHeavy then 7 else 3.6, 0.09, 0.02, LIGHT.neon)
-	end
-	Glow.motes(position, LIGHT.pale, if isHeavy then 18 else 7, if isHeavy then 0.8 else 0.5, 18)
-	Glow.flash(position, LIGHT.color, if isHeavy then 22 else 12, 3, 0.14)
-end
+local hits = { Light = LightFx.hit, Rock = RockFx.hit }
 
 function hits.Fire(position, isHeavy)
 	FireFx.flames(position, if isHeavy then 20 else 8, if isHeavy then 3.4 else 1.9, if isHeavy then 20 else 11)
 	Glow.sparks(position, FIRE.pale, if isHeavy then 14 else 6)
 	FireFx.light(position, if isHeavy then 22 else 13, 3.5, 0.2)
 end
-
-hits.Rock = RockFx.hit
 
 -- A hit that landed. element is one from Elements.list, or Elements.none.
 function ElementFx.hit(position, element, isHeavy, direction)
@@ -102,17 +76,20 @@ end
 local swings = {}
 
 function swings.Light(from, direction, reach, isHeavy)
-	Glow.streak(from + direction * reach * 0.62, direction, reach * 0.6, if isHeavy then 0.2 else 0.09, 0.01, LIGHT.neon)
+	LightFx.spear(from + direction * reach * 0.3, from + direction * reach * 0.95, { size = if isHeavy then 2.2 else 1.2, fly = 0.04, hold = 0.01, lines = if isHeavy then 3 else 0 })
 end
 
 function swings.Fire(from, direction, reach, isHeavy) -- a tongue of flame, as far as the punch goes
-	for step = 1, 3 do
-		FireFx.flames(from + direction * reach * (0.34 + 0.22 * step), if isHeavy then 7 else 3, (if isHeavy then 1.5 else 0.8) + step * 0.35, 5)
+	for step = 1, if isHeavy then 5 else 3 do
+		local way = direction + around(if isHeavy then 0.7 else 0.4)
+		Tongues.lick(from + direction * reach * 0.3, way, reach * (0.5 + 0.16 * step), if isHeavy then 1.5 else 0.8, 0.16 + 0.03 * step, direction * reach * 1.6)
 	end
+	FireFx.flames(from + direction * reach * 0.85, if isHeavy then 8 else 3, if isHeavy then 1.7 else 0.9, 6)
 end
 
 function swings.Rock(from, direction, reach, isHeavy)
-	Glow.dust(from + direction * reach * 0.7, if isHeavy then 6 else 3, if isHeavy then 3 else 1.8, 6)
+	RockFx.dust(from + direction * reach * 0.7, if isHeavy then 7 else 4, if isHeavy then 3.2 else 1.9, 8)
+	RockFx.debris(from + direction * reach * 0.45, direction, if isHeavy then 5 else 2, if isHeavy then 0.55 else 0.34, if isHeavy then 24 else 16)
 end
 
 -- What a punch throws out in front of it, whether or not it hits.
@@ -161,7 +138,7 @@ function ElementFx.swing(player, duration)
 	known.swing += 1
 	local this = known.swing
 	for _, trail in known.trails do
-		trail.Color = ColorSequence.new(element.pale, element.color)
+		trail.Color = ColorSequence.new(element.pale, element.glow)
 		trail.Enabled = true
 	end
 	task.delay(duration, function()
@@ -180,21 +157,13 @@ end
 local bursts = {}
 
 function bursts.Light(position, radius, shown)
-	for index = 1, 10 do
-		local angle = index / 10 * math.pi * 2
-		local way = vec(math.cos(angle), (math.random() - 0.3) * 0.7, math.sin(angle)).Unit
-		Glow.streak(position + way * radius * 0.5, way, radius * 0.9, 0.22, 0.03, if index % 2 == 0 then LIGHT.pale else LIGHT.neon)
-	end
-	Glow.ring(position, radius, 1.6 * shown, 0.3, LIGHT.neon)
-	Glow.motes(position, LIGHT.color, 34 * shown, 1, 34)
-	Glow.flash(position, LIGHT.color, radius * 3, 7 * shown, 0.3)
+	LightFx.burst(position, radius, shown)
 	Sfx.playAt("lightBurst", position, 1)
 	CameraFx.shakeFrom(position, 0.4, 90)
 end
 
 function bursts.Fire(position, radius, shown)
 	FireFx.burst(position, radius, shown)
-	Glow.dust(position, 5 * shown, radius * 0.6, 16)
 	Sfx.playAt("fireBurst", position, math.min(0.5 + radius * 0.06, 1))
 	CameraFx.shakeFrom(position, math.min(radius * 0.06, 0.55), 110)
 end
@@ -205,9 +174,10 @@ function bursts.Rock(position, radius, shown)
 	Sfx.playAt("rockBurst", position, 1)
 end
 
--- A lick of flame off something flying past.
-function ElementFx.lick(position, isBig)
-	FireFx.flames(position, if isBig then 4 else 2, if isBig then 1.5 else 0.9, 3)
+-- A lick of flame off something that flies along way.
+function ElementFx.lick(position, isBig, way)
+	local size = if isBig then 1.5 else 0.85
+	Tongues.lick(position + around(size * 0.4), around(0.7) - way, size * 2.4, size * 0.7, 0.18 + math.random() * 0.1, way * 14)
 end
 
 function ElementFx.burst(name, position, radius)
@@ -217,7 +187,7 @@ end
 
 -- Somebody came down hard on the ground.
 function ElementFx.slam(position, radius, element)
-	WorldFx.slam(position, radius, element.color)
+	WorldFx.slam(position, radius, element.glow)
 	if element == ROCK then
 		RockFx.shockwave(position, radius * 0.7)
 		Sfx.playAt("rockBurst", position, 0.9)
@@ -247,7 +217,7 @@ function ElementFx.chained(position, element, hits)
 	Sfx.playAt("chained", position, 0.3 + 0.25 * hits, 0.9 + 0.07 * hits)
 	if hits >= 3 then
 		CameraFx.shakeFrom(position, 0.3, 50)
-		Glow.flash(position, element.color, 26, 5, 0.16)
+		Glow.flash(position, element.glow, 26, 5, 0.16)
 	end
 end
 
