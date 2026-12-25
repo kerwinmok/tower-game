@@ -64,7 +64,7 @@ function Stats.compute(level, points, gear, grasp)
 		knock = element.knock,
 		reach = element.reach,
 		burn = element.burn,
-		cracks = element.cracks,
+		cracks = element.cracks * (1 + bonus("cracks")),
 		staggers = element.staggers,
 
 		critChance = math.min(0.05 + points.Focus * 0.004 + bonus("critChance") + element.critChance, 0.5),
@@ -72,6 +72,13 @@ function Stats.compute(level, points, gear, grasp)
 		speed = 1 + math.min(points.Agility * 0.004 + bonus("speed"), 0.2) + element.speed,
 		cooldown = 1 - math.min(bonus("cooldown"), 0.3),
 		dashCost = 1 - math.min(bonus("dashCost"), 0.3),
+
+		-- Only from the Enchanter; see Enchants.
+		wisdom = bonus("wisdom"),
+		fortune = bonus("fortune"),
+		thorns = bonus("thorns"),
+		mending = bonus("mending"),
+		leech = bonus("leech"),
 	}
 end
 
