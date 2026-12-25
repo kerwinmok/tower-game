@@ -24,10 +24,7 @@ local ArmorStyles = {
 -- colour it is given, so both are pushed a little deeper.
 function ArmorStyles.trim(elementName)
 	local element = Elements.of(elementName)
-	if element.trim then
-		return element.trim, element.accent:Lerp(rgb(0, 0, 0), 0.28)
-	end
-	return element.color:Lerp(element.neon, 0.45), element.accent
+	return element.trim, element.second
 end
 
 return ArmorStyles

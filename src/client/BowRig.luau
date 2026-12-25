@@ -129,7 +129,7 @@ local function paint(rig, element, isPrime)
 	for _, list in { rig.pieces, rig.arrow } do
 		for _, piece in list do
 			if piece.tint == "trim" then
-				piece.part.Color = element.color:Lerp(element.neon, 0.5)
+				piece.part.Color = element.trim
 			elseif piece.tint == "accent" then
 				piece.part.Color = element.accent
 			elseif piece.tint == "pale" then
@@ -208,7 +208,7 @@ function BowRig.display(parent, element)
 	local pieces = {}
 	local function add(shape, size, color, material, frame)
 		if type(color) == "string" then
-			color = if color == "trim" then element.color:Lerp(element.neon, 0.5) else element.accent
+			color = if color == "trim" then element.trim else element.accent
 		end
 		pieces[Shapes.part(shape, size, { Name = "BowPart", Material = material, Color = color, Parent = parent })] = frame
 	end

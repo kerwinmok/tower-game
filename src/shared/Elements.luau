@@ -30,14 +30,16 @@ Elements.PER_RANK = 0.04 -- extra damage for each rank of an element
 	weave     a quick blast from the free hand, made to go between basic hits
 	evolved   what changes at the top rank
 
-	Colours: color is the element's own, accent the second one next to it, pale its
-	hottest part and dark its shadow. neon is for glowing parts, which always look paler
-	than the colour they are given. Lit trim on armor and gauntlets uses color and accent,
-	or trim where the element's own colour would look like another one when lit.
+	Colours: color is the element's own, for the screen, with accent as the second one next
+	to it. Its attacks are drawn in glow, with pale as their hottest part and dark as their
+	shadow; neon is for glowing parts, which always look paler than the colour they are
+	given. trim and second are the two colours of lit trim on armor and weapons, and edge
+	that of a glowing blade, where neon would look like another element.
 ]]
 Elements.none = {
 	name = "",
-	color = rgb(190, 204, 216), accent = rgb(140, 152, 166), neon = rgb(150, 178, 200), pale = rgb(255, 255, 255), dark = rgb(40, 48, 58),
+	color = rgb(190, 204, 216), accent = rgb(140, 152, 166), glow = rgb(190, 204, 216), neon = rgb(150, 178, 200), pale = rgb(255, 255, 255), dark = rgb(40, 48, 58),
+	trim = rgb(172, 192, 209), second = rgb(140, 152, 166),
 	pace = 1, damage = 1, building = 1, knock = 1, reach = 1, burn = 0, cracks = 1, weight = 1,
 	speed = 0, critChance = 0, critDamage = 0, defense = 0, finisher = "Uppercut",
 }
@@ -48,7 +50,8 @@ Elements.ORDER = { "Light", "Fire", "Rock" }
 Elements.list = {
 	Light = {
 		name = "Light",
-		color = rgb(125, 211, 252), accent = rgb(253, 230, 138), neon = rgb(48, 172, 255), pale = rgb(255, 248, 220), dark = rgb(18, 58, 84),
+		color = rgb(125, 211, 252), accent = rgb(253, 230, 138), glow = rgb(255, 208, 116), neon = rgb(255, 198, 138), pale = rgb(255, 250, 230), dark = rgb(18, 58, 84),
+		trim = rgb(90, 193, 253), second = rgb(253, 230, 138),
 		pace = 1.25, damage = 0.86, building = 0.85, knock = 0.75, reach = 1, burn = 0, cracks = 1, weight = 0.75,
 		speed = 0.05, critChance = 0.06, critDamage = 0, defense = 0, finisher = "FlashKick",
 		traits = { "25% faster attacks", "14% less damage", "+6% critical chance", "+5% run speed" },
@@ -66,7 +69,8 @@ Elements.list = {
 	},
 	Fire = {
 		name = "Fire",
-		color = rgb(251, 146, 60), accent = rgb(239, 68, 68), neon = rgb(255, 84, 10), pale = rgb(255, 222, 130), dark = rgb(96, 30, 10),
+		color = rgb(251, 146, 60), accent = rgb(239, 68, 68), glow = rgb(251, 146, 60), neon = rgb(255, 84, 10), pale = rgb(255, 222, 130), dark = rgb(96, 30, 10),
+		trim = rgb(253, 118, 38), second = rgb(239, 68, 68),
 		pace = 1, damage = 0.94, building = 1, knock = 1, reach = 1.35, burn = 0.25, cracks = 1, weight = 1,
 		speed = 0, critChance = 0, critDamage = 0, defense = 0, finisher = "Uppercut",
 		traits = { "Hits set enemies on fire", "35% more reach", "Normal speed", "6% less damage up front" },
@@ -85,8 +89,9 @@ Elements.list = {
 	},
 	Rock = {
 		name = "Rock",
-		color = rgb(214, 178, 135), accent = rgb(168, 162, 158), neon = rgb(204, 132, 62), pale = rgb(255, 236, 208), dark = rgb(68, 56, 46),
-		trim = rgb(156, 138, 116), -- lit sandstone turns orange, like Fire, unless it starts out greyer
+		color = rgb(214, 178, 135), accent = rgb(168, 162, 158), glow = rgb(214, 178, 135), neon = rgb(204, 132, 62), pale = rgb(255, 236, 208), dark = rgb(68, 56, 46),
+		-- Lit sandstone turns orange, like Fire, unless it starts out greyer.
+		trim = rgb(156, 138, 116), second = rgb(121, 117, 114), edge = rgb(156, 138, 116),
 		pace = 0.84, damage = 1.42, building = 1.7, knock = 1.6, reach = 1, burn = 0, cracks = 2, staggers = 1.4, weight = 1.65,
 		speed = 0, critChance = 0, critDamage = 0, defense = 20, finisher = "HammerFist",
 		plate = { defense = 45, lasts = 2.5 },
