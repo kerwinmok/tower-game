@@ -46,7 +46,8 @@ end
 	How each weapon is held: where the right shoulder is from the camera, how many degrees
 	further up the arms reach, and how each one moves aside between attacks. wrist bends the
 	sword hand, so its arm comes from below while the blade points ahead, and roll turns
-	the edge into view. drop keeps a left hand low that has nothing to do.
+	the edge into view. drop keeps a left hand low that has nothing to do, and hasBoth
+	puts it on the handle too.
 ]]
 local function aside(x, y, z, pitch, yaw)
 	return CFrame.new(x, y, z) * CFrame.fromOrientation(math.rad(pitch), math.rad(yaw), 0)
@@ -55,6 +56,8 @@ local HOLDS = {
 	Fists = { at = vec(0.6, -1, -0.8), lift = 26, right = aside(0.46, 0.1, -0.2, 0, 0), left = aside(-0.52, -0.2, -0.2, 0, 0) },
 	-- The blade stays below the crosshair, and to the right of it.
 	Katana = { at = vec(0.7, -0.8, -0.8), lift = 4, wrist = 42, drop = 0.55, roll = math.rad(-52), right = aside(0.46, 0.13, -0.2, -14, -16), left = aside(-0.5, 0, -0.2, 0, 0) },
+	-- The same with a longer blade, and the left hand on the handle behind the right one.
+	RingBlade = { at = vec(0.6, -0.86, -0.9), lift = 4, wrist = 42, roll = math.rad(-58), hasBoth = true, right = aside(0.34, 0.06, -0.24, -18, -10), left = aside(0, 0, 0, 0, 0) },
 	Rings = { at = vec(0.62, -0.98, -0.86), lift = 27, right = aside(0.34, 0.3, -0.24, 10, 5), left = aside(-0.48, -0.1, -0.2, 0, -4) },
 }
 HOLDS.Bow = HOLDS.Fists -- for the right hand, when it throws or casts something
@@ -121,7 +124,7 @@ local ViewModel = {
 	RING_SCALE = 0.25, -- of the rings around these arms
 	BOW_SCALE = BOW_SCALE,
 	isWanted = false, -- set by View, for first person
-	rightArm = nil, leftArm = nil, bow = nil, -- where they are, while they are on screen
+	rightArm = nil, leftArm = nil, bow = nil, grip = nil, -- where they are, while they are on screen
 }
 
 local model, sword
@@ -340,7 +343,7 @@ local function step(dt)
 	local isShown = model ~= nil and ViewModel.isWanted and not Cinema.covers() and body ~= nil and body.frames.torso ~= nil
 	show(isShown)
 	if not isShown then
-		ViewModel.rightArm, ViewModel.leftArm, ViewModel.bow, lastLook = nil, nil, nil, nil
+		ViewModel.rightArm, ViewModel.leftArm, ViewModel.bow, ViewModel.grip, lastLook = nil, nil, nil, nil, nil
 		return
 	end
 	local set = wornSet(character)
@@ -360,7 +363,7 @@ local function step(dt)
 		sword = nil
 	end
 
-	local info = Loadout.of(character:GetAttribute("Weapon"))
+	local info = Loadout.of(character:GetAttribute("Weapon"), character:GetAttribute("Form"))
 	local hold = if sword then HOLDS.Katana else HOLDS[info.hold]
 	local isBow = hold == HOLDS.Bow and info.hold == "Bow"
 	local isBusy = body.action ~= nil
@@ -381,10 +384,18 @@ local function step(dt)
 
 	local look = camera.CFrame.LookVector
 	local right, left = armAt(chest, hold, 1, frames.rightArm), armAt(chest, hold, -1, frames.leftArm)
-	if sword then
-		sword:place(right, hold.roll * rest)
+	ViewModel.grip = nil
+	if hold.wrist then
+		local grip = right * Sword.gripOf(SCALE) * CFrame.Angles(0, 0, hold.roll * rest)
+		ViewModel.grip = grip
+		if sword then
+			sword:place(grip)
+		end
 		local fist = CFrame.new(0, -0.95 * SCALE, 0)
 		right *= fist * CFrame.Angles(math.rad(hold.wrist), 0, 0) * fist:Inverse()
+		if hold.hasBoth then
+			left = eye * reaching(eye:PointToObjectSpace(grip * vec(0, 0, 0.62 * SCALE)), LEFT_ELBOW)
+		end
 	end
 	local rightSleeve, leftSleeve
 	right, rightSleeve = settle(right, look)
