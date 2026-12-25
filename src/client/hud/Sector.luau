@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Client = script.Parent.Parent
+local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Data = require(Client.Data)
@@ -19,7 +20,7 @@ local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local WIDTH, WAVES = 340, 3
 local BOSS_NEAR = 260
 local STAGES = { hunt = 0, seal = 1, boss = 2, clear = 3 }
-local CITY = Color3.fromRGB(214, 202, 190)
+local CITY, BASTION = Color3.fromRGB(214, 202, 190), Color3.fromRGB(150, 210, 255)
 local label, set = Ui.label, Ui.set
 
 local player = Players.LocalPlayer
@@ -133,9 +134,10 @@ function Sector.update()
 	if info then
 		updateFloor(area, info)
 	else
-		showPlate(CITY, "OPEN DISTRICT", "The City", false)
+		local isSafe = Bastion.contains(Workspace.CurrentCamera.CFrame.Position)
+		showPlate(if isSafe then BASTION else CITY, if isSafe then "SAFE GROUND" else "OPEN DISTRICT", if isSafe then "The Bastion" else "The City", false)
 		set(wave, "Text", "")
-		set(objective, "Text", "Smash and fight for Shards, then enter the Spire")
+		set(objective, "Text", if isSafe then "Get ready, then walk up to the gate of the Spire" else "Smash and fight for Shards, then enter the Spire")
 		set(goal, "Text", "")
 	end
 	updateBoss()
