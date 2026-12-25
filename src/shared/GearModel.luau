@@ -3,14 +3,17 @@
 	template in ReplicatedStorage; bodies, first-person arms and menus copy those.
 
 	A mesh is named after its set, slot, limb and kind, such as
-	"Lantern_Hat_Head_Main". Main is painted, Trim is metal and Glow lights up.
-	Any other kind moves by itself, which is up to the client's GearFx.
+	"Lantern_Hat_Head_Main". Main is painted and Trim is metal. Glow and Core light up,
+	in the first and second colour of whatever element the wearer uses. A Cape needs a
+	Rare item and a Crest a Legendary one. Moving kinds are up to the client's GearFx.
 ]]
 
 local AssetService = game:GetService("AssetService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ArmorStyles = require(script.Parent.ArmorStyles)
 local Gear = require(script.Parent.Gear)
 local GearMeshes = require(script.Parent.GearMeshes)
 
@@ -20,8 +23,8 @@ local PATIENCE = 15 -- seconds to wait for a mesh before going without it
 
 -- The colours are painted on the meshes. These only wear them down, or light them up.
 local WEAR = {
-	{ paint = rgb(150, 143, 136), metal = rgb(128, 120, 112), glow = 0.12 },
-	{ paint = rgb(214, 212, 210), metal = WHITE, glow = 0.3 },
+	{ paint = rgb(150, 143, 136), metal = rgb(128, 120, 112), glow = 0.35 },
+	{ paint = rgb(214, 212, 210), metal = WHITE, glow = 0.65 },
 	{ paint = WHITE, metal = WHITE, glow = 1 },
 	{ paint = WHITE, metal = WHITE, glow = 1 },
 	{ paint = WHITE, metal = WHITE, glow = 1 },
@@ -34,10 +37,11 @@ local FINISH = { -- of each kind of mesh
 	Turbine = { material = Enum.Material.Metal, isMetal = true },
 	Piston = { material = Enum.Material.Metal, isMetal = true, shine = 0.12 },
 	Glow = { material = Enum.Material.Neon, isGlow = true },
-	Shard = { material = Enum.Material.Neon, isGlow = true },
+	Core = { material = Enum.Material.Neon, isGlow = true, isAccent = true },
+	Crest = { material = Enum.Material.SmoothPlastic, shadow = true },
 }
 local LIMBS = { Head = "Head", Torso = "Torso", LeftArm = "Left Arm", RightArm = "Right Arm", LeftLeg = "Left Leg", RightLeg = "Right Leg" }
-local LEGENDARY = 5
+local NEEDS = { Cape = 3, Crest = 5 } -- the rarity from which an item has these
 
 -- What of the avatar's own things would stick out through each slot.
 local Kind = Enum.AccessoryType
@@ -113,19 +117,32 @@ function GearModel.copy(name)
 	return if template then template:Clone() else nil
 end
 
--- What an item is made of, as { name, limb, kind, at }. Legendary ones have extras.
+-- What an item is made of, as { name, limb, kind, at }.
 function GearModel.list(item)
-	local list = table.clone(pieces[Gear.SETS[item.set].name][item.slot])
-	if item.rarity == LEGENDARY then
-		for _, piece in pieces.Extra[item.slot] do
+	local list = {}
+	for _, piece in pieces[Gear.SETS[item.set].name][item.slot] do
+		if item.rarity >= (NEEDS[piece.kind] or 0) then
 			table.insert(list, piece)
 		end
 	end
 	return list
 end
 
--- One piece of an item, coloured for its set and rarity.
-function GearModel.make(piece, item)
+-- Lights a glowing piece in the colours of an element. Remembers the colour as its
+-- Glow attribute, because GearFx makes it pulse.
+function GearModel.light(part, rarity, elementName)
+	local kind = string.match(part.Name, "_(%a+)$")
+	if not FINISH[kind].isGlow then
+		return
+	end
+	local color, accent = ArmorStyles.trim(elementName)
+	part.Color = (if FINISH[kind].isAccent then accent else color):Lerp(rgb(24, 24, 28), 1 - WEAR[rarity].glow)
+	part:SetAttribute("Glow", part.Color)
+end
+
+-- One piece of an item, coloured for its rarity and the wearer's element. A menu shows
+-- the player's own element.
+function GearModel.make(piece, item, elementName)
 	local part = GearModel.copy(piece.name)
 	local finish, wear = FINISH[piece.kind], WEAR[item.rarity]
 	if not part then
@@ -134,10 +151,7 @@ function GearModel.make(piece, item)
 	part.Material = finish.material
 	part.CastShadow = finish.shadow == true
 	if finish.isGlow then
-		local glow = Gear.SETS[item.set].glow
-		-- The big Legendary extras are a little dimmer, or they would drown the armour.
-		local strength = if string.sub(piece.name, 1, 5) == "Extra" then 0.72 else wear.glow
-		part.Color = glow:Lerp(rgb(24, 24, 28), 1 - strength)
+		GearModel.light(part, item.rarity, elementName or Players.LocalPlayer:GetAttribute("Element"))
 		if wear.glow < 1 then
 			part.Material = Enum.Material.SmoothPlastic
 		end

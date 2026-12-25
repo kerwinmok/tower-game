@@ -237,6 +237,9 @@ local function onPlayer(player)
 		Wallet.setUp(player)
 		Training.setUp(player)
 		Vitals.setUp(player)
+		player:GetAttributeChangedSignal("Element"):Connect(function()
+			Outfit.retint(player)
+		end)
 		Characters.spawn(player)
 	end
 end
