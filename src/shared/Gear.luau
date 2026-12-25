@@ -25,18 +25,19 @@ Gear.RARITIES = {
 local MOB_ODDS = { 0.6, 0.25, 0.115, 0.035, 0 }
 local BOSS_ODDS = { 0.35, 0.36, 0.2, 0.08, 0.01 }
 
--- One set for each floor. tier multiplies its stats and prices.
+-- One set for each floor. tier multiplies its stats and prices. main and trim are
+-- its colours in menus, and glow is the light on its models.
 Gear.SETS = {
 	{
-		name = "Alley", tier = 1, main = rgb(66, 58, 88), trim = rgb(170, 110, 235),
+		name = "Alley", tier = 1, main = rgb(66, 58, 88), trim = rgb(170, 110, 235), glow = rgb(166, 84, 255),
 		Hat = "Alley Hood", Body = "Alley Vest", Gloves = "Alley Wraps", Legs = "Alley Boots",
 	},
 	{
-		name = "Lantern", tier = 1.9, main = rgb(140, 44, 40), trim = rgb(255, 186, 84),
+		name = "Lantern", tier = 1.9, main = rgb(140, 44, 40), trim = rgb(255, 186, 84), glow = rgb(255, 104, 28),
 		Hat = "Lantern Hat", Body = "Lantern Armor", Gloves = "Lantern Bracers", Legs = "Lantern Greaves",
 	},
 	{
-		name = "Railbreaker", tier = 3, main = rgb(52, 70, 78), trim = rgb(90, 235, 214),
+		name = "Railbreaker", tier = 3, main = rgb(52, 70, 78), trim = rgb(90, 235, 214), glow = rgb(56, 235, 208),
 		Hat = "Railbreaker Helm", Body = "Railbreaker Plate", Gloves = "Railbreaker Gauntlets", Legs = "Railbreaker Greaves",
 	},
 }
