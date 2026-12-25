@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Cinema = require(script.Parent.Cinema)
 local Settings = require(script.Parent.Settings)
 
 local RUN_SPEED = 22 -- the speed at which the view bobs fully
@@ -111,19 +112,22 @@ local function apply(dt)
 		return math.noise(seed, clock * 22) * 2 * shake
 	end
 
-	camera.CFrame = clean
-		* CFrame.new(bob + Vector3.new(noise(1), noise(2), 0) * 0.7)
+	-- During an ultimate the picture comes from a camera shot instead.
+	local normal = Config.View.FieldOfView + (Config.View.RunFieldOfView - Config.View.FieldOfView) * stretch
+	local view, fov, filmed = Cinema.apply(clean, normal, dt)
+	-- Close-ups magnify every movement, so they get less of it.
+	local size = 1 + (math.min(fov / normal, 1) - 1) * filmed
+	bob *= 1 - filmed
+
+	camera.CFrame = view
+		* CFrame.new(bob + Vector3.new(noise(1), noise(2), 0) * 0.7 * size)
 		* CFrame.fromOrientation(
-			math.rad(kick.X + noise(3) * 4),
-			math.rad(kick.Y + noise(4) * 4),
-			math.rad(kick.Z + lean + noise(5) * 5)
+			math.rad((kick.X + noise(3) * 4) * size),
+			math.rad((kick.Y + noise(4) * 4) * size),
+			math.rad((kick.Z + noise(5) * 5) * size + lean * (1 - filmed))
 		)
 	applied = camera.CFrame
-	camera.FieldOfView = math.clamp(
-		Config.View.FieldOfView + (Config.View.RunFieldOfView - Config.View.FieldOfView) * stretch + zoom,
-		40,
-		118
-	)
+	camera.FieldOfView = math.clamp(fov + zoom * size, if filmed > 0 then 18 else 40, 118)
 end
 
 function CameraFx.start()

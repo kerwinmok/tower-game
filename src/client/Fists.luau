@@ -9,6 +9,8 @@ local Abilities = require(script.Parent.Abilities)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
+local Cinema = require(script.Parent.Cinema)
+local Settings = require(script.Parent.Settings)
 local Sfx = require(script.Parent.Sfx)
 local View = require(script.Parent.View)
 local WorldFx = require(script.Parent.WorldFx)
@@ -60,6 +62,12 @@ local function throw(move, number)
 	body:play(move.anim)
 	local kick = KICKS[move.anim]
 	CameraFx.kick(kick.X, kick.Y, kick.Z)
+
+	if isHeavy and Settings.get("cutscenes") then -- a glimpse from the side
+		Cinema.play({
+			{ start = 0, finish = 0.15, ease = "out", fov = { 72, 62 }, from = Vector3.new(7, 0.6, -1), lookAt = Vector3.new(0, 1, -5) },
+		}, body.root.CFrame, { quiet = true, weight = if View.firstPerson then 0.16 else 0.35, enter = 0.05 })
+	end
 
 	-- A small step in, so punches carry weight and reach a moving target.
 	local root = body.root

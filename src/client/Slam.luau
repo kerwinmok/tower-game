@@ -10,7 +10,10 @@ local Abilities = require(script.Parent.Abilities)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
+local Cinema = require(script.Parent.Cinema)
 local Data = require(script.Parent.Data)
+local Settings = require(script.Parent.Settings)
+local View = require(script.Parent.View)
 local WorldFx = require(script.Parent.WorldFx)
 
 local LONGEST = 4 -- seconds before giving up on ever landing
@@ -25,6 +28,25 @@ local function isLanding(root)
 	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris }
 	params.RespectCanCollide = true
 	return Workspace:Spherecast(root.Position, 1, vec(0, -4.5, 0), params) ~= nil
+end
+
+-- In third person the camera drops below at the top, then dives with them. The
+-- crosshair's camera underneath does not move, so aiming stays the same.
+local function film(root)
+	if View.firstPerson or not Settings.get("cutscenes") then
+		return nil
+	end
+	return Cinema.play({
+		{
+			start = 0, finish = Config.HangTime, ease = "out", fov = { 72, 66 }, from = vec(2.5, -3, 10), to = vec(2.5, -7, 9), lookAt = vec(0, 0.5, 0),
+		},
+		{
+			start = Config.HangTime, finish = Config.HangTime + 1.5, ease = "out", fov = { 80, 96 }, from = vec(1.5, 5, 9), to = vec(1.5, 9, 7), lookAt = vec(0, -3, -3),
+		},
+	}, function()
+		local _, look = CameraFx.aim()
+		return CFrame.lookAlong(root.Position, (look * vec(1, 0, 1)).Unit)
+	end, { quiet = true, weight = 0.7, enter = 0.12 })
 end
 
 local function run(action, body, root, humanoid)
@@ -51,6 +73,7 @@ local function run(action, body, root, humanoid)
 	end
 
 	-- Hang
+	action.shots = film(root)
 	CameraFx.punchZoom(-10)
 	local isHanging = waitWhile(Config.HangTime, function()
 		root.AssemblyLinearVelocity = drift * 0.3 + vec(0, Workspace.Gravity / 120, 0)
@@ -97,7 +120,14 @@ function Slam.use()
 		end,
 	})
 	if isUsed then
-		action = ActionState.begin("skill", { duration = LONGEST })
+		action = ActionState.begin("skill", {
+			duration = LONGEST,
+			onStop = function()
+				if action.shots then
+					Cinema.stop(action.shots)
+				end
+			end,
+		})
 		run(action, body, body.root, humanoid)
 		ActionState.finish(action)
 	end
