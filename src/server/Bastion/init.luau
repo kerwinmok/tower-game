@@ -13,6 +13,7 @@ local Buildings = require(script.Parent.Buildings)
 local Fixtures = require(script.Parent.Fixtures)
 local FloorKit = require(script.Parent.FloorKit)
 local Safe = require(script.Parent.Safe)
+local Weathering = require(script.Parent.Weathering)
 local Halls = require(script.Halls)
 local Keepers = require(script.Keepers)
 local Statues = require(script.Statues)
@@ -20,7 +21,11 @@ local Yard = require(script.Yard)
 
 local at, vec, rgb = CFrame.new, Vector3.new, Color3.fromRGB
 local METAL, PLATE, CONCRETE, CLOTH, SLATE = Enum.Material.Metal, Enum.Material.DiamondPlate, Enum.Material.Concrete, Enum.Material.Fabric, Enum.Material.Slate
-local INFO = { wall = rgb(126, 128, 132), glow = rgb(92, 134, 164) }
+local INFO = { wall = rgb(126, 128, 132), glow = rgb(92, 134, 164), skin = { paint = Enum.Material.Metal } }
+local WEAR = {
+	cell = 18, slabs = 62, tone = rgb(108, 110, 116), materials = { Enum.Material.Granite, Enum.Material.Pavement, SLATE, Enum.Material.Limestone },
+	cracks = 20, stains = 16, puddles = 8, wet = rgb(42, 46, 56),
+}
 local PALE, STEEL, BANNER, BRASS = rgb(236, 240, 244), rgb(92, 99, 109), rgb(34, 52, 78), rgb(168, 138, 84)
 local FRONT, BACK, HALF = Layout.FRONT, Layout.BACK, Layout.HALF
 local WALL, THICK = 22, 8 -- how high the front wall is, and how thick
@@ -36,6 +41,9 @@ local folder, kit, board
 
 local function buildGround()
 	kit.solid(vec(HALF * 2, 4, DEPTH + 2), at(0, -2, MIDDLE - 1), rgb(112, 116, 123), CONCRETE)
+	Weathering.ground(kit, 0, MIDDLE, HALF * 2 - 4, DEPTH - 4, WEAR, 3, function(x)
+		return math.abs(x) > 15 -- not on the way to the Spire
+	end)
 	-- Big slabs with dark seams between them, some of them replaced by steel.
 	for column = -8, 8 do
 		kit.trim("block", vec(0.35, 0.08, DEPTH), at(column * 20 + 10, 0.03, MIDDLE), kit.darker)
