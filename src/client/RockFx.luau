@@ -490,29 +490,29 @@ function RockFx.line(from, way, reach, speed, met)
 	CameraFx.shakeFrom(from, 0.28, 60)
 end
 
--- The ground breaks open around a point, and rings of spikes run outwards from it.
+-- The ground breaks open around a point, and rings of stones are heaved up around it.
 function RockFx.shockwave(position, radius)
 	local floor = RockFx.floor(position)
 	if not floor then
 		return
 	end
 	RockFx.fracture(floor, radius * 1.05, 3)
-	RockFx.debris(floor + UP, UP * 0.7, 14, 1.1, 30)
-	for wave, info in { { at = 0.5, count = 8, height = 0.27, lean = 0.45 }, { at = 0.86, count = 11, height = 0.17, lean = 0.7 } } do
+	RockFx.debris(floor + UP, UP * 0.7, 16, 1.4, 30)
+	for wave, info in { { at = 0.5, count = 9, height = 0.24, lean = 0.5 }, { at = 0.86, count = 13, height = 0.16, lean = 0.75 } } do
 		task.delay((wave - 1) * 0.07, function()
 			local count = math.round(info.count * math.max(Quality.now.particles, 0.5))
 			for index = 1, count do
 				local angle = (index + wave * 0.5) / count * math.pi * 2 + (math.random() - 0.5) * 0.25
 				local out = vec(math.cos(angle), 0, math.sin(angle))
-				local height = math.max(radius * info.height, 1.8) * (0.75 + math.random() * 0.5)
-				RockFx.spike(floor + out * radius * info.at, height, height * 0.36, out, info.lean, 0.7)
+				local height = math.max(radius * info.height, 1.7) * (0.75 + math.random() * 0.5)
+				RockFx.heave(floor + out * radius * info.at, height, height * 0.95, out, info.lean, 0.7)
 			end
 		end)
 	end
-	Glow.ring(floor + UP * 0.6, radius * 1.15, 2, 0.32, ROCK.neon)
-	for index = 1, 6 do
-		local angle = index / 6 * math.pi * 2
-		Glow.dust(floor + vec(math.cos(angle), 0.1, math.sin(angle)) * radius * 0.5, 5, 6, 18, Vector2.new(65, 65))
+	Glow.ring(floor + UP * 0.6, radius * 1.15, 1, 0.32, ROCK.pale)
+	for index = 1, 7 do
+		local angle = index / 7 * math.pi * 2
+		RockFx.dust(floor + vec(math.cos(angle), 0.1, math.sin(angle)) * radius * 0.55, 5, 6.5, 18, Vector2.new(65, 65))
 	end
 	CameraFx.shakeFrom(position, math.clamp(radius * 0.06, 0.45, 1), 120)
 end
@@ -532,7 +532,7 @@ function RockFx.gather(root, goal, seconds, isFirstPerson)
 		local size = (0.7 + math.random() * 0.9) * (if isFirstPerson then 0.55 else 1)
 		local turn = CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 		local height = (2.5 + math.random() * 2.5) * (if isFirstPerson then 0.4 else 1)
-		shard.Color, shard.Size = if index % 3 == 0 then OBSIDIAN else BASALT, vec(size * 0.6, size * 1.2, size * 0.6)
+		shard.Color, shard.Size = shadeOf(index), vec(size, size * 0.8, size * 0.9)
 		Frames.run(seconds, function(progress)
 			local rise = math.min(progress / 0.55, 1)
 			local close = math.clamp((progress - 0.55) / 0.45, 0, 1) ^ 2
@@ -563,12 +563,12 @@ local function showPlates(player)
 		if not shard then
 			break
 		end
-		shard.Color = if index % 2 == 0 then OBSIDIAN else BASALT
-		shard.Size = if isInside then vec(1, 1.5, 0.3) else vec(1.5, 2.7, 0.34)
+		shard.Color = shadeOf(index)
+		shard.Size = if isInside then vec(1.1, 1.6, 0.5) else vec(1.7, 2.9, 0.7)
 		plates[index] = shard
 	end
 	Sfx.playAt("rockPlate", root.Position, 0.7)
-	Glow.ring(root.Position - UP * 2.4, 4.5, 0.6, 0.22, ROCK.neon)
+	Glow.ring(root.Position - UP * 2.4, 4.5, 0.4, 0.22, ROCK.pale)
 	Frames.run(0.62, function(progress)
 		local shut = 1 - (1 - math.min(progress / 0.2, 1)) ^ 3
 		local gone = math.clamp((progress - 0.6) / 0.4, 0, 1) ^ 2
@@ -591,7 +591,7 @@ function RockFx.start()
 	-- Makes most of them ahead of time, a few per frame, so the first blow does not stutter.
 	task.spawn(function()
 		Shapes.load()
-		for _, pool in { spikes, shards, cracks } do
+		for _, pool in { heaved, shards, cracks, boulders } do
 			local ready = {}
 			for index = 1, math.floor(pool.most * 0.6) do
 				ready[index] = pool:take()
