@@ -161,4 +161,61 @@ local function buildSides()
 	end
 end
 
+-- The best climbers, on a frame over the way to the Spire.
+local function buildBoard()
+	local z = -209
+	for side = -1, 1, 2 do
+		local x = side * 17.4
+		kit.solid(vec(4.6, 2, 4.6), at(x, 1, z), kit.darker)
+		kit.solid(vec(2.4, 31, 2.8), at(x, 15.5, z), STEEL, METAL)
+		for _, y in { 5, 12, 19 } do
+			kit.trim("octo", vec(3.4, 0.8, 3.8), at(x, y, z), kit.darker)
+		end
+		kit.trim("block", vec(8, 0.9, 1.4), at(side * 14, 18.8, z) * CFrame.Angles(0, 0, side * math.rad(42)), kit.dark)
+		kit.light(vec(side * 15, 15, z), 34, 1)
+		kit.glow(vec(1.6, 0.2, 1.2), at(side * 15, 16.2, z))
+	end
+	kit.solid(vec(38, 2, 3.2), at(0, 32, z), kit.dark)
+	kit.solid(vec(38, 1, 2.6), at(0, 20.6, z), kit.dark)
+	local screen = kit.trim("block", vec(31, 10.4, 0.7), at(0, 26.1, z), rgb(14, 17, 21))
+	board = Fixtures.text(screen, Enum.NormalId.Back, "TOP CLIMBERS", 1.35, PALE)
+	kit.glow(vec(31, 0.16, 0.8), at(0, 31, z))
+end
+
+local function buildDressing()
+	-- Lamps along the way, benches between them, and stone beds with dark grass.
+	for side = -1, 1, 2 do
+		for _, z in { -160, -206 } do
+			local post = at(side * 20, 0, z)
+			kit.solid(vec(3.4, 1.4, 3.4), post * at(0, 0.7, 0), kit.darker)
+			kit.solid(vec(1.2, 13, 1.2), post * at(0, 7.4, 0), STEEL, METAL)
+			kit.trim("block", vec(5, 0.6, 1.5), post * at(-side * 1.6, 13.8, 0), kit.darker)
+			kit.glow(vec(3, 0.2, 0.9), post * at(-side * 2.2, 13.4, 0))
+			kit.light(vec(side * 17.8, 12, z), 28, 1.1)
+		end
+		for _, z in { -170, -178 } do
+			local seat = at(side * 21, 0, z)
+			kit.solid(vec(2.4, 0.6, 6), seat * at(0, 1.7, 0), rgb(74, 62, 52), Enum.Material.WoodPlanks)
+			kit.trim("block", vec(1.8, 1.4, 0.8), seat * at(0, 0.7, -2.2), kit.darker)
+			kit.trim("block", vec(1.8, 1.4, 0.8), seat * at(0, 0.7, 2.2), kit.darker)
+		end
+		local bed = at(side * 31, 0, -174)
+		kit.solid(vec(11, 1.8, 16), bed * at(0, 0.9, 0), kit.dark, SLATE)
+		kit.trim("block", vec(9.6, 0.3, 14.6), bed * at(0, 1.8, 0), rgb(58, 74, 52), Enum.Material.Grass)
+		for _, rock in { { -2, -4, 2, 2.8 }, { 1.6, 1, 2.6, 4 }, { -1.4, 4.6, 1.8, 2.2 } } do
+			kit.trim("spike", vec(rock[3], rock[4], rock[3]), bed * at(rock[1], 1.6 + rock[4] / 2, rock[2]) * CFrame.Angles(random:NextNumber(-0.14, 0.14), random:NextNumber(0, 3), random:NextNumber(-0.14, 0.14)), rgb(62, 66, 74), Enum.Material.Basalt)
+		end
+	end
+	-- Crates and drums where they would be left standing.
+	for _, stack in { { -118, -228, 8 }, { 42, -226, -12 }, { -34, -147, 20 }, { 30, -146, -8 }, { 160, -148, 14 }, { -160, -222, 0 } } do
+		local place = at(stack[1], 0, stack[2]) * CFrame.Angles(0, math.rad(stack[3]), 0)
+		kit.solid(vec(5, 4, 4), place * at(0, 2, 0), rgb(84, 90, 82))
+		kit.trim("block", vec(5.3, 0.5, 4.3), place * at(0, 1.1, 0), kit.darker)
+		kit.trim("block", vec(5.3, 0.5, 4.3), place * at(0, 3.1, 0), kit.darker)
+		kit.solid(vec(3.6, 2.8, 3), place * at(-0.4, 5.4, 0.2) * CFrame.Angles(0, 0.3, 0), rgb(96, 86, 72))
+		local drum = place * at(4.6, 0, 0.6)
+		kit.drum(drum.X, 1.9, drum.Z, 2.8, 3.8, rgb(112, 66, 48), METAL, true)
+	end
+end
+
 return Bastion
