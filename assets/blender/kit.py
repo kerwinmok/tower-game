@@ -351,13 +351,34 @@ def occlusion(mesh, tree, reach=0.55, rays=40):
     return out
 
 
+def outward(mesh):
+    """How sharply each point sticks out, from -1 in a crease to 1 on a hard corner."""
+    sides = {}
+    for face in mesh.polygons:
+        for key in face.edge_keys:
+            sides.setdefault(key, []).append(face)
+    out = [0.0] * len(mesh.vertices)
+    for (a, b), faces in sides.items():
+        if len(faces) != 2:
+            continue
+        one, two = faces
+        turn = one.normal.angle(two.normal, 0) / (math.pi / 2)
+        if (two.center - one.center).dot(one.normal) > 0:
+            turn = -turn
+        for v in (a, b):
+            if abs(turn) > abs(out[v]):
+                out[v] = turn
+    return out
+
+
 def to_blender(x, y, z):
     return (-x, z, y)  # Studio's importer turns models half way round
 
 
-def build(model, bevel_shadow=0.72, for_studio=False):
+def build(model, bevel_shadow=0.72, for_studio=False, wear=0.0):
     """
-    Makes the Blender objects, with soft shadows painted into the colours. Studio
+    Makes the Blender objects, with soft shadows painted into the colours. wear is
+    how much the paint and the dirt are rubbed off metal corners. Studio
     shows an imported file's colours without converting them from linear light, so
     those are written the way it reads them.
     """
@@ -396,11 +417,15 @@ def build(model, bevel_shadow=0.72, for_studio=False):
         mesh.attributes.remove(mesh.attributes["c"])
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=rad(info["soft"]))
-        light = [1] * len(mesh.vertices) if info["kind"] == "Glow" else occlusion(mesh, tree)
+        light = [1] * len(mesh.vertices) if info["kind"] in ("Glow", "Core") else occlusion(mesh, tree)
+        rub = [0] * len(mesh.vertices)
+        if wear and info["kind"] in ("Trim", "Shell"):
+            rub = [wear * smooth((sharp - 0.3) / 0.6) for sharp in outward(mesh)]
         colors = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
         for loop in mesh.loops:
             amount = 1 - bevel_shadow * (1 - light[loop.vertex_index])
-            color = (*(min(max(c * amount, 0), 1) for c in tints[loop.vertex_index]), 1)
+            bare = rub[loop.vertex_index]
+            color = (*(min(max((c + bare * (0.16 + 0.55 * c)) * amount, 0), 1) for c in tints[loop.vertex_index]), 1)
             if for_studio:
                 colors.data[loop.index].color = color
             else:

@@ -27,7 +27,7 @@ VIEWS = {  # where the camera is, what it looks at (both from the torso), and ho
     "foot": ((4.5, -1.2, -7), (0.2, -2.3, 0), 3.4),
     "chest": ((-2.4, 0.6, -7), (0, 0.2, 0), 4.0),
 }
-SKIN = {"Main": (0.0, 0.62), "Trim": (0.95, 0.3), "Glow": None}
+SKIN = {"Main": (0.1, 0.5), "Trim": (0.95, 0.3), "Glow": None}
 
 
 def material(kind, tint, strength):
@@ -37,7 +37,7 @@ def material(kind, tint, strength):
     shader = nodes["Principled BSDF"]
     paint = nodes.new("ShaderNodeVertexColor")
     paint.layer_name = "Col"
-    if kind == "Glow":
+    if kind in ("Glow", "Core"):
         multiply = nodes.new("ShaderNodeVectorMath")
         multiply.operation = "MULTIPLY"
         multiply.inputs[1].default_value = tint
@@ -66,7 +66,7 @@ def main():
     module.make(model)
     objects = kit.build(model)
     glow = linear(module.GLOW)
-    skins = {kind: material(kind, glow, 7) for kind in ("Main", "Trim", "Glow")}
+    skins = {kind: material(kind, glow, 2.2) for kind in ("Main", "Trim", "Glow", "Core")}
     total = 0
     hidden = os.environ.get("HIDE", "").split(",")  # such as HIDE=Sheath
     for name, obj in objects.items():
