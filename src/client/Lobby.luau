@@ -19,13 +19,15 @@ local CameraFx = require(script.Parent.CameraFx)
 local Data = require(script.Parent.Data)
 local Exhibits = require(script.Parent.Exhibits)
 local Glow = require(script.Parent.Glow)
+local LightFx = require(script.Parent.LightFx)
 local Quality = require(script.Parent.Quality)
 local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
+local Tongues = require(script.Parent.Tongues)
 local create = require(script.Parent.Create)
 
 local vec, rgb = Vector3.new, Color3.fromRGB
-local FLAME, EMBER, SMOKE = "rbxasset://textures/particles/fire_main.dds", "rbxasset://textures/particles/SquareParticle.png", "rbxasset://textures/particles/smoke_main.dds"
+local EMBER, SMOKE = "rbxasset://textures/particles/SquareParticle.png", "rbxasset://textures/particles/smoke_main.dds"
 local SEEN = 190 -- studs from which any of this is worth moving
 local PAD_WAIT = 0.6 -- seconds after landing before a pad works again
 local HAMMER, STRIKES = 2.6, 0.56 -- seconds between swings, and into one before it lands
@@ -129,15 +131,17 @@ end
 
 local emitters = {}
 
-local function flames(parent, size, rate)
+-- size is how tall the flames get, and many how many there are at once.
+local function flames(parent, size, many)
+	table.insert(emitters, Tongues.burn({
+		part = parent, count = many, seconds = { 0.4, 0.8 }, long = { size * 0.7, size * 1.6 }, wide = { size * 0.3, size * 0.52 },
+		spot = function()
+			return vec(math.random() - 0.5, -0.4, math.random() - 0.5) * parent.Size * 0.9
+		end,
+	}))
 	table.insert(emitters, emitter({
-		Texture = FLAME, Color = ColorSequence.new(rgb(255, 208, 116), rgb(236, 78, 22)), LightEmission = 0.9, LightInfluence = 0, Brightness = 2, Rate = rate,
-		Size = NumberSequence.new(size, size * 0.2), Transparency = NumberSequence.new(0.3, 1), Lifetime = NumberRange.new(0.4, 0.9), Speed = NumberRange.new(size, size * 2.4),
-		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-90, 90), SpreadAngle = Vector2.new(14, 14), Acceleration = vec(0, 5, 0),
-	}, parent))
-	table.insert(emitters, emitter({
-		Texture = EMBER, Color = ColorSequence.new(rgb(255, 214, 128), rgb(255, 110, 40)), LightEmission = 1, LightInfluence = 0, Brightness = 3, Rate = rate * 0.35,
-		Size = NumberSequence.new(size * 0.06, 0), Lifetime = NumberRange.new(0.8, 1.8), Speed = NumberRange.new(size * 1.5, size * 3), SpreadAngle = Vector2.new(40, 40), Acceleration = vec(0, 4, 0),
+		Texture = EMBER, Color = ColorSequence.new(rgb(255, 214, 128), rgb(255, 80, 40)), LightEmission = 1, LightInfluence = 0, Brightness = 3, Rate = many * 1.2,
+		Size = NumberSequence.new(size * 0.05, 0), Lifetime = NumberRange.new(0.8, 1.8), Speed = NumberRange.new(size * 1.5, size * 3), SpreadAngle = Vector2.new(40, 40), Acceleration = vec(0, 4, 0),
 	}, parent))
 end
 
@@ -176,33 +180,59 @@ local function buildCrystal(spot, parent)
 	end
 end
 
-local ORBS = {
-	Light = function(part, element)
-		glint(part, element.color, 12)
-	end,
-	Fire = function(part)
-		flames(part, 1.5, 22)
-	end,
-}
+-- A thin ring of light that lies flat in its part.
+local function hoop(radius, thickness, color, frame, parent)
+	local part = create("Part", { Name = "Hoop", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one * 0.2 }, parent)
+	local turn = CFrame.Angles(0, -math.pi / 2, 0)
+	local from, to = create("Attachment", { CFrame = turn - vec(radius, 0, 0) }, part), create("Attachment", { CFrame = turn + vec(radius, 0, 0) }, part)
+	for side = -1, 1, 2 do
+		create("Beam", {
+			Attachment0 = from, Attachment1 = to, CurveSize0 = side * radius * 4 / 3, CurveSize1 = -side * radius * 4 / 3, Segments = 24, FaceCamera = true,
+			Width0 = thickness, Width1 = thickness, Color = ColorSequence.new(color), LightEmission = 0.6, LightInfluence = 0, Transparency = NumberSequence.new(0.1),
+		}, part)
+	end
+	table.insert(movers, { part = part, frame = frame })
+end
+
+-- What floats over each element's stone. bob(now) is where the middle of it is.
+local ORBS = {}
+
+function ORBS.Light(bob, element, parent) -- a spear that stands on its point, with rings around it
+	local spear = LightFx.still(2.6, 6.4)
+	table.insert(movers, { part = spear, frame = function(now)
+		return bob(now) * CFrame.new(0, -1.7, 0) * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.Angles(0, 0, now * 0.8)
+	end })
+	for index, radius in { 1.1, 1.9, 1.4 } do
+		hoop(radius, 0.12, element.glow, function(now)
+			return bob(now) * CFrame.new(0, (index - 1.4) * 1.2, 0) * CFrame.Angles(0.16 * math.sin(now * 1.1 + index * 2), 0, 0.16 * math.cos(now * 0.9 + index))
+		end, parent)
+	end
+	glint(spear, element.glow, 8)
+end
+
+function ORBS.Fire(bob, _, parent)
+	local heart = floats("octo", Vector3.one * 1.3, Color3.new(), Enum.Material.SmoothPlastic, bob, parent)
+	heart.Transparency = 1
+	flames(heart, 2.9, 13)
+end
+
+function ORBS.Rock(bob, _, parent)
+	floats("stone", Vector3.one * 2.1, rgb(172, 147, 115), Enum.Material.Slate, function(now)
+		return bob(now) * CFrame.Angles(now * 0.3, now * 0.7, 0)
+	end, parent)
+	for index = 0, 5 do
+		floats("stone", vec(0.8, 0.6, 0.7), rgb(146, 122, 94), Enum.Material.Slate, function(now)
+			local angle = now * 0.9 + index / 6 * math.pi * 2
+			return bob(now) * CFrame.new(math.cos(angle) * 1.9, 0.4 * math.sin(now + index * 2), math.sin(angle) * 1.9) * CFrame.Angles(index, angle, 0.6)
+		end, parent)
+	end
+end
 
 local function buildOrb(spot, parent)
 	local name, middle = spot:GetAttribute("Element"), spot.Position
-	local element = Elements.list[name]
-	local isRock = name == "Rock"
-	local heart = floats(if isRock then "octo" else "ball", vec(1.5, 1.5, 1.5) * (if isRock then 1.25 else 1), if isRock then rgb(64, 58, 56) else element.color, if isRock then Enum.Material.Basalt else Enum.Material.Neon, function(now)
-		return CFrame.new(middle + vec(0, 0.25 * math.sin(now * 1.5 + middle.X), 0)) * CFrame.Angles(now * 0.3, now * 0.7, 0)
-	end, parent)
-	if ORBS[name] then
-		ORBS[name](heart, element)
-	end
-	if isRock then
-		for index = 0, 5 do
-			floats("spike", vec(0.7, 1.4, 0.7), rgb(74, 66, 62), Enum.Material.Basalt, function(now)
-				local angle = now * 0.9 + index / 6 * math.pi * 2
-				return CFrame.new(middle + vec(math.cos(angle) * 1.9, 0.4 * math.sin(now + index * 2), math.sin(angle) * 1.9)) * CFrame.Angles(index, angle, 0.6)
-			end, parent)
-		end
-	end
+	ORBS[name](function(now)
+		return CFrame.new(middle + vec(0, 0.25 * math.sin(now * 1.5 + middle.X), 0))
+	end, Elements.list[name], parent)
 end
 
 local function move()
@@ -245,7 +275,7 @@ function Lobby.start()
 
 	Shapes.load()
 	local moving = create("Folder", { Name = "Lobby" }, Glow.folder)
-	flames(folder:WaitForChild("ForgeMouth"), 3, 26)
+	flames(folder:WaitForChild("ForgeMouth"), 3.4, 10)
 	table.insert(emitters, emitter({
 		Texture = SMOKE, Color = ColorSequence.new(rgb(84, 80, 80), rgb(120, 118, 120)), LightInfluence = 0.8, Rate = 5, Size = NumberSequence.new(4, 12),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.72), NumberSequenceKeypoint.new(1, 1) }),
@@ -258,6 +288,9 @@ function Lobby.start()
 		end
 	end
 	for _, emits in emitters do
+		if typeof(emits) ~= "Instance" then
+			continue -- flames see to it themselves
+		end
 		emits.Rate = emits:GetAttribute("Rate") * Quality.now.particles
 	end
 	RunService.PreRender:Connect(move)
