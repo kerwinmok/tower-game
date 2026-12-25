@@ -131,7 +131,7 @@ function Element.imbue(name)
 	local body, element = Bodies.mine(), Elements.of(name)
 	if body then
 		Glow.ring(body.root.Position - Vector3.yAxis * 2.4, 9, 1, 0.3, element.neon)
-		Glow.motes(body.root.Position + body.root.CFrame.LookVector * 4, element.color, 12, 0.6, 12)
+		Glow.motes(body.root.Position + body.root.CFrame.LookVector * 4, element.glow, 12, 0.6, 12)
 	end
 	Sfx.play("imbue" .. name, 0.9)
 end

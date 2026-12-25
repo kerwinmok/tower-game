@@ -84,7 +84,7 @@ local function worldArc(origin, direction, side, element, pace)
 			Glow.arc(lean, math.rad(56), ahead * 0.7, ahead * 1.5, 2.2, 0.22 / pace, element.neon)
 		end)
 	end
-	Glow.flash(origin + direction * 8, element.color, 40, 5, 0.2)
+	Glow.flash(origin + direction * 8, element.glow, 40, 5, 0.2)
 end
 
 local function worldCut(body)
