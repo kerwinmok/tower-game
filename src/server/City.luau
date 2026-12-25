@@ -16,9 +16,9 @@ local GANG_SIZE = 6
 
 -- Rows run away from the Spire. Each entry is style and floors.
 local LAYOUT = {
-	{ { "Office", 4 }, { "Apartment", 3 }, { "Office", 3 }, { "Apartment", 4 } },
-	{ { "Apartment", 3 }, { "Shop", 2 }, { "Apartment", 4 }, { "Shop", 2 } },
-	{ { "Shop", 2 }, { "Office", 4 }, { "Shop", 2 }, { "Office", 3 } },
+	{ { "Command", 4 }, { "Habitat", 3 }, { "Command", 3 }, { "Habitat", 4 } },
+	{ { "Habitat", 3 }, { "Exchange", 2 }, { "Habitat", 4 }, { "Exchange", 2 } },
+	{ { "Exchange", 2 }, { "Command", 4 }, { "Exchange", 2 }, { "Command", 3 } },
 }
 
 local newPart = Buildings.newPart
@@ -66,7 +66,7 @@ local function addText(part, face, text, size, color)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Enum.Font.Michroma
 	label.TextColor3 = color
 	label.TextSize = size
 	label.Text = text
@@ -77,33 +77,48 @@ end
 
 local function buildPlaza()
 	local edge = -GROUND.Z / 2
-	local stone, dark = rgb(186, 180, 178), rgb(92, 92, 108)
-	newPart("Plaza", vec(GROUND.X, 4, PLAZA_DEPTH), CFrame.new(0, -2, edge - PLAZA_DEPTH / 2), stone, Enum.Material.Pavement, folder)
-	newPart("Carpet", vec(26, 0.12, PLAZA_DEPTH), CFrame.new(0, 0.04, edge - PLAZA_DEPTH / 2), rgb(128, 48, 74), Enum.Material.Fabric, folder).CanCollide = false
+	local stone, dark, steel, glow = rgb(128, 134, 142), rgb(44, 48, 55), rgb(92, 99, 109), rgb(150, 210, 255)
+	local METAL, NEON = Enum.Material.Metal, Enum.Material.Neon
+	local function trim(name, size, at, color, material)
+		local part = newPart(name, size, at, color, material, folder)
+		part.CanCollide, part.CastShadow = false, false
+		return part
+	end
+	newPart("Plaza", vec(GROUND.X, 4, PLAZA_DEPTH), CFrame.new(0, -2, edge - PLAZA_DEPTH / 2), stone, Enum.Material.Concrete, folder)
 
+	-- A steel walkway to the gate, in plates with gaps between them.
+	for index = 0, 9 do
+		trim("Walkway", vec(24, 0.16, 9.4), CFrame.new(0, 0.06, edge - 5 - index * 10), if index % 2 == 0 then steel else steel:Lerp(dark, 0.3), Enum.Material.DiamondPlate)
+	end
 	for _, side in { -1, 1 } do
-		for index = 0, 3 do -- lamp pillars along the way to the gate
+		trim("WalkwayEdge", vec(1.2, 0.3, PLAZA_DEPTH), CFrame.new(side * 12.8, 0.12, edge - PLAZA_DEPTH / 2), dark, METAL)
+		trim("WalkwayLight", vec(0.25, 0.34, PLAZA_DEPTH), CFrame.new(side * 12.8, 0.14, edge - PLAZA_DEPTH / 2), glow, NEON)
+		for index = 0, 3 do -- pylons along the way
 			local at = CFrame.new(side * 20, 0, edge - 14 - index * 24)
-			newPart("Pillar", vec(3, 12, 3), at * CFrame.new(0, 6, 0), dark, Enum.Material.Slate, folder)
-			local lamp = newPart("Lamp", vec(2, 2, 2), at * CFrame.new(0, 13.2, 0), rgb(70, 130, 200), Enum.Material.Neon, folder)
-			local light = Instance.new("PointLight")
-			light.Color = lamp.Color
-			light.Range = 26
+			newPart("Pylon", vec(4.4, 1.6, 4.4), at * CFrame.new(0, 0.8, 0), dark, METAL, folder)
+			newPart("Pylon", vec(2.6, 15, 2.2), at * CFrame.new(0, 9, 0), steel, METAL, folder)
+			for _, height in { 4, 8.5, 13 } do
+				trim("PylonRib", vec(3.1, 0.7, 2.7), at * CFrame.new(0, height, 0), dark, METAL)
+			end
+			newPart("PylonCap", vec(5.6, 0.9, 2.6), at * CFrame.new(-side * 1.2, 16.9, 0), dark, METAL, folder)
+			local lamp = trim("Lamp", vec(3, 0.25, 1.4), at * CFrame.new(-side * 2, 16.35, 0), glow, NEON)
+			local light = Instance.new("SpotLight")
+			light.Face, light.Angle, light.Range, light.Brightness, light.Color = Enum.NormalId.Bottom, 100, 30, 1.4, glow
 			light.Parent = lamp
 		end
 	end
 
-	board = newPart("Board", vec(26, 15, 1), CFrame.new(-60, 9.5, edge - 60) * CFrame.Angles(0, math.rad(35) + math.pi, 0), rgb(28, 30, 40), Enum.Material.SmoothPlastic, folder)
+	board = newPart("Board", vec(26, 15, 1), CFrame.new(-60, 9.5, edge - 60) * CFrame.Angles(0, math.rad(35) + math.pi, 0), rgb(18, 21, 25), Enum.Material.SmoothPlastic, folder)
 	for _, x in { -10, 10 } do
-		newPart("Leg", vec(1.4, 3, 1), board.CFrame * CFrame.new(x, -8.5, 0), dark, Enum.Material.Slate, folder)
+		newPart("Leg", vec(1.4, 3, 1), board.CFrame * CFrame.new(x, -8.5, 0), dark, METAL, folder)
 	end
-	City.boardText = addText(board, Enum.NormalId.Front, "TOP CLIMBERS", 40, rgb(255, 226, 150))
+	City.boardText = addText(board, Enum.NormalId.Front, "TOP CLIMBERS", 34, rgb(236, 240, 244))
 
-	local help = newPart("Help", vec(26, 15, 1), CFrame.new(60, 9.5, edge - 60) * CFrame.Angles(0, math.rad(-35) + math.pi, 0), rgb(28, 30, 40), Enum.Material.SmoothPlastic, folder)
+	local help = newPart("Help", vec(26, 15, 1), CFrame.new(60, 9.5, edge - 60) * CFrame.Angles(0, math.rad(-35) + math.pi, 0), rgb(18, 21, 25), Enum.Material.SmoothPlastic, folder)
 	for _, x in { -10, 10 } do
-		newPart("Leg", vec(1.4, 3, 1), help.CFrame * CFrame.new(x, -8.5, 0), dark, Enum.Material.Slate, folder)
+		newPart("Leg", vec(1.4, 3, 1), help.CFrame * CFrame.new(x, -8.5, 0), dark, METAL, folder)
 	end
-	addText(help, Enum.NormalId.Front, "THE SPIRE\nSmash the city for Shards.\nSpend them in the menu (M).\nThen beat each floor's boss.", 38, rgb(220, 230, 255))
+	addText(help, Enum.NormalId.Front, "THE SPIRE\n\nSmash the city for Shards.\nSpend them in the armory (M).\nThen beat each floor's boss.", 32, rgb(236, 240, 244))
 end
 
 -- On the plaza, facing the Spire.
@@ -148,13 +163,13 @@ function City.start()
 		end
 	end
 
-	-- A few thugs always hang around the streets.
+	-- A few rogue squires always hang around the streets.
 	local gang = 0
 	Safe.loop("City", 2, function()
 		updateBoard()
 		if gang < GANG_SIZE then
 			local spot = vec(random:NextInteger(-1, 1) * GRID_X, 0, random:NextNumber(-60, 125))
-			local mob = Mobs.spawn("Thug", random:NextInteger(1, 3), spot, {
+			local mob = Mobs.spawn("Squire", random:NextInteger(1, 3), spot, {
 				onDeath = function()
 					task.wait(6)
 					gang -= 1
