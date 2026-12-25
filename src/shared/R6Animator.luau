@@ -408,6 +408,9 @@ function R6Animator:applyAction(targets, dt)
 	for limb, target in to[2] do
 		local start = from[2][limb] or target
 		local wanted, share = blend(start, target, progress), weight
+		if REACH[limb] and not action.exact and not self.firstPerson then
+			wanted.offset *= REACH[limb]
+		end
 		if action.upper then
 			-- Something held while walking: the legs keep their own stride, and the chest
 			-- turns with the aim but does not sink into a stance.
@@ -424,6 +427,38 @@ function R6Animator:applyAction(targets, dt)
 	return true
 end
 
+--[[
+	How far a limb is off its joint right now, seen from the torso. frame is where it
+	would be without that.
+]]
+function R6Animator:hanging(name, frame, torsoWorld, dt, isActing)
+	local limb = self.limbs[name]
+	local loose, scale = limb.loose, self.scale
+	local freely = if self.firstPerson then STEADY elseif isActing or self.air > 0.5 then 1 else 0.6
+	local at = torsoWorld * (loose.at * scale + frame.Position)
+	local velocity = if limb.lastAt then (at - limb.lastAt) / dt / scale else Vector3.zero
+	limb.lastAt = at
+	local jerk = velocity - (limb.lastVelocity or velocity)
+	limb.lastVelocity = velocity
+	if jerk.Magnitude < JUMP then
+		limb.hangVelocity -= jerk * loose.drag * freely
+	else
+		limb.lastVelocity = nil
+	end
+	limb.hangVelocity -= (limb.hang * HANG_SPEED * HANG_SPEED + limb.hangVelocity * 2 * HANG_DAMPING * HANG_SPEED) * dt
+	limb.hang += limb.hangVelocity * dt
+	local most = math.max(loose.far * freely, limb.farthest or 0)
+	if limb.hang.Magnitude > most then
+		limb.hang = limb.hang.Unit * most
+	end
+	limb.farthest = math.max((limb.farthest or 0) - dt * 6, 0) -- after being scattered it may be further off for a moment
+
+	local spin = (limb.angleVelocity + self.limbs.torso.angleVelocity * 0.5).Magnitude
+	local thrown = math.clamp((spin - FLING_FROM) / (FLING_FULL - FLING_FROM), 0, 1) * loose.fling * freely
+	limb.fling += (thrown - limb.fling) * math.min(dt * (if thrown > limb.fling then 40 else 11), 1)
+	return (torsoWorld:VectorToObjectSpace(limb.hang) - frame.UpVector * limb.fling) * scale
+end
+
 function R6Animator:step(dt)
 	dt = math.min(dt, 1 / 20)
 	if os.clock() < self.frozenUntil then
@@ -435,8 +470,8 @@ function R6Animator:step(dt)
 	if self.isSudden then
 		self.isSudden = false
 		for name, limb in self.limbs do
-			limb.angles, limb.offset = targets[name].angles, targets[name].offset
-			limb.angleVelocity, limb.offsetVelocity = Vector3.zero, Vector3.zero
+			limb.angles, limb.offset, limb.hang, limb.fling = targets[name].angles, targets[name].offset, Vector3.zero, 0
+			limb.angleVelocity, limb.offsetVelocity, limb.hangVelocity = Vector3.zero, Vector3.zero, Vector3.zero
 		end
 	end
 
@@ -445,7 +480,7 @@ function R6Animator:step(dt)
 	for name, limb in self.limbs do
 		local target = targets[name]
 		local speed = limb.speed * (if acting then ACTION_SPEED else 1)
-		local pull, drag = speed * speed, 2 * limb.damping * speed
+		local pull, drag = speed * speed, 2 * (if self.firstPerson then math.max(limb.damping, 0.66) else limb.damping) * speed
 		for _ = 1, steps do
 			limb.angleVelocity += ((target.angles - limb.angles) * pull - limb.angleVelocity * drag) * slice
 			limb.angles += limb.angleVelocity * slice
@@ -464,18 +499,23 @@ function R6Animator:step(dt)
 	end
 
 	local limbs, frames = self.limbs, self.frames
-	for _, name in { "torso", "head", "rightArm", "leftArm" } do
-		frames[name] = frameOf(limbs[name])
+	local torso = frameOf(limbs.torso)
+	frames.torso = torso
+	set(limbs.torso, torso)
+	local torsoWorld = self.root.CFrame * torso
+	for _, name in { "head", "rightArm", "leftArm" } do
+		local frame = frameOf(limbs[name])
+		frames[name] = frame + self:hanging(name, frame, torsoWorld, dt, acting)
 		set(limbs[name], frames[name])
 	end
-	local torso = frames.torso
 	-- Legs ignore most of the torso's twist and dip, so the feet stay planted.
 	local undo = torso.Rotation:Inverse()
 	local planted = (1 - self.air) * (1 - self.loose)
 	for _, name in { "rightLeg", "leftLeg" } do
 		local wanted = frameOf(limbs[name])
 		local free = undo * (CFrame.new(-torso.Position) * wanted)
-		set(limbs[name], wanted:Lerp(free, planted))
+		local frame = wanted:Lerp(free, planted)
+		set(limbs[name], frame + self:hanging(name, frame, torsoWorld, dt, acting) * (1 - 0.75 * planted))
 	end
 end
 
