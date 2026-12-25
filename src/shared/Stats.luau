@@ -6,6 +6,7 @@
 
 local Elements = require(script.Parent.Elements)
 local Levels = require(script.Parent.Levels)
+local Loadout = require(script.Parent.Loadout)
 
 local Stats = {}
 
@@ -14,9 +15,9 @@ Stats.MOST = 30 -- points in one stat
 Stats.ORDER = { "Vitality", "Strength", "Agility", "Focus", "Spirit" }
 Stats.ABOUT = {
 	Vitality = "+10 max health",
-	Strength = "+2% fist, +1.2% katana, +1.5% building damage",
+	Strength = "+2% fist, +1.2% katana and ring, +1.5% building damage",
 	Agility = "+0.4% speed, +1.2% katana, +0.8% bow damage",
-	Focus = "+1.4% bow damage, +0.4% critical chance",
+	Focus = "+1.4% bow, +1.2% ring damage, +0.4% critical chance",
 	Spirit = "+3 max energy, faster energy and ultimates",
 }
 
@@ -55,6 +56,7 @@ function Stats.compute(level, points, gear, grasp)
 
 		Fists = (1 + points.Strength * 0.02 + damage + bonus("fists")) * power,
 		Katana = (1 + points.Strength * 0.012 + points.Agility * 0.012 + damage + bonus("katana")) * power,
+		Rings = (1 + points.Strength * 0.012 + points.Focus * 0.012 + damage + bonus("rings")) * power,
 		Bow = (1 + points.Agility * 0.008 + points.Focus * 0.014 + damage + bonus("bow")) * power,
 		building = (1 + points.Strength * 0.015 + bonus("building")) * element.building,
 
@@ -73,7 +75,10 @@ end
 
 -- One number for how strong someone is, to compare with a floor.
 function Stats.rating(level, stats)
-	local best = math.max(stats.Fists, stats.Katana, stats.Bow)
+	local best = 0
+	for _, weapon in Loadout.ORDER do
+		best = math.max(best, stats[weapon])
+	end
 	local offense = best * stats.pace * (1 + stats.burn) * (1 + stats.critChance * (stats.critDamage - 1))
 	local survival = stats.maxHealth / Levels.health(level) * (1 + stats.defense / 100)
 	return math.floor(Levels.power(level) * 10 * offense * math.sqrt(survival) + 0.5)

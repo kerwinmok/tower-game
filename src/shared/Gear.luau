@@ -61,8 +61,10 @@ local SUBS = {
 	healthPercent = { 0.02, 0.05 },
 	fists = { 0.03, 0.06 },
 	katana = { 0.03, 0.06 },
+	rings = { 0.03, 0.06 },
+	bow = { 0.03, 0.06 },
 }
-Gear.SUB_ORDER = { "critChance", "critDamage", "cooldown", "energyRate", "charge", "building", "healthPercent", "fists", "katana" }
+Gear.SUB_ORDER = { "critChance", "critDamage", "cooldown", "energyRate", "charge", "building", "healthPercent", "fists", "katana", "rings", "bow" }
 
 -- Legendary items only.
 Gear.SPECIALS = {
@@ -75,7 +77,7 @@ Gear.SPECIALS = {
 local LABELS = {
 	energy = "energy", health = "health", defense = "defense", damage = "damage", speed = "move speed", dashCost = "dash cost",
 	critChance = "critical chance", critDamage = "critical damage", cooldown = "cooldowns", energyRate = "energy per second",
-	charge = "ultimate charge", building = "building damage", healthPercent = "health", fists = "fist damage", katana = "katana damage",
+	charge = "ultimate charge", building = "building damage", healthPercent = "health", fists = "fist damage", katana = "katana damage", rings = "ring damage", bow = "bow damage",
 }
 local WHOLE = { energy = true, health = true, defense = true }
 local LESS = { dashCost = true, cooldown = true } -- these take away
