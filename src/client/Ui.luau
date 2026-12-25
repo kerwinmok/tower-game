@@ -17,6 +17,7 @@ local Ui = {
 }
 
 local TALLEST = 900 -- the screen height everything is drawn for
+local SLANT = 30 -- degrees that the end of a slanted bar leans
 
 function Ui.label(properties, parent)
 	local text = create("TextLabel", {
@@ -62,6 +63,81 @@ function Ui.bar(properties, color, parent)
 	local fill = Ui.rounded(Ui.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = color }, back), 5)
 	create("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(190, 190, 200)) }, fill)
 	return fill
+end
+
+--[[
+	A bar whose right end is slanted. Its size has to be in pixels. show(share)
+	fills it from 0 to 1, and trail(share) sets a pale layer behind that.
+]]
+function Ui.slantedBar(properties, from, to, parent)
+	local width, height = properties.Size.X.Offset, properties.Size.Y.Offset
+	local lean = height * math.tan(math.rad(SLANT))
+	properties.BackgroundTransparency = 1
+	local holder = Ui.frame(properties, parent)
+
+	-- A hard step in a turned gradient cuts the end off at an angle. Moving the
+	-- gradient moves the cut.
+	local function layer(grow, left, right, transparency)
+		local frame = Ui.frame({ Position = UDim2.fromOffset(-grow, -grow), Size = UDim2.new(1, grow * 2, 1, grow * 2), BackgroundColor3 = Ui.WHITE }, holder)
+		local gradient = create("UIGradient", {
+			Rotation = SLANT,
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, left), ColorSequenceKeypoint.new(0.5, right), ColorSequenceKeypoint.new(1, right) }),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, transparency), NumberSequenceKeypoint.new(0.5, transparency),
+				NumberSequenceKeypoint.new(0.502, 1), NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, frame)
+		return function(share)
+			Ui.set(frame, "Visible", share > 0)
+			Ui.set(gradient, "Offset", Vector2.new((lean / 2 + (width - lean) * share) / width - 0.5, 0))
+		end
+	end
+	layer(3, Ui.DARK, Ui.DARK, 0.35)(1)
+	layer(0, rgb(52, 57, 76), rgb(38, 42, 56), 0.25)(1)
+	local bar = { holder = holder, trail = layer(0, rgb(255, 236, 190), rgb(255, 236, 190), 0.15), show = layer(0, from, to, 0) }
+	bar.trail(0)
+	bar.show(0)
+	return bar
+end
+
+-- A square standing on its corner, size pixels from tip to tip.
+function Ui.diamond(properties, size, parent)
+	local side = math.round(size / math.sqrt(2))
+	properties.AnchorPoint = Ui.CENTRE
+	properties.Position = properties.Position or UDim2.fromScale(0.5, 0.5)
+	properties.Size = UDim2.fromOffset(side, side)
+	properties.Rotation = 45
+	return Ui.rounded(Ui.frame(properties, parent), 4)
+end
+
+-- A key to press, drawn as a small key cap.
+function Ui.keyCap(properties, parent)
+	local cap = Ui.label({
+		AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(10, 20), BackgroundTransparency = 0, BackgroundColor3 = Ui.WHITE,
+		Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = Ui.DARK,
+	}, nil)
+	for name, value in properties do
+		cap[name] = value
+	end
+	create("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, cap)
+	Ui.rounded(cap, 5)
+	cap.Parent = parent
+	return cap
+end
+
+-- Darkens a corner of the screen, so what is drawn there can be read over
+-- anything. There is no edge to see, because it is clear by the line between its
+-- two other corners. side is 0 for the left and 1 for the right.
+function Ui.cornerShade(side, width, height, parent)
+	local shade = Ui.frame({
+		Name = "Shade", AnchorPoint = Vector2.new(side, 1), Position = UDim2.fromScale(side, 1), Size = UDim2.fromOffset(width, height), BackgroundColor3 = rgb(8, 9, 15), ZIndex = 0,
+	}, parent)
+	local steep = math.deg(math.atan2(width, height))
+	create("UIGradient", {
+		Rotation = if side == 0 then -steep else steep - 180,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.25, 0.55), NumberSequenceKeypoint.new(0.5, 1), NumberSequenceKeypoint.new(1, 1) }),
+	}, shade)
+	return shade
 end
 
 function Ui.list(parent, padding, properties)
