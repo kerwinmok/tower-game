@@ -213,13 +213,16 @@ local function disc(size, color, transparency, layer, parent)
 	return circle
 end
 
+local CANVAS = 320 -- pixels across a mark on the ground
+local REDRAWS = 12 -- a second
+
 local patches = Pool.new(16, function()
 	local patch = {}
 	patch.scorch = create("Part", {
 		Name = "Scorch", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1, Size = vec(1, 0.05, 1), CFrame = AWAY,
 	}, Glow.folder)
 	patch.gui = create("SurfaceGui", {
-		Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(512, 512), LightInfluence = 0, Brightness = 2, MaxDistance = 260, Enabled = false,
+		Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.one * CANVAS, LightInfluence = 0, Brightness = 2, MaxDistance = 260, Enabled = false,
 	}, patch.scorch)
 	local black = create("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, patch.gui)
 	for step = 1, 7 do
@@ -230,8 +233,8 @@ local patches = Pool.new(16, function()
 		disc(0.74 - step * 0.068, RED:Lerp(AMBER, step / 9), 0.86, step, heat)
 	end
 	patch.black, patch.heat = black, heat
-	patch.ring = create("UIStroke", { Thickness = 10, Color = AMBER }, disc(EDGE, AMBER, 1, 3, patch.gui))
-	patch.inner = create("UIStroke", { Thickness = 3, Color = ORANGE }, disc(EDGE - 0.075, ORANGE, 1, 3, patch.gui))
+	patch.ring = create("UIStroke", { Thickness = CANVAS / 50, Color = AMBER }, disc(EDGE, AMBER, 1, 3, patch.gui))
+	patch.inner = create("UIStroke", { Thickness = CANVAS / 170, Color = ORANGE }, disc(EDGE - 0.075, ORANGE, 1, 3, patch.gui))
 	local function layer(name, more)
 		local properties = table.clone(LAYERS[name])
 		properties.Enabled, properties.Shape, properties.ShapeStyle = false, Enum.ParticleEmitterShape.Cylinder, Enum.ParticleEmitterShapeStyle.Volume
@@ -241,10 +244,16 @@ local patches = Pool.new(16, function()
 		return create("ParticleEmitter", properties, patch.scorch)
 	end
 	patch.layers = {
-		{ emitter = layer("core", { Speed = NumberRange.new(2.5, 6), SpreadAngle = Vector2.new(9, 9), Lifetime = NumberRange.new(0.25, 0.5) }), rate = 0.42, size = 0.95 },
-		{ emitter = layer("body", { Speed = NumberRange.new(1, 3), SpreadAngle = Vector2.new(16, 16), Lifetime = NumberRange.new(0.35, 0.7) }), rate = 0.2, size = 1.35 },
+		{ emitter = layer("glow", { Speed = NumberRange.new(1, 3), SpreadAngle = Vector2.new(12, 12), Lifetime = NumberRange.new(0.4, 0.8) }), rate = 0.07, size = 3 },
 		{ emitter = layer("ember", { Speed = NumberRange.new(2, 7), SpreadAngle = Vector2.new(20, 20), Lifetime = NumberRange.new(0.8, 1.7) }), rate = 0.26 },
-		{ emitter = layer("smoke", { Speed = NumberRange.new(2, 4), SpreadAngle = Vector2.new(12, 12) }), rate = 0.045, size = 2.2 },
+		{ emitter = layer("smoke", { Speed = NumberRange.new(2, 4), SpreadAngle = Vector2.new(12, 12) }), rate = 0.02, size = 2.2 },
+	}
+	patch.flames = {
+		Enabled = false, seconds = { 0.45, 0.9 }, long = { 1.8, 3.8 }, wide = { 0.9, 1.6 }, count = 1, flecks = 0.3, isLoose = true,
+		position = function() -- more of them near the edge, so that it can be told where that is
+			local angle, away = math.random() * math.pi * 2, math.sqrt(math.random()) * patch.radius * 0.93
+			return patch.place.Position + vec(math.cos(angle) * away, 0, math.sin(angle) * away)
+		end,
 	}
 	patch.light = create("PointLight", { Color = AMBER, Range = 14, Brightness = 0, Enabled = false, Shadows = false }, patch.scorch)
 	return patch
@@ -258,6 +267,13 @@ local function setFire(patch, isOn)
 	for _, layer in patch.layers do
 		layer.emitter.Rate = layer.rate * patch.radius * patch.radius * Quality.now.particles * share
 		layer.emitter.Enabled = isOn
+	end
+	if isOn then
+		patch.flames.count = math.clamp(math.floor(patch.radius * 2.6 * share), 6, 23)
+		patch.flames.Enabled = true
+		Tongues.burn(patch.flames)
+	else
+		Tongues.stop(patch.flames)
 	end
 end
 
@@ -280,11 +296,12 @@ function FireFx.zone(id, ground, radius, lasts)
 	patch.scorch.CFrame, patch.gui.Enabled = patch.place, true
 	for _, layer in patch.layers do
 		if layer.size then
-			layer.emitter.Size = grown(layer.size * (0.7 + radius * 0.07))
+			local size = layer.size * (0.7 + radius * 0.07)
+			layer.emitter.Size = keys({ 0, size * 0.5 }, { 0.3, size }, { 1, size * 0.6 })
 		end
 	end
 	patch.light.Range = radius * 2.6
-	patch.light.Enabled = Quality.now.lights > 0 and count < 5
+	patch.light.Enabled = Quality.now.lights > 0 and count < 2 -- they lie close together, so one or two light it all
 	burning[id] = patch
 	count += 1
 	setFire(patch, true)
@@ -313,8 +330,15 @@ local function step()
 				continue
 			end
 		end
+		-- The mark is drawn anew whenever anything on it changes, which is too much work for
+		-- every frame. Patches take turns, so that not all of them do it in the same one.
+		local beat = math.floor((now + patch.began * 7 % 1) * REDRAWS)
+		if beat == patch.beat and shown > 0 then
+			continue
+		end
+		patch.beat = beat
 		local flicker = 0.5 + 0.5 * math.noise(now * 7, patch.began)
-		patch.ring.Thickness = 8 + 5 * flicker
+		patch.ring.Thickness = (8 + 5 * flicker) * CANVAS / 512
 		patch.ring.Color = AMBER:Lerp(YELLOW, flicker * 0.6)
 		patch.ring.Transparency, patch.inner.Transparency = 1 - shown, 1 - 0.6 * shown
 		patch.black.GroupTransparency = 1 - shown
@@ -325,6 +349,7 @@ end
 
 function FireFx.start()
 	refilledAt = os.clock()
+	Tongues.start()
 	RunService.PreRender:Connect(step)
 end
 
