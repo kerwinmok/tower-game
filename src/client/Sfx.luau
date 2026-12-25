@@ -26,6 +26,9 @@ local SOUNDS = {
 	gut = { id = 9113513576, volume = 1, speed = 1 },
 	crack = { id = 9120826936, volume = 0.9, speed = 0.8 },
 	vanish = { id = 9114156829, volume = 0.7, speed = 2.1 },
+	sheathe = { id = 9119747269, volume = 1.1, speed = 1.5 },
+	click = { id = 9125921121, volume = 1.4, speed = 1 },
+	glint = { id = 9119747269, volume = 0.5, speed = 3 },
 }
 local MOST_AT_ONCE = 4 -- of the same sound
 local SHORTEST_GAP = 0.03

@@ -20,6 +20,8 @@ local Music = {}
 
 local players = {}
 local current
+local master
+local hushes = 0 -- counts them, so an old one cannot end a newer one early
 
 local function wanted()
 	local area = Players.LocalPlayer:GetAttribute("Area") or 0
@@ -51,9 +53,26 @@ local function switchTo(name)
 	end
 end
 
+-- Silence for a moment, or music again at once with a duration of 0.
+function Music.hush(duration)
+	hushes += 1
+	local mine = hushes
+	local function fadeTo(volume, seconds)
+		TweenService:Create(master, TweenInfo.new(seconds), { Volume = volume }):Play()
+	end
+	if duration > 0 then
+		fadeTo(0, 0.12)
+	end
+	task.delay(duration, function()
+		if mine == hushes then
+			fadeTo(Settings.get("music"), 0.5)
+		end
+	end)
+end
+
 function Music.start()
 	local output = create("AudioDeviceOutput", { Name = "MusicOutput" }, SoundService)
-	local master = create("AudioFader", { Name = "MusicVolume" }, SoundService)
+	master = create("AudioFader", { Name = "MusicVolume" }, SoundService)
 	create("Wire", { SourceInstance = master, TargetInstance = output }, master)
 	for name, track in TRACKS do
 		local player = create("AudioPlayer", { Name = name, Asset = "rbxassetid://" .. track.id, Looping = true, Volume = 0 }, SoundService)
