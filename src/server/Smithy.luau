@@ -71,4 +71,19 @@ function Smithy.fuse(player, ids)
 	Broadcast.to(player, "fused", made)
 end
 
+-- rank is the one the player saw, for the same reason as level above.
+function Smithy.enchant(player, id, name, rank)
+	local data = workAt(player, "Enchant")
+	local item = data and Gear.find(data.bag, id)
+	local enchant = item and type(name) == "string" and Enchants.find(item.slot, name)
+	if not enchant or Enchants.nextRank(item, name) ~= rank then
+		return
+	end
+	if Wallet.spend(player, Enchants.price(rank, Gear.SETS[item.set].tier)) then
+		item.enchant = { name, rank }
+		changed(player, data, item)
+		Broadcast.to(player, "enchanted", item)
+	end
+end
+
 return Smithy
