@@ -1,5 +1,6 @@
--- The two ultimates. Both use the same cutting as the normal slash, on many
--- buildings at once, spread over the length of the animation.
+-- The ultimates. The katana's two use the same cutting as the normal slash, on many
+-- buildings at once, spread over the length of the animation. The rings break things
+-- the way a slam does.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -10,11 +11,13 @@ local Floors = require(ReplicatedStorage.Shared.Floors)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local Characters = require(script.Parent.Characters)
+local Collapse = require(script.Parent.Collapse)
 local Damage = require(script.Parent.Damage)
 local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Slicer = require(script.Parent.Slicer)
+local Structure = require(script.Parent.Structure)
 
 local FLAT = Vector3.new(1, 0, 1)
 
@@ -148,6 +151,50 @@ function Ultimates.WorldEnder(player, origin, direction)
 			local amount, isCrit = Damage.toMob(player, "Katana", tuning.Damage, "WorldEnder")
 			Mobs.hurt(near.mob, amount, ahead * 70, player, { heavy = true, crit = isCrit, noCharge = true, track = "Katana" })
 		end
+	end
+end
+
+-- Breaks the nearest side of a building, as seen from the middle of the crater.
+local function breakSide(player, centre, building, tuning)
+	local offset = building.cframe.Position - centre
+	local hit = mapRay(centre + Vector3.yAxis * 4, (offset * FLAT).Unit * (offset.Magnitude + 20))
+	if hit then
+		Structure.strike(hit.Instance, hit.Position, (offset * FLAT).Unit, Damage.toBuilding(player, "Rings", tuning.BuildingDamage, "RingFall"), tuning.Splash, player, "Rings")
+	end
+end
+
+function Ultimates.RingFall(player, origin, direction)
+	local tuning, isEvolved = tuningOf(player, "RingFall")
+	local area = player:GetAttribute("Area")
+	Characters.makeImmune(player, tuning.Duration)
+	Broadcast.area(area, "ultimate", player, "RingFall", isEvolved, origin, direction)
+	task.wait(tuning.ImpactAt)
+	if not isStillHere(player, area) then
+		return
+	end
+
+	local ground = mapRay(origin, -Vector3.yAxis * 60)
+	local centre = if ground then ground.Position else origin - Vector3.yAxis * 4.5
+	Collapse.shockwave(centre, tuning.Radius, tuning.PushSpeed)
+	for _, near in Mobs.near(centre, tuning.Radius) do
+		local away = (near.mob.root.Position - centre) * FLAT
+		away = if away.Magnitude > 0.5 then away.Unit else direction * FLAT
+		local share = 1 - 0.4 * math.max(near.distance, 0) / tuning.Radius
+		local amount, isCrit = Damage.toMob(player, "Rings", tuning.Damage * share, "RingFall")
+		Mobs.hurt(near.mob, amount, away * 62 + Vector3.yAxis * 38, player, { heavy = true, crit = isCrit, noCharge = true, track = "Rings" })
+	end
+	local targets = byDistance(centre, function(building, offset)
+		return offset.Magnitude < tuning.Radius + building.size.X / 3
+	end)
+	for index = 1, math.min(#targets, tuning.MaxBuildings) do
+		local building = targets[index].building
+		if building.floors <= tuning.Topples then
+			local away = (building.cframe.Position - centre) * FLAT
+			Safe.call("Ring Fall", Structure.topple, building, if away.Magnitude > 0.5 then away else direction, 34, player)
+		else
+			Safe.call("Ring Fall", breakSide, player, centre, building, tuning)
+		end
+		task.wait()
 	end
 end
 

@@ -80,6 +80,25 @@ return {
 		Evolved = { HalfAngle = 65, MaxBuildings = 12 },
 	},
 
+	RingFall = {
+		LeapAt = 0.85, -- the rings have left the arms and are circling
+		Lift = 28,
+		StillAt = 1.85, -- the rings hang below in a column, and everything holds its breath
+		DiveAt = 2.45,
+		ImpactAt = 2.62,
+		ReturnAt = 3.3, -- the rings come back, one by one
+		ReturnEvery = 0.09,
+		Duration = 4.6,
+		Radius = 46,
+		Damage = 30,
+		BuildingDamage = 50,
+		Topples = 4, -- floors: buildings no taller than this are thrown over whole
+		Splash = 12, -- studs of wall that go with each building's nearest side
+		MaxBuildings = 5,
+		PushSpeed = 170,
+		Evolved = { Radius = 62, MaxBuildings = 8, Topples = 6 },
+	},
+
 	View = {
 		FieldOfView = 75,
 		RunFieldOfView = 100,

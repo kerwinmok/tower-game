@@ -129,9 +129,16 @@ Abilities.define("Slash", {
 			task.delay(impactAt, Mobs.hurt, mob, amount, direction * FLAT * swing.knock, player, { heavy = swing.isLast, crit = isCrit, track = "Katana" })
 			Vitals.gain(player, HIT_ENERGY)
 		end
+		if #targets > 0 then
+			Chain.add(player)
+		end
 
 		-- What the blade cuts clean through depends on Severing Slash.
 		local mostFloors = Catalog.cutsFloors(owned)
+		local mayCut = os.clock() > (record.cutsAt or 0)
+		local function cut()
+			record.cutsAt = os.clock() + Weapons.Katana.cutEvery / stats.pace * 0.9
+		end
 		local hit = findStructure(origin, direction * (Config.Slash.Range + 5))
 		if hit then
 			report.point = hit.Position
@@ -140,6 +147,7 @@ Abilities.define("Slash", {
 			local body = Collapse.bodyOf(hit.Instance)
 			if building and building.floors <= mostFloors and mayCut then
 				if Slicer.canCut(building) then
+					cut()
 					report.cut = Slicer.cutBuilding(building, hit.Position, normal, Config.Slash.ReleaseAt, player)
 				end
 			elseif body then
@@ -149,16 +157,9 @@ Abilities.define("Slash", {
 				elseif not body.busy then
 					task.delay(impactAt, function()
 						if body.root.Parent then
-		if #targets > 0 then
-			Chain.add(player)
-		end
 							Collapse.push(body, (direction + Vector3.yAxis * 0.35).Unit * Config.Slash.RubblePush)
 						end
 					end)
-		local mayCut = os.clock() > (record.cutsAt or 0)
-		local function cut()
-			record.cutsAt = os.clock() + Weapons.Katana.cutEvery / stats.pace * 0.9
-		end
 				end
 			else
 				local cutsWalls = Catalog.rank(owned, "Severing") > 0
@@ -167,7 +168,6 @@ Abilities.define("Slash", {
 					local splash = if cutsWalls then Config.Slash.WallSplash else nil
 					task.delay(impactAt, function()
 						if hit.Instance.Parent then
-					cut()
 							Structure.strike(hit.Instance, hit.Position, direction, Damage.toBuilding(player, "Katana", move), splash, player, "Katana")
 						end
 					end)
@@ -182,6 +182,8 @@ Abilities.define("Slam", {
 	run = function(use)
 		use.record.leaptAt, use.record.leapFrom = os.clock(), use.root.Position.Y
 		use.record.rose = false
+		Chain.spend(use)
+		use.record.slamPower = use.power
 		Characters.makeImmune(use.player, 1)
 		Guard.expect(use.player, Config.Slam.LeapHeight * 2.5)
 		Broadcast.at(use.root.Position, "leap", use.player, use.root.Position)
@@ -201,8 +203,6 @@ local function shockwave(use, position, radius, damage)
 	Collapse.shockwave(position, radius, Config.Slam.PushSpeed)
 	Blast(player, position, radius, { damage = damage, falloff = 0.5, push = 40, lift = 30, skill = "Slam", track = "Fist" })
 	Structure.strike(use.root, position + Vector3.yAxis * 2, Vector3.yAxis, Damage.toBuilding(player, "Fists", damage, "Slam"), radius * 0.45, player, "Fist")
-		Chain.spend(use)
-		use.record.slamPower = use.power
 end
 
 Abilities.define("SlamLand", {
@@ -218,6 +218,7 @@ Abilities.define("SlamLand", {
 		local player = use.player
 		local position = use.root.Position - Vector3.yAxis * 3
 		local radius = Catalog.slamRadius(Progression.owned(player))
+		local damage = Config.Slam.Damage * (use.record.slamPower or 1)
 		Broadcast.at(position, "slam", player, position, radius)
 		shockwave(use, position, radius, damage)
 		if Progression.isEvolved(player, "Slam") then
@@ -237,7 +238,6 @@ Abilities.define("Dash", {
 		local name = Dashes.idOf(data.dash, data.element)
 		local dash = Dashes.of(name, Progression.isEvolved(use.player, name))
 		local direction = use.args[1]
-		local damage = Config.Slam.Damage * (use.record.slamPower or 1)
 		if use.args[2] ~= name or not Hits.isVector(direction) or (direction * FLAT).Magnitude < 0.5 then
 			return "bad"
 		end
@@ -303,7 +303,7 @@ Abilities.define("Dash", {
 	end,
 })
 
-for name in { ThousandCuts = true, WorldEnder = true } do
+for name in { ThousandCuts = true, WorldEnder = true, RingFall = true } do
 	Abilities.define(name, {
 		aims = true,
 		prepare = function(use)
