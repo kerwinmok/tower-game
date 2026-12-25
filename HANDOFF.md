@@ -1,6 +1,6 @@
 # The Spire: handoff notes
 
-Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the Bastion, the new lobby. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
+Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the new look (light, fire, looser bodies, new ultimates). The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
 **Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" below first: it replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
@@ -8,7 +8,7 @@ Written on 24 December 2026, at the end of Phase 4, and last updated on 25 Decem
 
 A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
 
-- `src/` is the real source: 173 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 178 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -99,10 +99,41 @@ Tested in Studio with no errors of its own: every shop by walking up and pressin
 
 Not tested: how others see it, phones, controllers, and the sounds by ear.
 
+### The new look
+Later still on 25 December the user asked for a better first-person hand, textures and roughness on the map, better lighting with haze, bloom and sun rays, a new fire, looser R6 animations ("arms and legs can detach"), and ultimates filmed like a reel they sent: the camera work and the movement of the body, not its effects.
+
+- **First-person arms** are plain blocks of even width with a solid fist: no fingers, and not skinny. The user rejected the thin ones. Still about 5% of the screen.
+- **Surfaces:** `server/Weathering.luau` wears down the map as it is built, with built-in materials only: slabs of another material, stains, cracks and puddles, and a slightly different shade for each block. All of it is trim that blocks nothing.
+- **Light:** `client/Mood.luau` holds the haze, bloom, sun rays and colours of each area, `client/Air.luau` the specks and thin mist around the camera and the clouds over the city.
+- **Fire:** see "The chosen effects" below. Flames shrink close to the camera, so they never hide the view.
+- **Loose limbs:** in `shared/R6Animator.luau` the limbs hang on springs and drift off their joints on fast moves (`LOOSE`, `REACH`, `scatter`). A pose with `exact = true` stays put; the bow needs that.
+- **Ultimates:** every shot list is new, with wide lenses, camera whips and a slight handheld shake. `client/Smear.luau` wipes the screen with paint strokes just before a cut (a shot with `smear`), and `ImpactFrames.stamp` turns one frame into two tones. In Thousand Cuts the sword now falls from the sky into the hand, the camera flies through the cuts, and the player faces the target at the end. Both wipes are skipped with Reduced Motion or with flashes off.
+- `View.luau` hides the body at once when a shot ends in first person. The default camera scripts faded it slowly, so the screen filled with the inside of the helmet.
+
+Tested in Studio with no console errors from the game: all four ultimates in the city or on a floor, the first two in both places; a fight with fire on Floor 3; running, jumping and punching from the side; the rings and the longsword in first person. 60 fps in the Bastion, on the way into the city and on all three floors. Both katana ultimates back to back in the city: 59.7 fps, with one frame of 83 ms and one of 36 ms. The same on Floor 3: nothing over 37 ms.
+
+Not tested: how others see any of it, phones, controllers, and Reduced Motion with the new shots.
+
+### The chosen effects
+
+The user picked one numbered idea from each sheet in `drafts/effects_*.jpg` (only on this PC): **fire 2, light 4, rock 2**. All attacks, hits, dashes, arrows, rings and the shrines in the lobby are drawn that way.
+
+- **Fire 2, a flat cartoon flame:** `client/Tongues.luau` draws solid red, orange and pale yellow with hard edges, tips that hook over like claws, and loose slivers (`Tongues.fleck`). No smoke except on burning ground. The strips are turned to the camera by hand (`Tongues.facing`), because `FaceCamera` cuts their ends off at an angle.
+- **Light 4, a spear with rings:** `client/LightFx.luau` has a barbed white-gold spear, thin halo rings around its path and fine speed lines.
+- **Rock 2, a boulder with a tail of dust:** `RockFx.boulder` flies, `RockFx.heave` pushes stones up out of the ground. Fault Line is now a boulder that tears along the ground at 115 studs a second (it was 170).
+- **Colours:** `Elements.luau` now keeps what an element glows in (`glow`, `neon`, `pale`) apart from its armor trim (`trim`, `second`) and its colour on screen (`color`). Light attacks are gold, while its trim and icons stay ice blue.
+- **Close to the eyes** flames, stones and sparks get smaller, and hits that land together flash once.
+- **What was slow:** burning ground redrew its mark in every frame, and arrows that landed together lit one spot up to 15 times. Marks are now redrawn 12 times a second, and `Glow.flash` skips a light that overlaps a new one. The worst frame of Fire's volley went from 56 ms to 19 ms.
+- **The board in the training yard** counts burn damage now.
+- **Measured on floors 2 and 3** with all elements, fists and bow: 60 fps, worst frame 39 ms.
+- **Not tested:** other players' view, phones, controllers and how it sounds.
+
+**Next:** the floors.
+
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
 - `client/Actor.luau` is the stunt double that acts out an ultimate while the real body stands still, hidden.
-- `client/Ultimate.luau` holds both shot lists and the choreography. Times come from `Config`, which the server shares.
+- `client/Ultimate.luau` holds the shot lists and the choreography. Times come from `Config`, which the server shares.
 - Poses can choose an easing (`snap`, `settle`, `hold`, `rush`), leave the ground (`loose`) and move the whole double (`travel`).
 - Holding the ultimate's key again skips to the normal camera. With cutscenes off, first person shows only the arms.
 - Small touches: the slam camera (third person), a side-on nudge on heavy punches, an uppercut that leaves the ground, and a slow turn around a beaten boss.
@@ -261,7 +292,9 @@ No other packages are needed.
 | Elements | `shared/Elements.luau`, `server/Elemental.luau`, `client/ElementFx.luau` |
 | Weapons and elements together | `shared/Loadout.luau`, `server/Loadouts.luau`, `client/Arsenal.luau` |
 | Bow | `shared/Quiver.luau`, `server/Bow.luau`, `server/Arrows.luau`, `client/Bow.luau`, `client/BowRig.luau` |
-| Fire | `client/FireFx.luau`, `server/BurnZones.luau` |
+| Fire | `client/FireFx.luau`, `client/Tongues.luau`, `server/BurnZones.luau` |
+| Haze, sun rays, dust in the air | `client/Mood.luau`, `client/Air.luau` |
+| Worn surfaces on the map | `server/Weathering.luau` |
 | Rock | `client/RockFx.luau`, `client/StoneCoat.luau` |
 | Stances | `shared/Loadout.luau`, `server/Forms.luau`, `client/Blade.luau`, `client/Longsword.luau`, `client/Slash.luau` |
 | First-person arms | `client/ViewModel.luau` |
