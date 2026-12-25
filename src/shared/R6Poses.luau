@@ -25,6 +25,7 @@
 
 local Config = require(script.Parent.Config)
 local Elements = require(script.Parent.Elements)
+local Rings = require(script.Parent.Weapons).Rings
 
 local function a(pitch, yaw, roll, x, y, z)
 	return { angles = Vector3.new(pitch, yaw, roll), offset = Vector3.new(x or 0, y or 0, z or 0) }
@@ -66,6 +67,30 @@ R6Poses.stances = {
 		head = a(2, -8, 0),
 		rightArm = a(52, 20, 0, -0.15, 0, -0.2),
 		leftArm = a(58, -42, 0, 0.25, 0, -0.3),
+	},
+	Rings = { -- side on, the front palm open and the other hand low
+		torso = a(-4, -30, 0, 0, -0.24, 0),
+		head = a(2, 26, 0),
+		rightArm = a(54, 14, 6, -0.05, 0, -0.05),
+		leftArm = a(82, 2, 0, 0.1, 0.05, -0.35),
+	},
+	Shield = { -- an enemy behind the shield on its left arm
+		torso = a(-6, 12, 0, 0, -0.14, 0),
+		head = a(2, -10, 0),
+		rightArm = a(34, 10, 6, 0, 0, 0.1),
+		leftArm = a(84, -26, 0, 0.2, -0.05, -0.1),
+	},
+	Rifle = { -- an enemy with its rifle ready, pointed at the ground ahead
+		torso = a(-4, -22, 0, 0, -0.08, 0),
+		head = a(2, 20, 0),
+		rightArm = a(50, 26, 0, -0.05, 0, -0.1),
+		leftArm = a(62, -20, 0, 0.3, 0, -0.35),
+	},
+	Bow = { -- the bow low in the left hand, the other ready at the string
+		torso = a(-4, -26, 0, 0, -0.1, 0),
+		head = a(2, 22, 0),
+		rightArm = a(44, 34, 0, -0.1, 0, -0.2),
+		leftArm = a(58, 14, 0, 0.05, 0, -0.3),
 	},
 }
 
@@ -136,6 +161,7 @@ R6Poses.actions = {
 		{ 0.46, { torso = a(-8, 0, 0, 0, -0.3, 0), head = a(4, 0, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, rightLeg = s(-16), leftLeg = s(16) }, ease = "settle" },
 	},
 	Charge = {
+		upper = true, -- only holds the upper body: walking goes on underneath
 		{ 0.16, { torso = a(-12, -62, 0, 0, -0.5, 0.28), head = a(4, 52, 0), rightArm = a(66, -66, 0, 0.1, 0.05, 0.45), leftArm = a(86, 42, 0, 0, 0, -0.4), leftLeg = s(30), rightLeg = s(-28) }, ease = "snap" },
 		{ 6, { torso = a(-14, -68, 0, 0, -0.56, 0.34), head = a(4, 58, 0), rightArm = a(70, -74, 0, 0.1, 0.05, 0.52), leftArm = a(86, 44, 0, 0, 0, -0.4), leftLeg = s(30), rightLeg = s(-28) } },
 	},
@@ -144,6 +170,181 @@ R6Poses.actions = {
 		{ 0.17, { torso = a(-22, 84, 0, 0, -0.5, -1.05), head = a(8, -66, 0), rightArm = a(88, -56, 0, 0, 0.08, -0.95), leftArm = a(-4, 30, -32, 0, 0, 0.5), leftLeg = s(46), rightLeg = s(-46) }, ease = "settle" },
 		{ 0.3, { torso = a(-24, 92, 4, 0, -0.55, -0.95), head = a(8, -72, 0), rightArm = a(66, -20, 0, 0, 0, -0.6), leftArm = a(-14, 30, -34, 0, 0, 0.45), leftLeg = s(44), rightLeg = s(-44) } },
 		{ 0.5, { torso = a(-8, 18, 0, 0, -0.25, -0.1), head = a(3, -14, 0), rightArm = GUARD_RIGHT, leftArm = GUARD_LEFT, leftLeg = s(18), rightLeg = s(-18) }, ease = "settle" },
+	},
+
+	-- The rings. Open hands and long, low stances: the rings do the hitting, and the
+	-- body steers them. Each shot is loaded, let go, and then felt: it throws the arm up
+	-- and the shoulders back.
+	RingPalm = {
+		{ 0.08, { torso = a(2, 40, 0, 0, -0.5, 0.45), head = a(0, -32, 0), leftArm = a(72, 64, 0, 0, 0, 0.6), rightArm = a(50, 10, 14, 0, 0, -0.1), leftLeg = s(20), rightLeg = s(-34) }, ease = "settle" },
+		{ 0.135, { torso = a(-18, -64, 0, 0, -0.7, -0.95), head = a(7, 54, 0), leftArm = a(94, 58, 0, 0, 0.08, -1.15), rightArm = a(24, -30, 38, 0, 0, 0.35), leftLeg = s(52), rightLeg = s(-50) }, ease = "snap" },
+		{ 0.205, { torso = a(8, -34, -5, 0, -0.5, 0.25), head = a(-4, 28, 0), leftArm = a(130, 34, 0, 0, 0.18, -0.2), rightArm = a(20, -30, 46, 0, 0, 0.3), leftLeg = s(40), rightLeg = s(-54) }, ease = "snap" },
+		{ 0.34, { torso = a(3, -36, -3, 0, -0.5, 0.1), head = a(-1, 30, 0), leftArm = a(112, 30, 0, 0, 0.12, -0.25), rightArm = a(30, -14, 34, 0, 0, 0.2), leftLeg = s(38), rightLeg = s(-46) }, ease = "settle" },
+		{ 0.51, { torso = a(-5, -28, 0, 0, -0.26, 0), head = a(2, 24, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), leftLeg = s(20), rightLeg = s(-20) }, ease = "settle" },
+	},
+	RingCross = {
+		{ 0.08, { torso = a(0, -66, 0, 0, -0.55, 0.45), head = a(0, 56, 0), rightArm = a(66, -56, 0, 0, 0, 0.65), leftArm = a(84, 30, 0, 0, 0, -0.35), leftLeg = s(34), rightLeg = s(-36) }, ease = "settle" },
+		{ 0.135, { torso = a(-20, 64, 0, 0, -0.75, -1.05), head = a(7, -54, 0), rightArm = a(95, -58, 0, 0, 0.08, -1.2), leftArm = a(16, 20, -46, 0, 0, 0.4), leftLeg = s(56), rightLeg = s(-54) }, ease = "snap" },
+		{ 0.21, { torso = a(8, 34, 5, 0, -0.5, 0.25), head = a(-4, -28, 0), rightArm = a(134, -32, 0, 0, 0.18, -0.2), leftArm = a(10, 20, -54, 0, 0, 0.35), leftLeg = s(42), rightLeg = s(-58) }, ease = "snap" },
+		{ 0.35, { torso = a(3, 34, 3, 0, -0.5, 0.1), head = a(-1, -28, 0), rightArm = a(114, -30, 0, 0, 0.12, -0.25), leftArm = a(30, 14, -38, 0, 0, 0.2), leftLeg = s(40), rightLeg = s(-50) }, ease = "settle" },
+		{ 0.55, { torso = a(-5, -28, 0, 0, -0.26, 0), head = a(2, 24, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), leftLeg = s(20), rightLeg = s(-20) }, ease = "settle" },
+	},
+	-- The right hand cracks all six across, low to the ground, and the body follows it round.
+	RingWhip = {
+		arms = "RingWhipArms",
+		{ 0.08, { torso = a(-12, -84, 8, 0, -0.75, 0.1), head = a(4, 70, 0), rightArm = a(92, 96, 0, -0.1, 0.05, -0.1), leftArm = a(40, 10, -58), leftLeg = s(50), rightLeg = s(-40) }, ease = "snap" },
+		{ 0.2, { torso = a(-14, 20, -6, 0, -0.95, -0.4), head = a(4, -14, 0), rightArm = a(96, 10, 0, 0, 0.1, -0.8), leftArm = a(22, 0, -80), leftLeg = s(58), rightLeg = s(-52) }, ease = "rush" },
+		{ 0.349, { torso = a(-10, 88, -12, 0, -0.95, -0.25), head = a(4, -70, 4), rightArm = a(98, -72, 0, 0, 0.12, -0.55), leftArm = a(10, 0, -96, 0, 0.1, 0), leftLeg = s(58), rightLeg = s(-52) }, ease = "snap" },
+		{ 0.516, { torso = a(-8, 98, -12, 0, -0.9, -0.2), head = a(4, -72, 4), rightArm = a(94, -86, 0, 0, 0.1, -0.4), leftArm = a(6, 0, -90, 0, 0.1, 0), leftLeg = s(56), rightLeg = s(-50) } },
+		{ 0.72, { torso = a(-6, 24, 0, 0, -0.4, 0), head = a(2, -20, 0), rightArm = a(66, 0, 6), leftArm = a(60, 6, -20), leftLeg = s(28), rightLeg = s(-26) }, ease = "settle" },
+	},
+	RingWhipArms = {
+		{ 0.08, { torso = a(-4, -26, 0), rightArm = a(84, 74, 0, -0.1, 0, -0.1), leftArm = a(50, 0, -20) }, ease = "snap" },
+		{ 0.2, { torso = a(-8, 0, 0, 0, 0, -0.3), rightArm = a(94, 24, 0, 0, 0.05, -0.75), leftArm = a(34, 0, -26) }, ease = "rush" },
+		{ 0.349, { torso = a(-6, 26, 0), rightArm = a(96, -42, 0, 0, 0.05, -0.5), leftArm = a(30, 0, -26) }, ease = "snap" },
+		{ 0.72, { torso = a(-4, 0, 0), rightArm = a(60, 10, 0), leftArm = a(76, -6, 0) }, ease = "settle" },
+	},
+	-- Off the ground and all the way round, arms wide, with the rings circling.
+	RingWheel = {
+		arms = "RingWheelArms",
+		spin = Vector3.new(0, -360, 0), spinEnds = 0.509, spinLimbs = { "torso" },
+		{ 0.068, { torso = a(-22, 40, 0, 0, -0.9, 0), head = a(10, -30, 0), rightArm = a(70, 62, 0), leftArm = a(70, -62, 0), leftLeg = s(40), rightLeg = s(-36) }, ease = "settle" },
+		{ 0.19, { torso = a(-6, -100, 14, 0, 1.1, 0), head = a(0, 60, 0), rightArm = a(8, 0, 94, 0, 0.1, 0), leftArm = a(8, 0, -94, 0, 0.1, 0), rightLeg = a(-34, 0, 10), leftLeg = a(66, 0, -4, 0, 0.7, -0.1) }, ease = "snap", loose = 1 },
+		{ 0.35, { torso = a(-6, -230, 14, 0, 1.2, 0), head = a(0, 50, 0), rightArm = a(4, 0, 98, 0, 0.1, 0), leftArm = a(4, 0, -98, 0, 0.1, 0), rightLeg = a(-40, 0, 10), leftLeg = a(70, 0, -4, 0, 0.7, -0.1) }, loose = 1 },
+		{ 0.508, { torso = a(-18, -360, 0, 0, -0.5, 0), head = a(8, 0, 0), rightArm = a(20, 0, 70), leftArm = a(20, 0, -70), rightLeg = a(-26, 0, 8), leftLeg = a(30, 0, 0) }, loose = 1 },
+		{ 0.509, { torso = a(-18, 0, 0, 0, -0.8, 0), head = a(8, 0, 0), rightArm = a(20, 0, 70), leftArm = a(20, 0, -70), rightLeg = s(-40), leftLeg = s(42) } },
+		{ 0.74, { torso = a(-5, -26, 0, 0, -0.28, 0), head = a(2, 22, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), rightLeg = s(-22), leftLeg = s(22) }, ease = "settle" },
+	},
+	RingWheelArms = {
+		{ 0.068, { torso = a(-4, 0, 0), rightArm = a(82, 50, 0, 0, 0, -0.2), leftArm = a(82, -50, 0, 0, 0, -0.2) }, ease = "settle" },
+		{ 0.19, { torso = a(4, 0, 0), rightArm = a(74, -34, 0, 0.1, 0, -0.3), leftArm = a(74, 34, 0, -0.1, 0, -0.3) }, ease = "snap" },
+		{ 0.403, { torso = a(4, 0, 0), rightArm = a(70, -42, 0, 0.1, 0, -0.2), leftArm = a(70, 42, 0, -0.1, 0, -0.2) } },
+		{ 0.74, { torso = a(-4, 0, 0), rightArm = a(58, 14, 0), leftArm = a(78, -8, 0) }, ease = "settle" },
+	},
+	-- Both palms, thrown from the hip through the whole body.
+	RingBreaker = {
+		{ 0.18, { torso = a(-6, -88, 0, 0, -1.2, 0.65), head = a(2, 74, 0), rightArm = a(46, -44, 0, 0, 0, 0.65), leftArm = a(60, 66, 0, 0, 0, 0.35), leftLeg = s(42), rightLeg = s(-62) }, ease = "settle" },
+		{ 0.255, { torso = a(-32, 4, 0, 0, -1.05, -1.45), head = a(20, -2, 0), rightArm = a(114, 10, 0, 0, 0.1, -1.1), leftArm = a(114, -10, 0, 0, 0.1, -1.1), leftLeg = s(66), rightLeg = s(-62) }, ease = "snap" },
+		{ 0.35, { torso = a(18, 6, 0, 0, -0.65, 0.7), head = a(-12, 0, 0), rightArm = a(150, 12, 10, 0, 0.24, -0.15), leftArm = a(150, -12, -10, 0, 0.24, -0.15), leftLeg = s(34), rightLeg = s(-70) }, ease = "snap" }, -- blown back off its feet, almost
+		{ 0.62, { torso = a(8, 2, 0, 0, -0.75, 0.5), head = a(-6, 0, 0), rightArm = a(124, 16, 6, 0, 0.15, -0.2), leftArm = a(124, -16, -6, 0, 0.15, -0.2), leftLeg = s(40), rightLeg = s(-64) }, ease = "settle" },
+		{ 0.8, { torso = a(-4, -4, 0, 0, -0.65, 0.2), head = a(2, 4, 0), rightArm = a(96, 16, 4, 0, 0.08, -0.2), leftArm = a(100, -14, -4, 0, 0.08, -0.2), leftLeg = s(40), rightLeg = s(-50) } },
+		{ 1.06, { torso = a(-5, -28, 0, 0, -0.26, 0), head = a(2, 24, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), leftLeg = s(22), rightLeg = s(-22) }, ease = "settle" },
+	},
+	-- Holding all six on one arm: a horse stance, the fist at the hip, the other hand on it.
+	RingGather = {
+		arms = "RingGatherArms", upper = true,
+		{ 0.16, { torso = a(-10, -74, 0, 0, -0.85, 0.3), head = a(2, 64, 0), rightArm = a(48, -34, 0, 0.05, 0, 0.5), leftArm = a(58, -42, 0, 0.35, 0, -0.1), leftLeg = s(48), rightLeg = s(-44) }, ease = "snap" },
+		{ 0.42, { torso = a(-14, -86, 0, 0, -1.1, 0.36), head = a(2, 74, 0), rightArm = a(52, -40, 0, 0.05, 0, 0.62), leftArm = a(62, -46, 0, 0.35, 0, -0.05), leftLeg = s(54), rightLeg = s(-50) }, ease = "settle" },
+		{ 6, { torso = a(-15, -88, 0, 0, -1.14, 0.38), head = a(2, 76, 0), rightArm = a(54, -42, 0, 0.05, 0, 0.66), leftArm = a(62, -46, 0, 0.35, 0, -0.05), leftLeg = s(55), rightLeg = s(-51) } },
+	},
+	RingGatherArms = {
+		upper = true,
+		{ 0.16, { torso = a(-6, -20, 0, 0, 0, 0.2), rightArm = a(62, 0, 0, 0.1, 0.05, 0.3), leftArm = a(80, -44, 0, 0.3, 0, -0.1) }, ease = "snap" },
+		{ 0.5, { torso = a(-6, -26, 0, 0, 0, 0.26), rightArm = a(66, 0, 0, 0.1, 0.05, 0.42), leftArm = a(82, -48, 0, 0.3, 0, -0.05) }, ease = "settle" },
+		{ 6, { torso = a(-6, -26, 0, 0, 0, 0.28), rightArm = a(67, 0, 0, 0.1, 0.05, 0.46), leftArm = a(82, -48, 0, 0.3, 0, -0.05) } },
+	},
+	RingSixfold = {
+		{ 0.115, { torso = a(-28, 84, 0, 0, -1.05, -1.55), head = a(12, -70, 0), rightArm = a(98, -76, 0, 0, 0.14, -1.4), leftArm = a(-6, 20, -46, 0, 0, 0.45), leftLeg = s(68), rightLeg = s(-64) }, ease = "snap" },
+		{ 0.22, { torso = a(24, 40, 10, 0, -0.6, 0.85), head = a(-14, -30, 0), rightArm = a(168, -30, 0, 0, 0.34, 0), leftArm = a(-30, 20, -76, 0, 0, 0.4), leftLeg = s(30), rightLeg = s(-74) }, ease = "snap" }, -- it throws the arm over their head
+		{ 0.52, { torso = a(14, 44, 7, 0, -0.8, 0.65), head = a(-8, -34, 0), rightArm = a(146, -34, 0, 0, 0.24, -0.1), leftArm = a(-20, 20, -66, 0, 0, 0.4), leftLeg = s(38), rightLeg = s(-68) }, ease = "settle" },
+		{ 0.8, { torso = a(-2, 26, 2, 0, -0.7, 0.25), head = a(0, -20, 0), rightArm = a(104, -18, 0, 0, 0.1, -0.2), leftArm = a(24, 14, -40, 0, 0, 0.2), leftLeg = s(40), rightLeg = s(-52) } },
+		{ 1.1, { torso = a(-5, -28, 0, 0, -0.26, 0), head = a(2, 24, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), leftLeg = s(22), rightLeg = s(-22) }, ease = "settle" },
+	},
+	-- Thrown open, then both hands held out like the mouth of a gun. Each shot rocks them.
+	RingVolley = {
+		{ 0.07, { torso = a(8, -10, 0, 0, 0.1, 0.2), head = a(-4, 8, 0), rightArm = a(60, -60, 0, 0, 0, 0.2), leftArm = a(60, 60, 0, 0, 0, 0.2), leftLeg = s(12), rightLeg = s(-14) }, ease = "settle" },
+		{ 0.21, { torso = a(-18, -14, 0, 0, -0.75, -0.8), head = a(8, 12, 0), rightArm = a(100, 30, 0, 0, 0.1, -0.85), leftArm = a(96, -8, 0, 0.05, 0.1, -0.95), leftLeg = s(52), rightLeg = s(-50) }, ease = "snap" },
+	},
+	RingVolleyLong = {},
+	-- Both arms crossed over the chest, then flung wide as the rings break loose.
+	RingOrbit = {
+		arms = "RingOrbitArms",
+		{ 0.13, { torso = a(-26, 0, 0, 0, -0.8, 0), head = a(-14, 0, 0), rightArm = a(98, 70, 0, -0.2, 0.05, -0.2), leftArm = a(90, -70, 0, 0.2, -0.05, -0.1), leftLeg = s(34), rightLeg = s(-34) }, ease = "snap" },
+		{ 0.23, { torso = a(18, 0, 0, 0, 0.35, 0.1), head = a(16, 0, 0), rightArm = a(-14, 0, 78, 0, 0.1, 0), leftArm = a(-14, 0, -78, 0, 0.1, 0), leftLeg = a(10, 0, -6), rightLeg = a(-14, 0, 6) }, ease = "snap", loose = 1 },
+		{ 0.36, { torso = a(14, 0, 0, 0, 0.1, 0.05), head = a(12, 0, 0), rightArm = a(-10, 0, 66, 0, 0.1, 0), leftArm = a(-10, 0, -66, 0, 0.1, 0), leftLeg = s(12), rightLeg = s(-14) }, ease = "settle" },
+		{ 0.5, { torso = a(-4, -28, 0, 0, -0.24, 0), head = a(2, 24, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), leftLeg = s(18), rightLeg = s(-18) }, ease = "settle" },
+	},
+	RingOrbitArms = {
+		{ 0.13, { torso = a(-6, 0, 0), rightArm = a(92, 58, 0, -0.1, 0, -0.2), leftArm = a(86, -58, 0, 0.1, 0, -0.1) }, ease = "snap" },
+		{ 0.23, { torso = a(6, 0, 0), rightArm = a(66, -46, 0, 0.1, 0, 0), leftArm = a(66, 46, 0, -0.1, 0, 0) }, ease = "snap" },
+		{ 0.5, { torso = a(-4, 0, 0), rightArm = a(58, 14, 0), leftArm = a(78, -8, 0) }, ease = "settle" },
+	},
+	-- Feet together on the rings, then away.
+	RingStep = {
+		{ 0.07, { torso = a(-26, 0, 0, 0, -0.5, 0), head = a(18, 0, 0), rightArm = a(20, 0, 50), leftArm = a(20, 0, -50), rightLeg = a(70, 0, 0, 0, 0.9, -0.2), leftLeg = a(62, 0, 0, 0, 0.8, -0.2) }, ease = "snap", loose = 1 },
+		{ 0.16, { torso = a(8, 30, 0, 0, 0.3, 0), head = a(4, -20, 0), rightArm = a(-30, 0, 30), leftArm = a(150, -10, 0, 0, 0.2, -0.1), rightLeg = a(-30, 0, 0), leftLeg = a(46, 0, 0, 0, 0.5, 0) }, ease = "snap", loose = 1 },
+		{ 0.36, { torso = a(-6, 10, 0, 0, 0.1, 0), head = a(4, -8, 0), rightArm = a(16, 0, 56), leftArm = a(40, 0, -50), rightLeg = a(20, 0, 0, 0, 0.3, 0), leftLeg = a(-16, 0, 0) }, loose = 1 },
+	},
+
+	-- The bow. Side on, the left arm out and the right hand pulled back to the cheek. The
+	-- second frame of BowDraw is a full draw, and comes at Weapons.Bow.drawTime.
+	BowDraw = {
+		upper = true,
+		{ 0.1, { torso = a(-3, -48, 0, 0, -0.12, -0.05), head = a(1, 43, 0), leftArm = a(90, 48, 0, 0, 0.05, -0.5), rightArm = a(88, 60, 0, 0, 0.06, -0.75), leftLeg = s(24), rightLeg = s(-22) }, ease = "settle" },
+		{ 0.72, { torso = a(-1, -70, 0, 0, -0.2, 0.08), head = a(1, 63, 0), leftArm = a(92, 70, 0, 0, 0.08, -0.62), rightArm = a(91, 88, 0, 0.1, 0.16, 0.3), leftLeg = s(32), rightLeg = s(-30) } },
+		{ 30, { torso = a(-1, -71, 0, 0, -0.21, 0.09), head = a(1, 64, 0), leftArm = a(92, 71, 0, 0, 0.08, -0.62), rightArm = a(91, 88, 0, 0.1, 0.16, 0.32), leftLeg = s(32), rightLeg = s(-30) } },
+	},
+	BowRelease = {
+		upper = true,
+		{ 0.05, { torso = a(6, -82, 0, 0, -0.16, 0.2), head = a(-3, 74, 0), leftArm = a(98, 84, 0, 0, 0.1, -0.7), rightArm = a(84, 6, 14, 0.15, 0.1, 0.7), leftLeg = s(30), rightLeg = s(-34) }, ease = "snap" },
+		{ 0.16, { torso = a(3, -76, 0, 0, -0.16, 0.12), head = a(-1, 69, 0), leftArm = a(90, 76, 0, 0, 0.06, -0.6), rightArm = a(66, -10, 18, 0.1, 0.05, 0.55), leftLeg = s(28), rightLeg = s(-30) } },
+		{ 0.34, { torso = a(-4, -30, 0, 0, -0.1, 0), head = a(2, 26, 0), leftArm = a(62, 18, 0, 0.05, 0, -0.3), rightArm = a(48, 34, 0, -0.1, 0, -0.2), leftLeg = s(16), rightLeg = s(-14) }, ease = "settle" },
+	},
+	BowVolley = { -- low, with the bow turned flat
+		upper = true,
+		{ 0.1, { torso = a(-10, -62, 0, 0, -0.5, 0.1), head = a(4, 56, 0), leftArm = a(84, 62, 0, 0, 0, -0.55), rightArm = a(84, 84, 0, 0.1, 0.05, -0.2), leftLeg = s(40), rightLeg = s(-38) }, ease = "snap" },
+		{ 0.195, { torso = a(-8, -78, 0, 0, -0.6, 0.16), head = a(3, 70, 0), leftArm = a(88, 78, 0, 0, 0.02, -0.62), rightArm = a(86, 92, 0, 0.1, 0.08, 0.34), leftLeg = s(44), rightLeg = s(-42) }, ease = "settle" },
+		{ 0.25, { torso = a(8, -92, 0, 0, -0.5, 0.35), head = a(-4, 82, 0), leftArm = a(98, 92, 0, 0, 0.1, -0.75), rightArm = a(70, -14, 26, 0.15, 0.1, 0.8), leftLeg = s(38), rightLeg = s(-48) }, ease = "snap" },
+		{ 0.42, { torso = a(4, -80, 0, 0, -0.45, 0.2), head = a(-2, 72, 0), leftArm = a(92, 80, 0, 0, 0.06, -0.62), rightArm = a(58, -10, 24, 0.1, 0.05, 0.6), leftLeg = s(36), rightLeg = s(-42) } },
+		{ 0.62, { torso = a(-4, -28, 0, 0, -0.1, 0), head = a(2, 24, 0), leftArm = a(60, 16, 0, 0.05, 0, -0.3), rightArm = a(46, 34, 0, -0.1, 0, -0.2), leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
+	},
+	BowRain = { -- straight up into the sky
+		upper = true,
+		{ 0.13, { torso = a(14, -56, 0, 0, -0.4, 0.1), head = a(24, 48, 0), leftArm = a(136, 56, 0, 0, 0.2, -0.4), rightArm = a(128, 70, 0, 0.05, 0.2, -0.4), leftLeg = s(34), rightLeg = s(-32) }, ease = "snap" },
+		{ 0.255, { torso = a(20, -66, 0, 0, -0.55, 0.2), head = a(30, 56, 0), leftArm = a(150, 64, 0, 0, 0.28, -0.4), rightArm = a(136, 82, 0, 0.1, 0.24, 0.2), leftLeg = s(38), rightLeg = s(-38) }, ease = "settle" },
+		{ 0.31, { torso = a(8, -76, 0, 0, -0.75, 0.1), head = a(28, 66, 0), leftArm = a(158, 70, 0, 0, 0.36, -0.3), rightArm = a(60, -10, 30, 0.1, 0.05, 0.6), leftLeg = s(42), rightLeg = s(-42) }, ease = "snap" },
+		{ 0.48, { torso = a(8, -66, 0, 0, -0.55, 0.05), head = a(24, 58, 0), leftArm = a(140, 60, 0, 0, 0.24, -0.3), rightArm = a(50, 0, 24, 0.05, 0, 0.4), leftLeg = s(36), rightLeg = s(-36) } },
+		{ 0.7, { torso = a(-4, -28, 0, 0, -0.1, 0), head = a(2, 24, 0), leftArm = a(60, 16, 0, 0.05, 0, -0.3), rightArm = a(46, 34, 0, -0.1, 0, -0.2), leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
+	},
+	BowHorizon = { -- down on one knee, everything drawn back, and thrown over backwards
+		{ 0.3, { torso = a(-14, -40, 0, 0, -0.9, 0.1), head = a(10, 36, 0), leftArm = a(70, 40, 0, 0, 0, -0.4), rightArm = a(66, 54, 0, 0, 0, -0.5), leftLeg = s(56), rightLeg = s(-52) }, ease = "settle" },
+		{ 1.1, { torso = a(-2, -80, 0, 0, -1.15, 0.3), head = a(2, 72, 0), leftArm = a(92, 80, 0, 0, 0.1, -0.75), rightArm = a(92, 98, 0, 0.15, 0.2, 0.6), leftLeg = s(66), rightLeg = s(-60) }, ease = "settle" },
+		{ 1.25, { torso = a(-2, -82, 0, 0, -1.2, 0.34), head = a(2, 74, 0), leftArm = a(92, 82, 0, 0, 0.1, -0.78), rightArm = a(92, 99, 0, 0.15, 0.2, 0.66), leftLeg = s(66), rightLeg = s(-60) } },
+		{ 1.31, { torso = a(26, -100, 0, 0, -0.7, 1.3), head = a(-16, 88, 0), leftArm = a(116, 96, 0, 0, 0.24, -0.8), rightArm = a(56, -30, 48, 0.2, 0.1, 0.9), leftLeg = s(30), rightLeg = s(-74) }, ease = "snap" },
+		{ 1.7, { torso = a(16, -88, 0, 0, -0.75, 1), head = a(-8, 78, 0), leftArm = a(104, 86, 0, 0, 0.16, -0.6), rightArm = a(44, -20, 40, 0.1, 0.05, 0.6), leftLeg = s(36), rightLeg = s(-66) }, ease = "settle" },
+		{ 2.1, { torso = a(-4, -28, 0, 0, -0.14, 0), head = a(2, 24, 0), leftArm = a(60, 16, 0, 0.05, 0, -0.3), rightArm = a(46, 34, 0, -0.1, 0, -0.2), leftLeg = s(16), rightLeg = s(-16) }, ease = "settle" },
+	},
+
+	-- The quick blast of each element. They leave the right arm alone, since it may be
+	-- holding the sword, and start fast enough to come straight out of a punch.
+	LightPalm = {
+		{ 0.03, { torso = a(-2, 34, 0, 0, -0.2, 0.2), head = a(2, -28, 0), leftArm = a(72, 52, 0, 0, 0.05, 0.5), leftLeg = s(10), rightLeg = s(-16) }, ease = "snap" },
+		{ 0.075, { torso = a(-16, -54, 0, 0, -0.34, -0.8), head = a(6, 45, 0), leftArm = a(94, 48, 0, 0, 0.08, -1.1), leftLeg = s(38), rightLeg = s(-38) }, ease = "snap" },
+		{ 0.17, { torso = a(-9, -46, 0, 0, -0.3, -0.45), head = a(3, 39, 0), leftArm = a(104, 40, 0, 0, 0.1, -0.7), leftLeg = s(36), rightLeg = s(-36) }, ease = "settle" }, -- it kicks back
+		{ 0.32, { torso = a(-6, -14, 0, 0, -0.16, -0.05), head = a(2, 12, 0), leftArm = GUARD_LEFT, leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
+	},
+	FlareSweep = { -- the back of the hand, from the right hip out to the left
+		{ 0.04, { torso = a(-12, -58, 0, 0, -0.45, 0.1), head = a(6, 48, 0), leftArm = a(48, -72, 0, 0.2, 0, -0.1), leftLeg = s(20), rightLeg = s(-24) }, ease = "snap" },
+		{ 0.085, { torso = a(-14, 42, 6, 0, -0.35, -0.6), head = a(6, -34, 0), leftArm = a(92, 18, 0, 0, 0.1, -0.85), leftLeg = s(30), rightLeg = s(-34) }, ease = "snap" },
+		{ 0.18, { torso = a(-10, 66, 8, 0, -0.32, -0.45), head = a(4, -54, 0), leftArm = a(96, 74, 0, -0.1, 0.12, -0.45), leftLeg = s(30), rightLeg = s(-34) }, ease = "settle" },
+		{ 0.36, { torso = a(-6, 0, 0, 0, -0.18, -0.05), head = a(2, 0, 0), leftArm = GUARD_LEFT, leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
+	},
+	RockStomp = { -- a foot comes down, and the fist drags the ground up
+		{ 0.055, { torso = a(6, 18, 0, 0, 0.25, 0), head = a(-2, -14, 0), leftArm = a(6, 0, -16, 0, -0.15, 0.1), rightLeg = a(74, 0, 0, 0, 0.75, -0.2), leftLeg = a(-6, 0, 0) }, ease = "snap", loose = 1 },
+		{ 0.1, { torso = a(-30, -16, 0, 0, -0.75, -0.4), head = a(16, 12, 0), leftArm = a(38, 8, 0, 0, -0.2, -0.4), rightLeg = s(42), leftLeg = s(-36) }, ease = "snap" },
+		{ 0.17, { torso = a(-6, -30, 0, 0, -0.45, -0.35), head = a(12, 24, 0), leftArm = a(138, 16, 0, 0, 0.25, -0.65), rightLeg = s(40), leftLeg = s(-34) }, ease = "snap" },
+		{ 0.27, { torso = a(-2, -34, 0, 0, -0.4, -0.3), head = a(12, 27, 0), leftArm = a(148, 12, 0, 0, 0.25, -0.5), rightLeg = s(40), leftLeg = s(-34) } },
+		{ 0.44, { torso = a(-6, -8, 0, 0, -0.2, 0), head = a(2, 8, 0), leftArm = GUARD_LEFT, rightLeg = s(16), leftLeg = s(-16) }, ease = "settle" },
+	},
+
+	-- An enemy that has been stunned: thrown back, then swaying on its feet. It is
+	-- played so that the whole of it lasts as long as the stun.
+	Stunned = {
+		{ 0.07, { torso = a(22, 16, -8, 0, -0.15, 0.35), head = a(34, -26, 12), rightArm = a(-34, 0, 38), leftArm = a(-26, 0, -44), rightLeg = s(20), leftLeg = s(-26) }, ease = "snap" },
+		{ 0.3, { torso = a(-24, -10, 7, 0.1, -0.6, 0), head = a(-34, 10, -10), rightArm = a(30, 0, 10), leftArm = a(22, 0, -4), rightLeg = s(16), leftLeg = s(-22) }, ease = "settle" },
+		{ 0.6, { torso = a(-27, 10, -6, -0.12, -0.7, 0), head = a(-38, -8, 8), rightArm = a(24, 0, 2), leftArm = a(32, 0, -12), rightLeg = s(18), leftLeg = s(-22) }, ease = "settle" },
+		{ 0.9, { torso = a(-22, -6, 5, 0.08, -0.55, 0), head = a(-28, 6, -6), rightArm = a(30, 0, 10), leftArm = a(24, 0, -4), rightLeg = s(16), leftLeg = s(-20) }, ease = "settle" },
+		{ 1, { torso = a(-8, 0, 0, 0, -0.25, 0), head = a(4, 0, 0), rightArm = a(40, 0, 6), leftArm = a(40, 0, -6), rightLeg = s(12), leftLeg = s(-14) }, ease = "settle" },
 	},
 
 	-- The move of each element.
@@ -320,8 +521,45 @@ R6Poses.actions = {
 		{ 4.8, { torso = a(3, 4, 0), head = a(-2, -2, 0), rightArm = a(12, -12, 14), leftArm = a(4, 0, -8), leftLeg = s(-10), rightLeg = s(10) } },
 	},
 
-	-- The same two as seen in first person, where only the arms show.
+	RingFall = {
+		travel = {
+			{ 0.85, Vector3.zero, Vector3.zero },
+			{ 1.4, Vector3.new(0, 1, 1.5), Vector3.new(0, 180, 0), ease = "settle" }, -- half a turn on the way up, and the other half at the top
+			{ 1.85, Vector3.new(0, 1.06, 2), Vector3.new(0, 360, 0), ease = "settle" },
+			{ 2.45, Vector3.new(0, 1.06, 2), Vector3.new(0, 360, 0) },
+			{ 2.62, Vector3.zero, Vector3.new(0, 360, 0), ease = "rush" },
+		},
+		-- Head down, then the arms rise and the rings with them.
+		{ 0.12, { torso = a(-10, 0, 0, 0, -0.3, 0), head = a(-24, 0, 0), rightArm = a(6, 0, 16), leftArm = a(6, 0, -16), rightLeg = a(0, 0, 10, 0.1, -0.03, 0), leftLeg = a(0, 0, -10, -0.1, -0.03, 0) }, ease = "settle" },
+		{ 0.6, { torso = a(6, 0, 0, 0, -0.12, 0), head = a(10, 0, 0), rightArm = a(20, 0, 98, 0, 0.1, 0), leftArm = a(20, 0, -98, 0, 0.1, 0), rightLeg = a(0, 0, 10, 0.1, -0.03, 0), leftLeg = a(0, 0, -10, -0.1, -0.03, 0) }, ease = "settle" },
+		{ 0.72, { torso = a(8, 0, 0, 0, -0.1, 0), head = a(14, 0, 0), rightArm = a(30, 0, 118, 0, 0.15, 0), leftArm = a(30, 0, -118, 0, 0.15, 0), rightLeg = a(0, 0, 10, 0.1, -0.03, 0), leftLeg = a(0, 0, -10, -0.1, -0.03, 0) } },
+		{ 0.84, { torso = a(-46, 0, 0, 0, -1.6, -0.2), head = a(40, 0, 0), rightArm = a(-50, 0, 26), leftArm = a(-50, 0, -26), rightLeg = s(-50), leftLeg = s(50) }, ease = "snap" },
+		{ 0.98, { torso = a(4, 0, 0, 0, 0.3, 0), head = a(16, 0, 0), rightArm = a(-18, 0, 20), leftArm = a(-18, 0, -20), rightLeg = a(-14, 0, 0), leftLeg = a(-6, 0, 0) }, ease = "snap", loose = 1 },
+		-- Hanging in the air, open wide.
+		{ 1.4, { torso = a(16, 0, 0), head = a(8, 0, 0), rightArm = a(10, 0, 104, 0, 0.1, 0), leftArm = a(10, 0, -104, 0, 0.1, 0), rightLeg = a(-24, 0, 4), leftLeg = a(36, 0, -4, 0, 0.4, 0) }, ease = "settle", loose = 1 },
+		{ 1.85, { torso = a(-18, -30, 0), head = a(-10, 24, 0), rightArm = a(80, -70, 0, 0, 0.1, 0.4), leftArm = a(62, 14, 0, 0, 0, -0.5), rightLeg = a(-34, 0, 0), leftLeg = a(58, 0, 0, 0, 0.5, 0) }, ease = "settle", loose = 1 },
+		{ 2.45, { torso = a(-24, -52, 0), head = a(-12, 44, 0), rightArm = a(92, -88, 0, 0, 0.1, 0.6), leftArm = a(60, 34, 0, 0, 0, -0.6), rightLeg = a(-40, 0, 0), leftLeg = a(66, 0, 0, 0, 0.55, 0) }, loose = 1 },
+		{ 2.54, { torso = a(-96, 20, 0), head = a(50, -10, 0), rightArm = a(172, -14, 0, 0, 0.3, -0.2), leftArm = a(-10, 0, -20), rightLeg = a(-16, 0, 0), leftLeg = a(20, 0, 0, 0, 0.2, 0) }, ease = "snap", loose = 1 },
+		-- One knee down, the fist in the ground, and nothing moves for a while.
+		{ 2.64, { torso = a(-46, 58, 0, 0, -1.6, -0.5), head = a(6, -44, 0), rightArm = a(50, -14, 0, 0, -0.4, -0.8), leftArm = a(-52, 0, -46, 0, 0.1, 0.1), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "snap" },
+		{ 3.25, { torso = a(-42, 54, 0, 0, -1.55, -0.45), head = a(22, -44, 0), rightArm = a(48, -14, 0, 0, -0.4, -0.75), leftArm = a(-46, 0, -44, 0, 0.1, 0.1), rightLeg = a(-86, 0, 0, 0, -1.5, 0.2), leftLeg = a(58, 0, 0, 0, -0.95, -0.3) }, ease = "settle" },
+		-- Up again, arms held out for the rings to come back to.
+		{ 3.7, { torso = a(4, 0, 0, 0, -0.1, 0), head = a(-10, 0, 0), rightArm = a(24, 0, 42), leftArm = a(24, 0, -42), rightLeg = a(0, 0, 9, 0.1, -0.03, 0), leftLeg = a(0, 0, -9, -0.1, -0.03, 0) }, ease = "settle" },
+		{ 4.1, { torso = a(6, 0, 0, 0, -0.08, 0), head = a(2, 0, 0), rightArm = a(20, 0, 34), leftArm = a(20, 0, -34), rightLeg = a(0, 0, 9, 0.1, -0.03, 0), leftLeg = a(0, 0, -9, -0.1, -0.03, 0) } },
+		{ 4.6, { torso = a(-3, -20, 0, 0, -0.2, 0), head = a(2, 18, 0), rightArm = a(46, 10, 8), leftArm = a(66, 2, -4), rightLeg = s(-16), leftLeg = s(16) }, ease = "settle" },
+	},
+
+	-- The same ones as seen in first person, where only the arms show.
 	ThousandCutsArms = {}, -- filled in below
+	RingFallArms = {
+		{ 0.6, { torso = a(4, 0, 0), rightArm = a(72, -30, 0), leftArm = a(72, 30, 0) }, ease = "settle" },
+		{ 0.84, { torso = a(-10, 0, 0), rightArm = a(30, 0, 16), leftArm = a(30, 0, -16) }, ease = "snap" },
+		{ 1.4, { torso = a(8, 0, 0), rightArm = a(80, -36, 0), leftArm = a(80, 36, 0) }, ease = "settle" },
+		{ 2.45, { torso = a(-6, -34, 0, 0, 0, 0.2), rightArm = a(80, -10, 0, 0.1, 0.05, 0.5), leftArm = a(74, 6, 0, 0, 0, -0.5) }, ease = "settle" },
+		{ 2.62, { torso = a(-26, 40, 0, 0, -0.3, -0.5), rightArm = a(66, -26, 0, 0, 0, -1), leftArm = a(30, 0, -16) }, ease = "snap" },
+		{ 3.3, { torso = a(-24, 38, 0, 0, -0.3, -0.5), rightArm = a(62, -24, 0, 0, 0, -0.9), leftArm = a(30, 0, -16) } },
+		{ 4.4, { torso = a(-4, 0, 0), rightArm = a(60, 12, 0), leftArm = a(76, -8, 0) }, ease = "settle" },
+	},
 	WorldEnderArms = {
 		{ 0.4, { torso = a(-10, -30, 0, 0, -0.5, 0), head = a(4, 24, 0), rightArm = a(70, 30, 0, -0.1, 0, -0.3), leftArm = a(70, -30, 0, 0.1, 0, -0.3), leftLeg = s(28), rightLeg = s(-28) } },
 		{ 1.2, { torso = a(12, -34, 0, 0, 0.1, 0.1), head = a(10, 28, 0), rightArm = a(172, -20, 0, 0, 0.3, 0), leftArm = a(160, -30, 0, 0.2, 0.2, 0), leftLeg = s(24), rightLeg = s(-30) } },
@@ -338,6 +576,14 @@ R6Poses.actions = {
 	MobStrike = {
 		{ 0.08, { torso = a(-18, 56, 0, 0, -0.35, -0.7), head = a(6, -46, 0), rightArm = a(92, -48, 0, 0, 0.05, -0.95), leftArm = a(30, 0, 0), leftLeg = s(34), rightLeg = s(-34) }, ease = "snap" },
 		{ 0.3, { torso = a(-14, 54, 0, 0, -0.25, -0.5), head = a(4, -44, 0), rightArm = a(78, -30, 0, 0, 0, -0.5), leftArm = a(30, 0, 0), leftLeg = a(26, 0, 0), rightLeg = a(-26, 0, 0) } },
+	},
+	MobAim = { -- a rifle, or the open hand of the Regent
+		{ 0.2, { torso = a(-2, -62, 0, 0, -0.2, 0.1), head = a(0, 60, 0), rightArm = a(88, 60, 0, 0, 0.05, -0.1), leftArm = a(92, 12, 0, 0.2, 0, -0.5), leftLeg = s(18), rightLeg = s(-20) } },
+		{ 4, { torso = a(-2, -62, 0, 0, -0.22, 0.1), head = a(0, 60, 0), rightArm = a(88, 60, 0, 0, 0.05, -0.1), leftArm = a(92, 12, 0, 0.2, 0, -0.5), leftLeg = s(18), rightLeg = s(-20) } },
+	},
+	MobShoot = {
+		{ 0.05, { torso = a(8, -70, 0, 0, -0.15, 0.35), head = a(-4, 64, 0), rightArm = a(104, 64, 0, 0, 0.1, 0.35), leftArm = a(104, 12, 0, 0.2, 0, -0.2), leftLeg = s(22), rightLeg = s(-24) }, ease = "snap" },
+		{ 0.35, { torso = a(-2, -60, 0, 0, -0.2, 0.1), head = a(0, 58, 0), rightArm = a(86, 60, 0), leftArm = a(90, 12, 0, 0.2, 0, -0.5), leftLeg = s(16), rightLeg = s(-18) }, ease = "settle" },
 	},
 	SmashWindup = {
 		{ 0.3, { torso = a(16, 0, 0, 0, 0.05, 0.2), head = a(-10, 0, 0), rightArm = a(176, 0, -10, 0, 0.2, 0), leftArm = a(176, 0, 10, 0, 0.2, 0) } },
@@ -373,6 +619,34 @@ do
 		table.insert(actions.LightBarrage, { index * move.every, punch, ease = "snap" })
 		table.insert(actions.LightFlurry, { index * move.every, thrust, ease = "snap" })
 	end
+end
+
+-- The arms kick back a little with every ring they send off.
+do
+	local actions = R6Poses.actions
+	local start = actions.RingVolley[#actions.RingVolley][2]
+	local function fill(action, tuning)
+		for shot = 1, tuning.shots do
+			local side = if shot % 2 == 0 then -1 else 1
+			local at = tuning.firstAt + (shot - 1) * tuning.every
+			table.insert(action, { at + 0.022, {
+				torso = a(2, -14 + 16 * side, -3 * side, 0, -0.62, -0.1), head = a(-2, 12 - 14 * side, 0),
+				rightArm = a(if side > 0 then 134 else 100, 26, 0, 0, 0.14, if side > 0 then 0 else -0.85),
+				leftArm = a(if side < 0 then 132 else 96, -6, 0, 0.05, 0.14, if side < 0 then -0.05 else -0.95),
+				leftLeg = s(48), rightLeg = s(-54),
+			}, ease = "snap" })
+			table.insert(action, { at + tuning.every * 0.8, start })
+		end
+		local ends = tuning.firstAt + tuning.shots * tuning.every
+		table.insert(action, { ends + 0.05, start, ease = "settle" })
+		table.insert(action, { tuning.duration, {
+			torso = a(-5, -28, 0, 0, -0.26, 0), head = a(2, 24, 0), rightArm = a(54, 14, 6), leftArm = a(80, 2, 0), leftLeg = s(20), rightLeg = s(-20),
+		}, ease = "settle" })
+	end
+	table.insert(actions.RingVolleyLong, actions.RingVolley[1])
+	table.insert(actions.RingVolleyLong, actions.RingVolley[2])
+	fill(actions.RingVolleyLong, Rings.volley.evolved)
+	fill(actions.RingVolley, Rings.volley)
 end
 
 -- With a sword in the right hand, fire is thrown with the left.
