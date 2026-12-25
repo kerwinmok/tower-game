@@ -10,6 +10,7 @@ local R6Animator = require(game:GetService("ReplicatedStorage").Shared.R6Animato
 local Frames = require(script.Parent.Frames)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
+local Settings = require(script.Parent.Settings)
 local create = require(script.Parent.Create)
 
 local rgb, vec = Color3.fromRGB, Vector3.new
@@ -109,6 +110,15 @@ function Glow.ring(position, radius, thickness, duration, color)
 	Glow.arc(CFrame.new(position), math.pi, 1, radius, thickness, duration, color)
 end
 
+-- A ring in the air that faces the camera, a little askew. A flat one at the height
+-- of the eyes would be a bright bar across the whole view in first person.
+function Glow.halo(position, radius, thickness, duration, color)
+	local toCamera = Workspace.CurrentCamera.CFrame.Position - position
+	local frame = CFrame.lookAlong(position, if toCamera.Magnitude > 0.1 then toCamera else Vector3.zAxis)
+	local tilt = CFrame.Angles(math.rad(-90 + math.random(-24, 24)), math.rad(math.random(-24, 24)), 0)
+	Glow.arc(frame * tilt, math.pi, 0.6, radius, thickness, duration, color)
+end
+
 -- A straight, pointed line of light through a point.
 function Glow.streak(position, along, length, width, hold, color)
 	local line = Glow.part(color)
@@ -138,7 +148,6 @@ end
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SHARD = "rbxasset://textures/particles/SquareParticle.png"
-local FLAME = "rbxasset://textures/particles/fire_main.dds"
 local STAR = "rbxasset://textures/particles/sparkles_main.dds"
 local EVERYWHERE = Vector2.new(180, 180)
 
@@ -152,12 +161,6 @@ local STYLES = {
 		Texture = SHARD, LightEmission = 1, LightInfluence = 0, Brightness = 2, Size = NumberSequence.new(0.13, 0),
 		Lifetime = NumberRange.new(0.15, 0.4), Speed = NumberRange.new(14, 38), SpreadAngle = EVERYWHERE, Drag = 4, Rotation = NumberRange.new(0, 360),
 	},
-	flame = {
-		Texture = FLAME, LightEmission = 0.8, LightInfluence = 0, Brightness = 1.5,
-		Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 200, 96)), ColorSequenceKeypoint.new(0.3, rgb(255, 104, 22)), ColorSequenceKeypoint.new(1, rgb(120, 20, 6)) }),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.6, 0.45), NumberSequenceKeypoint.new(1, 1) }),
-		Lifetime = NumberRange.new(0.25, 0.6), Drag = 4, Acceleration = vec(0, 14, 0), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-160, 160),
-	},
 	mote = {
 		Texture = STAR, LightEmission = 1, LightInfluence = 0, Brightness = 3, Transparency = NumberSequence.new(0, 1),
 		Lifetime = NumberRange.new(0.25, 0.7), SpreadAngle = EVERYWHERE, Drag = 5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200),
@@ -169,7 +172,7 @@ local STYLES = {
 		Acceleration = vec(0, -70, 0), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-400, 400),
 	},
 }
-local LIMITS = { dust = 40, spark = 16, glass = 12, flame = 36, mote = 14 }
+local LIMITS = { dust = 40, spark = 16, glass = 12, mote = 14 }
 
 local emitters = {}
 for style, properties in STYLES do
@@ -217,17 +220,6 @@ end
 
 function Glow.shards(position, count)
 	emit("glass", position, count)
-end
-
-function Glow.flames(position, count, size, speed, spread)
-	if (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < size * 2 then -- as with dust
-		count, size = math.ceil(count * 0.3), size * 0.6
-	end
-	emit("flame", position, count, function(emitter)
-		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.5), NumberSequenceKeypoint.new(0.3, size), NumberSequenceKeypoint.new(1, size * 0.15) })
-		emitter.Speed = NumberRange.new(speed * 0.3, speed)
-		emitter.SpreadAngle = spread or EVERYWHERE
-	end)
 end
 
 function Glow.motes(position, color, count, size, speed)
@@ -331,14 +323,14 @@ local numbers = Pool.new(18, function()
 	local spot = create("Attachment", {}, holder)
 	local gui = create("BillboardGui", { Size = UDim2.fromOffset(200, 60), AlwaysOnTop = true, LightInfluence = 0, Adornee = spot, Enabled = false }, spot)
 	local label = create("TextLabel", {
-		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.4,
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.BuilderSansExtraBold, TextStrokeTransparency = 0.4,
 	}, gui)
 	return { spot = spot, gui = gui, label = label }
 end)
 
 -- A number (or word) that pops up and drifts away.
 function Glow.number(position, text, color, size)
-	local item = numbers:take()
+	local item = Settings.get("numbers") and numbers:take()
 	if not item then
 		return
 	end
