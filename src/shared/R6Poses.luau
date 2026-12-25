@@ -15,6 +15,9 @@
 		ease = "snap"  how it is reached; see R6Poses.eases
 		loose = 1      the legs follow the body, for poses in the air
 
+	exact keeps the hands exactly where the poses put them, for a bow and its string. In other
+	actions they are thrown further out than that; see REACH in R6Animator.
+
 	arms names another action to use in first person, where only the arms show and
 	turning the body round would take them out of sight.
 
@@ -337,19 +340,19 @@ R6Poses.actions = {
 	-- The bow. Side on, the left arm out and the right hand pulled back to the cheek. The
 	-- second frame of BowDraw is a full draw, and comes at Weapons.Bow.drawTime.
 	BowDraw = {
-		upper = true,
+		upper = true, exact = true,
 		{ 0.1, { torso = a(-3, -48, 0, 0, -0.12, -0.05), head = a(1, 43, 0), leftArm = a(90, 48, 0, 0, 0.05, -0.5), rightArm = a(88, 60, 0, 0, 0.06, -0.75), leftLeg = s(24), rightLeg = s(-22) }, ease = "settle" },
 		{ 0.72, { torso = a(-1, -70, 0, 0, -0.2, 0.08), head = a(1, 63, 0), leftArm = a(92, 70, 0, 0, 0.08, -0.62), rightArm = a(91, 88, 0, 0.1, 0.16, 0.3), leftLeg = s(32), rightLeg = s(-30) } },
 		{ 30, { torso = a(-1, -71, 0, 0, -0.21, 0.09), head = a(1, 64, 0), leftArm = a(92, 71, 0, 0, 0.08, -0.62), rightArm = a(91, 88, 0, 0.1, 0.16, 0.32), leftLeg = s(32), rightLeg = s(-30) } },
 	},
 	BowRelease = {
-		upper = true,
+		upper = true, exact = true,
 		{ 0.05, { torso = a(6, -82, 0, 0, -0.16, 0.2), head = a(-3, 74, 0), leftArm = a(98, 84, 0, 0, 0.1, -0.7), rightArm = a(84, 6, 14, 0.15, 0.1, 0.7), leftLeg = s(30), rightLeg = s(-34) }, ease = "snap" },
 		{ 0.16, { torso = a(3, -76, 0, 0, -0.16, 0.12), head = a(-1, 69, 0), leftArm = a(90, 76, 0, 0, 0.06, -0.6), rightArm = a(66, -10, 18, 0.1, 0.05, 0.55), leftLeg = s(28), rightLeg = s(-30) } },
 		{ 0.34, { torso = a(-4, -30, 0, 0, -0.1, 0), head = a(2, 26, 0), leftArm = a(62, 18, 0, 0.05, 0, -0.3), rightArm = a(48, 34, 0, -0.1, 0, -0.2), leftLeg = s(16), rightLeg = s(-14) }, ease = "settle" },
 	},
 	BowVolley = { -- low, with the bow turned flat
-		upper = true,
+		upper = true, exact = true,
 		{ 0.1, { torso = a(-10, -62, 0, 0, -0.5, 0.1), head = a(4, 56, 0), leftArm = a(84, 62, 0, 0, 0, -0.55), rightArm = a(84, 84, 0, 0.1, 0.05, -0.2), leftLeg = s(40), rightLeg = s(-38) }, ease = "snap" },
 		{ 0.195, { torso = a(-8, -78, 0, 0, -0.6, 0.16), head = a(3, 70, 0), leftArm = a(88, 78, 0, 0, 0.02, -0.62), rightArm = a(86, 92, 0, 0.1, 0.08, 0.34), leftLeg = s(44), rightLeg = s(-42) }, ease = "settle" },
 		{ 0.25, { torso = a(8, -92, 0, 0, -0.5, 0.35), head = a(-4, 82, 0), leftArm = a(98, 92, 0, 0, 0.1, -0.75), rightArm = a(70, -14, 26, 0.15, 0.1, 0.8), leftLeg = s(38), rightLeg = s(-48) }, ease = "snap" },
@@ -357,7 +360,7 @@ R6Poses.actions = {
 		{ 0.62, { torso = a(-4, -28, 0, 0, -0.1, 0), head = a(2, 24, 0), leftArm = a(60, 16, 0, 0.05, 0, -0.3), rightArm = a(46, 34, 0, -0.1, 0, -0.2), leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
 	},
 	BowRain = { -- straight up into the sky
-		upper = true,
+		upper = true, exact = true,
 		{ 0.13, { torso = a(14, -56, 0, 0, -0.4, 0.1), head = a(24, 48, 0), leftArm = a(136, 56, 0, 0, 0.2, -0.4), rightArm = a(128, 70, 0, 0.05, 0.2, -0.4), leftLeg = s(34), rightLeg = s(-32) }, ease = "snap" },
 		{ 0.255, { torso = a(20, -66, 0, 0, -0.55, 0.2), head = a(30, 56, 0), leftArm = a(150, 64, 0, 0, 0.28, -0.4), rightArm = a(136, 82, 0, 0.1, 0.24, 0.2), leftLeg = s(38), rightLeg = s(-38) }, ease = "settle" },
 		{ 0.31, { torso = a(8, -76, 0, 0, -0.75, 0.1), head = a(28, 66, 0), leftArm = a(158, 70, 0, 0, 0.36, -0.3), rightArm = a(60, -10, 30, 0.1, 0.05, 0.6), leftLeg = s(42), rightLeg = s(-42) }, ease = "snap" },
@@ -365,6 +368,7 @@ R6Poses.actions = {
 		{ 0.7, { torso = a(-4, -28, 0, 0, -0.1, 0), head = a(2, 24, 0), leftArm = a(60, 16, 0, 0.05, 0, -0.3), rightArm = a(46, 34, 0, -0.1, 0, -0.2), leftLeg = s(14), rightLeg = s(-14) }, ease = "settle" },
 	},
 	BowHorizon = { -- down on one knee, everything drawn back, and thrown over backwards
+		exact = true,
 		{ 0.3, { torso = a(-14, -40, 0, 0, -0.9, 0.1), head = a(10, 36, 0), leftArm = a(70, 40, 0, 0, 0, -0.4), rightArm = a(66, 54, 0, 0, 0, -0.5), leftLeg = s(56), rightLeg = s(-52) }, ease = "settle" },
 		{ 1.1, { torso = a(-2, -80, 0, 0, -1.15, 0.3), head = a(2, 72, 0), leftArm = a(92, 80, 0, 0, 0.1, -0.75), rightArm = a(92, 98, 0, 0.15, 0.2, 0.6), leftLeg = s(66), rightLeg = s(-60) }, ease = "settle" },
 		{ 1.25, { torso = a(-2, -82, 0, 0, -1.2, 0.34), head = a(2, 74, 0), leftArm = a(92, 82, 0, 0, 0.1, -0.78), rightArm = a(92, 99, 0, 0.15, 0.2, 0.66), leftLeg = s(66), rightLeg = s(-60) } },
