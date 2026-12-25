@@ -71,9 +71,9 @@ Floors.list = {
 			wear = { tone = rgb(104, 112, 122), slabs = 90, materials = { Material.DiamondPlate, Material.Metal, Material.Concrete, Material.Rubber }, cracks = 16, stains = 22, puddles = 9 },
 		},
 		mood = {
-			clock = 13.6, brightness = 2.6, ambient = rgb(146, 154, 166), outdoor = rgb(160, 170, 182),
-			density = 0.08, haze = 0.4, air = rgb(176, 190, 206), tint = rgb(242, 248, 255), contrast = 0.1, saturation = 0,
-			bounce = 0.12, shine = 0.2,
+			clock = 13.6, brightness = 2.6, ambient = rgb(142, 152, 170), outdoor = rgb(156, 168, 186),
+			density = 0.2, haze = 0.6, air = rgb(126, 146, 170), tint = rgb(240, 247, 255), contrast = 0.14, saturation = 0.02, bloom = 0.8,
+			bounce = 0.2, shine = 0.6, motes = rgb(206, 226, 246), mist = rgb(150, 172, 196),
 		},
 	},
 	{ -- black iron lit by molten metal
@@ -85,9 +85,9 @@ Floors.list = {
 			wear = { tone = rgb(108, 98, 92), slabs = 100, materials = { Material.Cobblestone, Material.CorrodedMetal, Material.DiamondPlate, Material.Basalt }, cracks = 22, stains = 30 },
 		},
 		mood = {
-			clock = 15.8, brightness = 2.6, ambient = rgb(184, 164, 150), outdoor = rgb(192, 172, 156),
-			density = 0.1, haze = 0.6, air = rgb(208, 132, 84), tint = rgb(255, 243, 230), contrast = 0.08, saturation = 0,
-			bounce = 0.08, shine = 0.12,
+			clock = 15.8, brightness = 2.4, ambient = rgb(146, 116, 100), outdoor = rgb(158, 126, 106),
+			density = 0.27, haze = 1, air = rgb(150, 78, 44), tint = rgb(255, 240, 224), contrast = 0.14, saturation = 0.06, bloom = 1,
+			bounce = 0.14, shine = 0.45, motes = rgb(255, 158, 66), mist = rgb(120, 74, 52), rises = true,
 		},
 	},
 	{ -- white panels around a teal core
@@ -99,9 +99,9 @@ Floors.list = {
 			wear = { tone = rgb(148, 158, 162), slabs = 90, materials = { Material.CeramicTiles, Material.Granite, Material.Metal, Material.DiamondPlate }, cracks = 8, stains = 6, puddles = 8 },
 		},
 		mood = {
-			clock = 13.2, brightness = 1.8, ambient = rgb(118, 128, 130), outdoor = rgb(142, 154, 156),
-			density = 0.08, haze = 0.4, air = rgb(188, 206, 206), tint = rgb(242, 252, 250), contrast = 0.1, saturation = -0.04,
-			bounce = 0.12, shine = 0.2,
+			clock = 13.2, brightness = 1.8, ambient = rgb(88, 104, 110), outdoor = rgb(108, 126, 132),
+			density = 0.22, haze = 0.6, air = rgb(104, 152, 156), tint = rgb(240, 253, 250), contrast = 0.15, saturation = 0.02, bloom = 0.9,
+			bounce = 0.2, shine = 0.7, motes = rgb(150, 246, 230), mist = rgb(132, 186, 188),
 		},
 	},
 }
