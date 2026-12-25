@@ -17,6 +17,7 @@ local Element = require(Client.Element)
 local Icons = require(Client.Icons)
 local Keybinds = require(Client.Keybinds)
 local Ui = require(Client.Ui)
+local UpgradeRow = require(script.Parent.UpgradeRow)
 
 local LEFT = Enum.TextXAlignment.Left
 local WIDTH, GAP = 926, 12
@@ -27,19 +28,6 @@ local player = Players.LocalPlayer
 
 local function weaponNow()
 	return player.Character and player.Character:GetAttribute("Weapon") or Loadout.START
-end
-
--- What has to happen before something can be used, or nil when it is owned.
-local function missing(id)
-	if Data.has(id) then
-		return nil
-	end
-	local item = Catalog.list[id]
-	local step = Catalog.nextStep(Data.owned, id)
-	local problem = Catalog.problem(Data.owned, id, Data.mastery(item.track), Data.shards())
-	return if problem == "after" then "Needs " .. Catalog.list[item.after].name
-		elseif problem == "mastery" then string.format("Needs mastery %d", step.mastery)
-		else string.format("%s Shards in the armory", Ui.number(step.price))
 end
 
 return function(frame)
@@ -117,13 +105,13 @@ return function(frame)
 			return info.title, Catalog.list[weapon].about, info.icon, true
 		end
 		local id = Skills[info.skill].unlock
-		return Catalog.nameOf(Data.owned, id), missing(id) or Catalog.list[id].about, info.icon, Data.has(id)
+		return Catalog.nameOf(Data.owned, id), UpgradeRow.missing(id) or Catalog.list[id].about, info.icon, Data.has(id)
 	end
 
 	function refresh()
 		local weapon, element = weaponNow(), Elements.of(Data.element)
 		for name, shown in weapons do
-			local isHeld, needs = name == weapon, missing(name)
+			local isHeld, needs = name == weapon, UpgradeRow.missing(name)
 			local item = Catalog.list[name]
 			shown.name.Text = string.upper(Catalog.nameOf(Data.owned, name))
 			shown.name.TextColor3 = if needs then Ui.SOFT else Ui.WHITE
@@ -138,7 +126,7 @@ return function(frame)
 		end
 		for name, shown in elements do
 			local isUsed = name == Data.element
-			shown.state.Text = (if isUsed then "IN USE" else missing(name) or "Click to use") .. (if name == Data.innate then "   BORN WITH IT +8%" else "")
+			shown.state.Text = (if isUsed then "IN USE" else UpgradeRow.missing(name) or "Click to use") .. (if name == Data.innate then "   BORN WITH IT +8%" else "")
 			shown.state.TextColor3 = if isUsed then Elements.list[name].color else Ui.SOFT
 			shown.line(if isUsed then Elements.list[name].color else Ui.GREY)
 			shown.base.Visible = isUsed

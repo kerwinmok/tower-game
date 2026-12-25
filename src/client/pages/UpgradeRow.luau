@@ -60,6 +60,18 @@ function UpgradeRow.build(id, index, parent)
 	return shown
 end
 
+-- What it still takes to own something, or nil when it is owned.
+function UpgradeRow.missing(id)
+	if Data.has(id) then
+		return nil
+	end
+	local item, step = Catalog.list[id], Catalog.nextStep(Data.owned, id)
+	local problem = Catalog.problem(Data.owned, id, Data.mastery(item.track), Data.shards())
+	return if problem == "after" then "Needs " .. Catalog.list[item.after].name
+		elseif problem == "mastery" then string.format("Needs mastery %d", step.mastery)
+		else Ui.number(step.price) .. " Shards"
+end
+
 -- Asks for the next step of something, if it can be bought.
 function UpgradeRow.buy(id)
 	local step = Catalog.nextStep(Data.owned, id)
