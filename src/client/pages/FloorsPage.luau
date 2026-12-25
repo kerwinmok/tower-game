@@ -1,7 +1,7 @@
 --[[
 	The Tower Hub: every floor with its enemies and boss, and next to it your own record and
-	who else is here. Floors can only be entered at the Spire's gate, where this page opens
-	by itself.
+	who else is here. Floors are entered from the Bastion: at the Spire's gate or at the table
+	with the Spire on it. Both open this page.
 ]]
 
 local Client = script.Parent.Parent
@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
@@ -27,10 +28,11 @@ local MOST = 6
 
 local me = Players.LocalPlayer
 
-local function isAtGate()
+-- At the gate, or at the table with the Spire on it.
+local function canTravel()
 	local gate = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Gate", true)
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-	return gate ~= nil and root ~= nil and (gate.Position - root.Position).Magnitude < GATE_REACH
+	return gate ~= nil and root ~= nil and ((gate.Position - root.Position).Magnitude < GATE_REACH or Bastion.isAt(root.Position, "Floors"))
 end
 
 -- The kinds of enemies on a floor, the most common first.
@@ -82,7 +84,7 @@ return function(frame)
 	for number, info in Floors.list do
 		local card = buildCard(number, info, list)
 		card.enter.Activated:Connect(function()
-			if number <= (me:GetAttribute("Highest") or 1) and isAtGate() then
+			if number <= (me:GetAttribute("Highest") or 1) and canTravel() then
 				Ui.closeAll()
 				Messages.banner("FLOOR " .. number, info.name, info.glow)
 				Data.ask("travel", number)
@@ -114,15 +116,15 @@ return function(frame)
 
 	return {
 		refresh = function()
-			local highest, canEnter = me:GetAttribute("Highest") or 1, isAtGate()
-			hint.Text = if canEnter then "You are at the gate. Pick a floor to go in." else "Floors are entered at the Spire's gate, at the end of the city."
+			local highest, canEnter = me:GetAttribute("Highest") or 1, canTravel()
+			hint.Text = if canEnter then "Pick a floor to go in." else "Floors are entered from the Bastion, at the gate of the Spire."
 			for number, card in cards do
 				local isOpen = number <= highest
 				local info = Floors.list[number]
 				card.state.Text = if not isOpen then "LOCKED" elseif number < highest then "CLEARED" else "OPEN"
 				card.state.TextColor3 = if not isOpen then Ui.SOFT elseif number < highest then Ui.GREEN else info.glow
 				card.line(if isOpen then info.glow:Lerp(Ui.GREY, 0.5) else Ui.GREY)
-				card.enter.Text = if not isOpen then "Clear floor " .. number - 1 elseif canEnter then "Enter" else "At the gate"
+				card.enter.Text = if not isOpen then "Clear floor " .. number - 1 elseif canEnter then "Enter" else "In the Bastion"
 				card.enter.TextSize = if isOpen and canEnter then 18 else 14
 				card.enter.BackgroundColor3 = if isOpen and canEnter then Ui.BUY else Ui.RAISED
 				card.enter.TextTransparency = if isOpen and canEnter then 0 else 0.45

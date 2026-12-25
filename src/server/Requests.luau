@@ -51,7 +51,7 @@ local kinds = {
 
 	travel = { 2, 3, function(player, number)
 		local root = Characters.rootOf(player)
-		if type(number) == "number" and root and (root.Position - Tower.gate.Position).Magnitude < 60 then
+		if type(number) == "number" and root and ((root.Position - Tower.gate.Position).Magnitude < 60 or Bastion.isAt(root.Position, "Floors")) then
 			Tower.send(player, number)
 		end
 	end },
