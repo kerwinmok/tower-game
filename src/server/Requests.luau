@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Floors = require(ReplicatedStorage.Shared.Floors)
@@ -21,6 +22,7 @@ local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Shop = require(script.Parent.Shop)
+local Smithy = require(script.Parent.Smithy)
 local Tower = require(script.Parent.Tower)
 local Training = require(script.Parent.Training)
 local Vitals = require(script.Parent.Vitals)
@@ -70,6 +72,17 @@ local kinds = {
 	takeOff = { 5, 5, Inventory.takeOff },
 	salvage = { 4, 4, Inventory.salvage },
 	reroll = { 4, 4, Inventory.reroll },
+	temper = { 6, 6, Smithy.temper },
+	fuse = { 2, 3, Smithy.fuse },
+	enchant = { 4, 4, Smithy.enchant },
+
+	-- They stepped on a pad, which their own machine throws them from.
+	pad = { 1, 2, function(player, index)
+		local pad, root = Bastion.PADS[index], Characters.rootOf(player)
+		if pad and root and (root.Position - pad.at).Magnitude < Bastion.PAD + 14 then
+			Guard.expect(player, pad.high + (pad.to - pad.at).Magnitude)
+		end
+	end },
 
 	settings = { 1, 4, function(player, raw)
 		local data = Profile.get(player)
