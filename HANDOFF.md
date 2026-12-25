@@ -2,13 +2,13 @@
 
 Written on 24 December 2026, at the end of Phase 4. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
-**Next step: [NEXT_PLAN.md](NEXT_PLAN.md), step A.** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Phases 5 and 6 follow, then a pause so the user can play.
+**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built. The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
 ## What this is
 
 A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
 
-- `src/` is the real source: 94 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 102 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -35,6 +35,55 @@ A Roblox game: first person (V switches to third), R6 characters, a city you can
 - **Floor goals:** one random bonus goal each time a floor is built.
 - The level cap went from 50 to 20.
 
+### What step A added
+- `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
+- `client/Actor.luau` is the stunt double that acts out an ultimate while the real body stands still, hidden.
+- `client/Ultimate.luau` holds both shot lists and the choreography. Times come from `Config`, which the server shares.
+- Poses can choose an easing (`snap`, `settle`, `hold`, `rush`), leave the ground (`loose`) and move the whole double (`travel`).
+- Holding the ultimate's key again skips to the normal camera. With cutscenes off, first person shows only the arms.
+- Small touches: the slam camera (third person), a side-on nudge on heavy punches, an uppercut that leaves the ground, and a slow turn around a beaten boss.
+
+Tested in Studio with no console errors: both ultimates in first and third person; cutscenes off (World Ender in first person, Thousand Cuts in third); a wall behind, a low roof, dying halfway, the menu key halfway, a refusal by the server, hold to skip, and Thousand Cuts with Reduced Motion forced on. Both ultimates ran at 60 fps on Floors 1 and 3, worst frame 31 ms.
+
+Not tested: how a second player sees an ultimate, and the boss shot in a real boss fight (it was triggered by hand on a normal enemy).
+
+### The new HUD
+The user disliked both bottom corners, so `client/Hud.luau` has a diamond theme that matches the Shards.
+- Bottom left: a level diamond with slanted health, energy and XP bars. Lost health stays pale for a moment before it drains.
+- Bottom right: diamond ability buttons that fill up as they recharge. Ability names show for 6 seconds when they are new or change.
+- `client/Icons.luau` draws the icons from plain frames. Nothing was uploaded.
+- `arrange()` in `Hud.luau` gives touch screens their own layout: bars at the top left, abilities in two rows around the jump button.
+- `HudBackdrop` is a second screen for the dark corners and the red hurt edges, so they reach past a phone's notch.
+
+Tested with no console errors: a new player and a maxed one, both weapons, cooldowns, low energy, part-charged and ready ultimates, damage, the window at 1094 x 526, 1080p, and a simulated iPhone 17 Pro and iPad. Taps on the phone layout work. 60 fps through a dash, a slam and Thousand Cuts, worst frame 31 ms.
+
+When testing taps on a simulated phone with a notch, the MCP mouse tool lands left of and above the button. On the iPhone 17 Pro, tap at the button's AbsolutePosition plus (61, 20).
+
+### What step B added
+- **Models:** 86 meshes, about 51,000 triangles, made by the Python scripts in `assets/blender/`. Alley is a street reaper, Lantern a demon shogun, Railbreaker a mech. There is also a katana with a sheath, and extra parts for Legendary items.
+- `shared/GearModel.luau` loads every mesh once on the server and keeps templates in `ReplicatedStorage.GearModels`. Bodies, first-person arms, menus and drops copy those. `shared/GearMeshes.luau` holds the ids and is made by a script: don't edit it by hand.
+- `server/Outfit.luau` puts it all in a folder `Gear` on the body and hides the avatar's own hats, hair and 3D clothes under it.
+- `client/GearFx.luau` moves everything: cloth, turbine, pistons, orbiting shards, boosters, and the smoke, embers or arcs of a full set. Off beyond 90 studs and on Low.
+- Rarity shows: Common is dull, Uncommon clean, Rare glows, Epic pulses with sparks, Legendary has a halo, back fan, shards or heel wings.
+- The katana's look follows its shop rank: plain, glowing edge from rank 3, black with an aura when evolved.
+- `client/Showcase.luau` draws the 3D pictures in the gear menu. Your body there turns when dragged, and tries on the item you click.
+- `client/Drops.luau` shows a found item in a beam of light. Legendary ones get a banner. During an ultimate it waits for the end.
+- **Arms:** the user said the first-person arms took too much of the screen. They went from about 10.5% to 3.6% bare, and at most 5% with gloves. Keep them small.
+
+Tested in Studio with no console errors: all three sets from the front and back, the cape while running and stopping, taking gear off and on, a knock-out and coming back, both ultimates in full Legendary gear, the gear menu by real clicks (choose, drag, scroll, wear), drops, Low graphics, and a fight on Floor 1. 60 fps throughout, worst frame 34 ms.
+
+Not tested: how others see your gear, a drop from a real enemy (they came from a test command that uses the same code), the gear menu on a phone, and the meshes in a published game.
+
+### Changing a model
+1. Blender 5.3.1 is in `C:\Users\kerwi\.tools\blender\`. It is a portable copy, so nothing is installed.
+2. Look at a piece: in `assets/blender`, run `blender --background --factory-startup --python preview.py -- alley out.png front back` (or `lantern`, `railbreaker`, `extras`, `katana`).
+3. Export: `blender --background --factory-startup --python export.py -- ../build`.
+4. In Studio: **File > Import**, choose `assets/build/Gear.glb`, keep the settings, press **Import**. This uploads the meshes to the user's account.
+5. Run `assets/blender/list_import.luau` in Studio and save its text as `assets/build/imported.txt`.
+6. `python assets/blender/table.py assets/build/imported.txt assets/build/Gear.json src/shared/GearMeshes.luau`, then delete the imported `Scene` from the Workspace.
+
+Studio shows a file's vertex colours without converting them, so `export.py` writes them differently from the previews. Without that, everything comes out far too dark.
+
 ### Left for later phases on purpose
 - Bow mastery, the bow and all bow items (Phase 5). Add "Bow" to `Mastery.ORDER` and `Catalog.ORDER`, and a `bow` extra stat to `Gear`.
 - Flurry Rush, Crescent Wave, Iaido Rush, a real katana combo (Phase 5). The katana's left click is still one slash.
@@ -47,7 +96,8 @@ A Roblox game: first person (V switches to third), R6 characters, a city you can
 - One client frame of about 0.2 s was seen once in Phase 3, as the user took over the mouse and keyboard. Cause unknown.
 - Rojo prints `Could not swap instances Lighting`. It is harmless.
 - The music was chosen by name only. Nobody has listened to it for fit.
-- Not tested: phones, controllers, several real players, saving on a published game.
+- On touch screens the buttons are hidden during an ultimate, so it can't be skipped there.
+- Not tested: real phones (only simulated ones), controllers, several real players, saving on a published game.
 - Pace comes from a simulation, not real play. For an average player: first purchase at about 4 minutes, Blitz Run at 25, Floor 3 cleared at 90, cutting any building at about 3.5 hours, everything maxed at about 9 hours (the plan aimed for 5 to 6). Tune it in Phase 9.
 
 ### What was tested in Phase 4
@@ -99,7 +149,7 @@ No other packages are needed.
 
 - **Rules** (`Catalog`, `Gear`, `Mastery`, `Economy`, `Stats`, `ProfileStore`) are plain modules. Clone `Shared` in Edit mode, `require` the clone and check it. A plain `require` returns an old cached copy.
 - **Systems** must be driven through real keys or the remotes. `require` from the Studio tool loads a separate copy that shares nothing with the running game.
-- **Remotes:** `Act` for abilities (`id, name, ...`), `Ask` for everything else (`buy`, `wear`, `takeOff`, `salvage`, `reroll`, `spend`, `dash`, `travel`), `Data` for private progress, `Fx` for effects. In Studio, `Ask` also takes `testStage` (1 to 5), `testFloor` (1 to 3) and `testGear` (how many random items).
+- **Remotes:** `Act` for abilities (`id, name, ...`), `Ask` for everything else (`buy`, `wear`, `takeOff`, `salvage`, `reroll`, `spend`, `dash`, `travel`), `Data` for private progress, `Fx` for effects. In Studio, `Ask` also takes `testStage` (1 to 5), `testFloor` (1 to 3), `testGear` (how many random items) and `testDrop` (set 1 to 3, rarity 1 to 5: drops one in front of you).
 - **Mouse clicks** sent by the Studio tool don't count the 58-pixel top bar: subtract 58 from a screenshot's y.
 - The user sometimes plays during a test. Check for recent input before stopping it or sending keys.
 - After each phase: no console errors, 60 fps with 25 enemies and an ultimate, no frame over 33 ms.
@@ -111,7 +161,8 @@ No other packages are needed.
 | Prices, ranks, evolved forms | `shared/Catalog.luau` |
 | Shard and XP income, style bonus | `shared/Economy.luau` |
 | Mastery speed | `shared/Mastery.luau` |
-| Items, odds, stats, specials | `shared/Gear.luau`; looks in `server/Outfit.luau` |
+| Items, odds, stats, specials | `shared/Gear.luau` |
+| Gear models | `assets/blender/`, `shared/GearModel.luau`, `server/Outfit.luau`, `client/GearFx.luau` |
 | Level curve and power | `shared/Levels.luau` |
 | Stats | `shared/Stats.luau` |
 | Every ability's cost and cooldown | `shared/Skills.luau`, `shared/Dashes.luau` |
@@ -119,6 +170,7 @@ No other packages are needed.
 | What is saved | the template in `server/Profile.luau` |
 | Floors | `shared/Floors.luau`, `server/Tower.luau`, `server/Goals.luau` |
 | Menus | `client/pages/`, `client/Menu.luau`, `client/Ui.luau` |
+| HUD | `client/Hud.luau`; icons in `client/Icons.luau` |
 
 ## Decisions the user has made
 

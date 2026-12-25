@@ -1,6 +1,6 @@
 # Next plan: ultimates, gear, stat tree, speed
 
-Written on 24 December 2026. This comes **before Phase 5** of [PLAN.md](PLAN.md). It answers the last request in [REQUESTS.md](REQUESTS.md). **Nothing here is built yet.** The code notes come from reading the source; nothing was run in Studio.
+Written on 24 December 2026. This comes **before Phase 5** of [PLAN.md](PLAN.md). It answers the last request in [REQUESTS.md](REQUESTS.md). **Steps A and B are built; C and D are not.** The code notes were written before any of it, from reading the source.
 
 | Step | What you get | Needs from you |
 |---|---|---|
@@ -19,12 +19,14 @@ Do them in this order. A comes first because it needs no downloads. Pause after 
 ## Setup at home
 
 1. Follow the setup in [HANDOFF.md](HANDOFF.md) (Git, Studio, Rojo 7.8.1).
-2. For step B, install Blender from blender.org.
-3. Open the repo folder and say: **"Read HANDOFF.md and NEXT_PLAN.md, then do step A."**
+2. To change the gear models, get Blender 5.3.1 from blender.org.
+3. Open the repo folder and say: **"Read HANDOFF.md and NEXT_PLAN.md, then do step C."**
 
 ---
 
 # Step A. Ultimates that look like anime
+
+**Built on 24 December 2026.** Waiting for the user to play it and say what feels wrong. HANDOFF.md says how it works and what was tested. One item is left for Phase 5: the full spin on the katana's third hit, because there is no katana combo yet.
 
 ## Why they are boring now
 
@@ -116,6 +118,8 @@ Moving the real body through walls or into the air can fight the physics and the
 ---
 
 # Step B. Gear 100x cooler
+
+**Built.** The models are all our own, so none of the free packs below were needed. Studio's importer saves mesh ids, so `shared/GearMeshes.luau` holds those instead of an `.rbxm` file. See "What step B added" in [HANDOFF.md](HANDOFF.md).
 
 ## Why it looks blocky
 
