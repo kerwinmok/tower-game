@@ -26,6 +26,7 @@ local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Structure = require(script.Parent.Structure)
 local Wallet = require(script.Parent.Wallet)
+local Weathering = require(script.Parent.Weathering)
 
 local SEAL_Z = -96 -- the wall between the streets and the boss
 local START = Vector3.new(0, 0, 186)
@@ -82,7 +83,8 @@ local function buildShell(floor)
 	local size, height = Floors.SIZE, Floors.HEIGHT
 	local base = CFrame.new(floor.origin)
 
-	newPart("Ground", vec(size, 6, size), base * CFrame.new(0, -3, 0), info.ground, CONCRETE, folder)
+	newPart("Ground", vec(size, 6, size), base * CFrame.new(0, -3, 0), info.ground, info.skin.ground, folder)
+	Weathering.ground(kit, 0, 0, size, size, info.skin.wear, floor.number or 1)
 	newPart("Ceiling", vec(size, 4, size), base * CFrame.new(0, height + 2, 0), kit.darker, Enum.Material.SmoothPlastic, folder).CastShadow = false
 	for line = -4, 4 do -- seams between the plates of the floor, and beams under the roof
 		kit.trim("block", vec(0.5, 0.06, size), CFrame.new(line * 48, 0.02, 0), kit.dark)
@@ -94,15 +96,15 @@ local function buildShell(floor)
 
 	for side = 0, 3 do
 		local face = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 0, -size / 2)
-		newPart("Wall", vec(size, height, 4), base * face * CFrame.new(0, height / 2, -2), info.wall, METAL, folder).CastShadow = false
+		newPart("Wall", vec(size, height, 4), base * face * CFrame.new(0, height / 2, -2), info.wall, info.skin.wall, folder).CastShadow = false
 		kit.solid(vec(size, 9, 3), face * CFrame.new(0, 4.5, 1.5)).CastShadow = false
 		kit.glow(vec(size, 0.5, 0.3), face * CFrame.new(0, 9.4, 2.6))
 		kit.trim("rod", vec(size, 3, 3), face * CFrame.new(0, 47, 2), kit.darker)
 		kit.glow(vec(size, 0.8, 0.4), face * CFrame.new(0, 51, 0.3))
 		for bay = -4, 3 do
 			local x = (bay + 0.5) * size / 8
-			kit.trim("block", vec(36, 24, 0.8), face * CFrame.new(x, 28, 0.4), kit.dark)
-			kit.trim("block", vec(36, 40, 0.8), face * CFrame.new(x, 80, 0.4), kit.dark)
+			kit.trim("block", vec(36, 24, 0.8), face * CFrame.new(x, 28, 0.4), kit.dark, if bay % 2 == 0 then info.skin.wall else nil)
+			kit.trim("block", vec(36, 40, 0.8), face * CFrame.new(x, 80, 0.4), kit.dark, if bay % 2 == 0 then nil else info.skin.wall)
 			if bay > -4 then
 				local rib = face * CFrame.new(bay * size / 8, 0, 0)
 				kit.trim("block", vec(6, 44, 5), rib * CFrame.new(0, 22, 2.5), kit.darker)
@@ -427,11 +429,21 @@ local function buildOutside()
 			local face = base * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, bottom, -width / 2)
 			local wall = newPart("Wall", vec(width, Floors.SPACING, 4), face * CFrame.new(0, Floors.SPACING / 2, 0), stone:Lerp(dark, tier / 14), CONCRETE, folder)
 			wall.CastShadow = false
+			if tier <= 2 then -- near enough to see what they are made of
+				for column = -5, 5 do
+					for row = 0, 7 do
+						local middle = face * CFrame.new(column * width / 11.4, 26 + row * 48, -2.3)
+						if (column * 3 + row * 5 + side) % 4 ~= 0 then
+							newPart("Panel", vec(36, 44, 1), middle, Weathering.shade(stone:Lerp(dark, 0.22), middle.Position, 0.34), if (column + row) % 3 == 0 then Enum.Material.Limestone elseif (column + row) % 3 == 1 then CONCRETE else Enum.Material.Slate, folder).CastShadow = false
+						end
+					end
+				end
+			end
 			newPart("Ledge", vec(width + 16, 12, 12), face * CFrame.new(0, Floors.SPACING - 6, -4), dark, CONCRETE, folder).CastShadow = false
-			newPart("Band", vec(width * 0.82, 5, 1), face * CFrame.new(0, Floors.SPACING * 0.55, -2.6), glow, NEON, folder).CastShadow = false
+			newPart("Band", vec(width * 0.82, 5, 1), face * CFrame.new(0, Floors.SPACING * 0.55, -3.2), glow, NEON, folder).CastShadow = false
 			for column = -4, 4 do -- tall windows, for a sense of scale
 				if column ~= 0 and math.abs(column) ~= 2 then
-					newPart("Window", vec(9, 70, 1), face * CFrame.new(column * width / 9.4, Floors.SPACING * (0.3 + 0.5 * (column % 2)), -2.2), glow:Lerp(rgb(255, 236, 200), 0.6), Enum.Material.Glass, folder).CastShadow = false
+					newPart("Window", vec(9, 70, 1), face * CFrame.new(column * width / 9.4, Floors.SPACING * (0.3 + 0.5 * (column % 2)), -2.9), glow:Lerp(rgb(255, 236, 200), 0.6), Enum.Material.Glass, folder).CastShadow = false
 				end
 			end
 			for _, x in { -0.5, -0.25, 0.25, 0.5 } do
