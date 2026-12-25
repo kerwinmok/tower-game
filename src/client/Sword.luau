@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local create = require(script.Parent.Create)
 
@@ -20,10 +21,8 @@ local HIP = CFrame.lookAlong(vec(-1.14, -0.86, -1.15), vec(-0.1, -0.2, 0.97))
 local PIECES = { Handle = "Katana_Loose_Handle", Guard = "Katana_Loose_Guard", Blade = "Katana_Loose_Blade", Edge = "Katana_Loose_Edge" }
 local MATERIALS = { Handle = Enum.Material.SmoothPlastic, Guard = Enum.Material.Metal, Blade = Enum.Material.Metal, Edge = Enum.Material.Metal }
 
--- The better the katana's rank in the shop, the better it looks.
-local PLAIN = { blade = WHITE, edge = rgb(226, 236, 246), trail = rgb(170, 220, 255) }
-local GLOWING = { blade = WHITE, edge = rgb(90, 220, 255), trail = rgb(90, 220, 255), isLit = true }
-local EVOLVED = { blade = rgb(44, 40, 62), edge = rgb(168, 130, 255), trail = rgb(168, 130, 255), isLit = true, hasAura = true }
+local ROCK = Elements.list.Rock
+local STONE = vec(3.4, 1.5, 1.02) -- how much bigger the blade is while it is coated in stone
 
 local Sword = {}
 Sword.__index = Sword
@@ -32,11 +31,48 @@ function Sword.isPiece(name)
 	return PIECES[name] ~= nil or name == "Sheath"
 end
 
+-- What changes how it looks. All three are attributes of the player.
+Sword.LOOKS = { "KatanaRank", "Element", "Stone" }
+
+-- The better its rank in the shop, the better it looks, in the colour of the
+-- element it is imbued with. Rock can coat it in stone for a while.
 local function lookOf(model)
 	local player = if model then Players:GetPlayerFromCharacter(model) else Players.LocalPlayer
 	local rank = if player then player:GetAttribute("KatanaRank") or 1 else GLOWS_FROM
-	return if rank >= Catalog.EVOLVED then EVOLVED elseif rank >= GLOWS_FROM then GLOWING else PLAIN
+	local element = Elements.of(player and player:GetAttribute("Element"))
+	local isLit, isEvolved = rank >= GLOWS_FROM, rank >= Catalog.EVOLVED
+	return {
+		blade = if isEvolved then element.dark:Lerp(rgb(24, 22, 34), 0.6) else WHITE,
+		edge = if isLit then element.neon else rgb(226, 236, 246):Lerp(element.color, 0.4),
+		trail = element.color,
+		isLit = isLit,
+		hasAura = isEvolved,
+		isStone = player ~= nil and player:GetAttribute("Stone") ~= nil,
+		element = element,
+	}
 end
+
+local function particles(properties, parent)
+	properties.LightInfluence, properties.LockedToPart, properties.Rotation = 0, true, NumberRange.new(0, 360)
+	create("ParticleEmitter", properties, parent)
+end
+
+-- Small flames or glints along the blade.
+local AURAS = {
+	Fire = function(edge, scale)
+		particles({
+			Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(rgb(255, 206, 110), rgb(220, 60, 16)), LightEmission = 1, Brightness = 2,
+			Size = NumberSequence.new(0.62 * scale, 0.1 * scale), Transparency = NumberSequence.new(0.35, 1), Lifetime = NumberRange.new(0.16, 0.34), Rate = 34,
+			Speed = NumberRange.new(0.4 * scale, 2 * scale), EmissionDirection = Enum.NormalId.Top,
+		}, edge)
+	end,
+	Light = function(edge, scale)
+		particles({
+			Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = ColorSequence.new(rgb(255, 240, 170)), LightEmission = 1, Brightness = 3,
+			Size = NumberSequence.new(0.3 * scale, 0), Lifetime = NumberRange.new(0.2, 0.45), Rate = 11, Speed = NumberRange.new(0.1, 0.8 * scale),
+		}, edge)
+	end,
+}
 
 local function newPart(name, mesh, scale, anchored, parent)
 	local part = GearModel.copy(mesh)
@@ -66,26 +102,39 @@ function Sword.new(parent, anchored, scale, owner)
 		sword.pieces[part] = offset
 		if name == "Blade" then
 			part.Color, part.Reflectance = look.blade, 0.12
+			if look.isStone then
+				part.Size *= STONE
+				part.Material, part.Color, part.Reflectance = Enum.Material.Slate, ROCK.dark:Lerp(ROCK.color, 0.3), 0
+			end
 		elseif name == "Edge" then
 			part.Color = look.edge
-			part.Material = if look.isLit then Enum.Material.Neon else Enum.Material.Metal
+			part.Material = if look.isLit or look.isStone then Enum.Material.Neon else Enum.Material.Metal
 			part.CastShadow = false
+			if look.isStone then -- still shows, as a glowing crack along the stone
+				part.Size *= vec(2.2, 1.25, 1.02)
+			end
+			-- Only behind the last part of the blade: the whole blade drags a wide sheet.
 			sword.trail = create("Trail", {
-				Attachment0 = create("Attachment", { Position = vec(0, -0.1, 1.2) * scale }, part),
+				Attachment0 = create("Attachment", { Position = vec(0, 0.12, -1.05) * scale }, part),
 				Attachment1 = create("Attachment", { Position = vec(0, 0.2, -2.14) * scale }, part),
 				Lifetime = 0.13,
 				LightEmission = 1,
 				LightInfluence = 0,
-				Color = ColorSequence.new(WHITE, look.trail),
-				Transparency = NumberSequence.new(0.15, 1),
+				Color = ColorSequence.new(look.trail, look.element.neon),
+				Transparency = NumberSequence.new(0.3, 1),
+				WidthScale = NumberSequence.new(1, 0.25),
 				Enabled = false,
 			}, part)
 			if look.hasAura then
-				create("ParticleEmitter", {
-					Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(look.edge, rgb(40, 20, 80)),
-					LightEmission = 0.7, LightInfluence = 0, Size = NumberSequence.new(0.35 * scale, 0.7 * scale), Transparency = NumberSequence.new(0.6, 1),
-					Lifetime = NumberRange.new(0.25, 0.5), Rate = 26, Speed = NumberRange.new(0.2, 0.8), LockedToPart = true, Rotation = NumberRange.new(0, 360),
+				particles({
+					Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(look.edge, look.element.dark),
+					LightEmission = 0.7, Size = NumberSequence.new(0.35 * scale, 0.7 * scale), Transparency = NumberSequence.new(0.6, 1),
+					Lifetime = NumberRange.new(0.25, 0.5), Rate = 26, Speed = NumberRange.new(0.2, 0.8),
 				}, part)
+			end
+			local aura = AURAS[look.element.name]
+			if aura then
+				aura(part, scale)
 			end
 		end
 	end

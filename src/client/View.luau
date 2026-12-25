@@ -12,11 +12,14 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
+local Elements = require(Shared.Elements)
 local GearModel = require(Shared.GearModel)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
 local Cinema = require(script.Parent.Cinema)
+local ElementFx = require(script.Parent.ElementFx)
+local StoneCoat = require(script.Parent.StoneCoat)
 local Sword = require(script.Parent.Sword)
 local Ui = require(script.Parent.Ui)
 local create = require(script.Parent.Create)
@@ -43,7 +46,6 @@ local HOLDS = {
 -- Worn gloves are slimmed to these arms, but kept a little too big for them.
 local GLOVE = Vector3.new(0.4, 0.5, 0.4) * SCALE
 local ATTACK_LIFT = 11 -- brings punches up to the crosshair
-local BAND = Color3.fromRGB(60, 190, 255)
 local FLAT = Vector3.new(1, 0, 1)
 local NORMAL_WIDTH = math.tan(math.rad(Config.View.FieldOfView) / 2)
 
@@ -58,6 +60,10 @@ local reasons = {} -- why the body is shown anyway, such as an ultimate
 
 local arms, rightArm, leftArm, sword
 local bands = {} -- on each bare arm
+local trails = {} -- behind each fist
+local swings = 0
+local coats = {} -- [arm] = the stone around it, while there is any
+local isStale = false -- the sword and the arms no longer look the way they should
 local gloves = {} -- [part] = { arm, offset from it, whether it is a piston }
 local glovesFor -- which gloves those are
 local rest = 1 -- 0 during an attack, 1 between them
@@ -78,7 +84,8 @@ local function buildArms(character)
 	}, arms)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 
-	bands, gloves, glovesFor = {}, {}, nil
+	bands, trails, coats, gloves, glovesFor = {}, {}, {}, {}, nil
+	isStale = true
 	local function copy(real)
 		local arm = real:Clone()
 		arm:ClearAllChildren()
@@ -88,9 +95,15 @@ local function buildArms(character)
 		arm.LocalTransparencyModifier = 0
 		arm.Parent = arms
 		bands[arm] = create("Part", {
-			Name = "Band", Size = Vector3.new(0.5, 0.08, 0.5) * SCALE, Color = BAND, Material = Enum.Material.Neon,
+			Name = "Band", Size = Vector3.new(0.5, 0.08, 0.5) * SCALE, Material = Enum.Material.Neon,
 			Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
 		}, arms)
+		table.insert(trails, create("Trail", {
+			Attachment0 = create("Attachment", { Position = Vector3.new(-0.2, -0.3, 0) * SCALE }, bands[arm]),
+			Attachment1 = create("Attachment", { Position = Vector3.new(0.2, -0.3, 0) * SCALE }, bands[arm]),
+			Lifetime = 0.12, LightEmission = 1, LightInfluence = 0, FaceCamera = true,
+			Transparency = NumberSequence.new(0.35, 1), WidthScale = NumberSequence.new(1, 0), Enabled = false,
+		}, bands[arm]))
 		return arm
 	end
 	rightArm, leftArm = copy(realRight), copy(realLeft)
@@ -142,6 +155,36 @@ local function matchGloves(character)
 	end
 end
 
+-- Gives the arms and the sword the look of the element in use.
+local function matchElement()
+	isStale = false
+	if sword then
+		sword:destroy()
+		sword = nil
+	end
+	local element = Elements.of(player:GetAttribute("Element"))
+	for _, band in bands do
+		band.Color = element.neon
+	end
+	for _, trail in trails do
+		trail.Color = ColorSequence.new(element.pale, element.color)
+	end
+end
+
+-- Stone around both arms, unless it is on the sword.
+local function matchStone(wants)
+	if wants == (next(coats) ~= nil) then
+		return
+	end
+	for _, coat in coats do
+		coat:destroy()
+	end
+	coats = {}
+	for arm in if wants then bands else {} do
+		coats[arm] = StoneCoat.new(arms, true, ARM_SIZE / Vector3.new(1, 2, 1) * 1.12)
+	end
+end
+
 -- side is 1 for the right arm and -1 for the left. frame is how the real one is held.
 local function armAt(chest, hold, side, frame)
 	local raised = math.max(-frame.UpVector.Y, 0)
@@ -172,7 +215,11 @@ local function placeArms(dt)
 		return
 	end
 
+	if isStale then
+		matchElement()
+	end
 	local wantsSword = Bodies.hasSword(character)
+	matchStone(not wantsSword and player:GetAttribute("Stone") ~= nil)
 	if wantsSword and not sword then
 		sword = Sword.new(arms, true, SCALE)
 	elseif not wantsSword and sword then
@@ -205,6 +252,9 @@ local function placeArms(dt)
 	for arm, wristband in bands do
 		wristband.CFrame = (if arm == rightArm then right else left) * CFrame.new(0, -0.42 * SCALE, 0)
 	end
+	for arm, coat in coats do
+		coat:place(if arm == rightArm then right else left)
+	end
 	for part, glove in gloves do
 		local pump = if glove.isPiston then CFrame.new(0, (0.12 - 0.34 * (1 - rest)) * GLOVE.Y, 0) else CFrame.identity
 		part.CFrame = (if glove.arm == rightArm then right else left) * glove.at * pump
@@ -216,6 +266,23 @@ function View.swish(duration)
 	if sword then
 		sword:swish(duration)
 	end
+end
+
+-- The same for a punch: light behind both fists.
+function View.swing(duration)
+	ElementFx.swing(player, duration)
+	swings += 1
+	local this = swings
+	for _, trail in trails do
+		trail.Enabled = true
+	end
+	task.delay(duration, function()
+		if swings == this then
+			for _, trail in trails do
+				trail.Enabled = false
+			end
+		end
+	end)
 end
 
 local function apply()
@@ -311,6 +378,11 @@ function View.start()
 		reasons = { down = if player.Character and ActionState.isDown() then true else nil }
 		apply()
 	end)
+	for _, name in Sword.LOOKS do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			isStale = true
+		end)
+	end
 	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
 		task.spawn(onCharacter, player.Character)

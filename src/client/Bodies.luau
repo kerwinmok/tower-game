@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local R6Animator = require(ReplicatedStorage.Shared.R6Animator)
 local Frames = require(script.Parent.Frames)
 local Quality = require(script.Parent.Quality)
+local StoneCoat = require(script.Parent.StoneCoat)
 local Sword = require(script.Parent.Sword)
 
 local FULL_DETAIL = 90 -- studs; further away, bodies move at half the frame rate
@@ -19,6 +20,7 @@ local Bodies = {}
 local bodies = {} -- [model] = animator
 local swords = {} -- [model] = sword
 local sheaths = {} -- [model] = the sheath on the hip
+local coats = {} -- [model] = stone around each forearm
 local drawnUntil = {} -- [model] = time an ultimate's sword goes away
 local connections = {} -- [model] = signals to let go of
 local limbo = {} -- [model] = true while an enemy's body is fading away
@@ -53,7 +55,34 @@ local function dropSword(model)
 	end
 end
 
+-- Is this player's weapon coated in stone? Without a sword, that is their fists.
+local function wearsStone(model)
+	local player = Players:GetPlayerFromCharacter(model)
+	return player ~= nil and player:GetAttribute("Stone") ~= nil and not Bodies.hasSword(model)
+end
+
+local function refreshCoats(model)
+	local wants = bodies[model] ~= nil and wearsStone(model)
+	if wants and not coats[model] then
+		coats[model] = {}
+		for _, name in { "Right Arm", "Left Arm" } do
+			local arm = model:FindFirstChild(name)
+			if arm then
+				local coat = StoneCoat.new(model, false, Vector3.one)
+				coat:weldTo(arm)
+				table.insert(coats[model], coat)
+			end
+		end
+	elseif not wants and coats[model] then
+		for _, coat in coats[model] do
+			coat:destroy()
+		end
+		coats[model] = nil
+	end
+end
+
 local function refreshSword(model)
+	refreshCoats(model)
 	local body = bodies[model]
 	local wants = body ~= nil and Bodies.hasSword(model)
 	if body then
@@ -102,6 +131,7 @@ function Bodies.remove(model)
 	end
 	connections[model] = nil
 	dropSword(model)
+	refreshCoats(model)
 end
 
 local function setFade(model, amount)
@@ -184,12 +214,14 @@ local function add(model)
 end
 
 local function watchPlayer(player)
-	player:GetAttributeChangedSignal("KatanaRank"):Connect(function() -- a better blade
-		if player.Character then
-			dropSword(player.Character)
-			refreshSword(player.Character)
-		end
-	end)
+	for _, name in Sword.LOOKS do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if player.Character then
+				dropSword(player.Character)
+				refreshSword(player.Character)
+			end
+		end)
+	end
 	player.CharacterAdded:Connect(add)
 	player.CharacterRemoving:Connect(Bodies.remove)
 	if player.Character then

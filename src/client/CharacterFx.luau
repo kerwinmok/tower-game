@@ -3,7 +3,9 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Dashes = require(game:GetService("ReplicatedStorage").Shared.Dashes)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Dashes = require(Shared.Dashes)
+local Elements = require(Shared.Elements)
 local Glow = require(script.Parent.Glow)
 local Quality = require(script.Parent.Quality)
 local create = require(script.Parent.Create)
@@ -13,7 +15,9 @@ local FLAT = vec(1, 0, 1)
 
 -- The colour and number of afterimages of each dash.
 local LOOKS = {
-	Normal = { color = rgb(130, 230, 255), ghosts = 1 },
+	LightDash = { color = Elements.list.Light.color, ghosts = 4 },
+	FireDash = { color = Elements.list.Fire.color, ghosts = 2 },
+	RockDash = { color = Elements.list.Rock.color, ghosts = 1 },
 	Evade = { color = rgb(170, 255, 220), ghosts = 3 },
 	Burst = { color = rgb(255, 150, 80), ghosts = 3 },
 	Long = { color = rgb(150, 150, 255), ghosts = 5 },
@@ -30,7 +34,7 @@ local function newTrail(root, x, top, bottom)
 		Lifetime = 0.35,
 		LightEmission = 1,
 		LightInfluence = 0,
-		Color = ColorSequence.new(LOOKS.Normal.color),
+		Color = ColorSequence.new(LOOKS.LightDash.color),
 		Transparency = NumberSequence.new(0.65, 1),
 		WidthScale = NumberSequence.new(1, 0.2),
 		Enabled = false,
