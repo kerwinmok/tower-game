@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildingStyles = require(ReplicatedStorage.Shared.BuildingStyles)
 local Floors = require(ReplicatedStorage.Shared.Floors)
+local Weathering = require(script.Parent.Weathering)
 
 local Buildings = {}
 
@@ -71,10 +72,13 @@ function Buildings.construct(building, isBlocked)
 			until not isBlocked(building, floor)
 		end
 		local part = Buildings.newPart("Block", piece.size, building.cframe * CFrame.new(piece.offset), piece.color, piece.material, model)
+		if piece.material ~= Enum.Material.Neon then
+			part.Color = Weathering.shade(piece.color, part.Position, if piece.glass then 0.06 else 0.16)
+		end
 		part:SetAttribute("Chunk", piece.chunk)
 		if piece.glass then
 			part.Name = "Glass"
-			part.Transparency = 0.35
+			part.Transparency, part.Reflectance = 0.3, 0.14
 		end
 		if piece.column then
 			part.Name = "Column"

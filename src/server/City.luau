@@ -1,9 +1,12 @@
 -- The city streets, and the gang that hangs around in them.
 
 local BuildingStyles = require(game:GetService("ReplicatedStorage").Shared.BuildingStyles)
+local Shapes = require(game:GetService("ReplicatedStorage").Shared.Shapes)
 local Buildings = require(script.Parent.Buildings)
+local FloorKit = require(script.Parent.FloorKit)
 local Mobs = require(script.Parent.Mobs)
 local Safe = require(script.Parent.Safe)
+local Weathering = require(script.Parent.Weathering)
 
 local GRID_X, GRID_Z = 70, 70
 local KERB = 0.4
@@ -23,12 +26,23 @@ local newPart = Buildings.newPart
 local rgb, vec = Color3.fromRGB, Vector3.new
 local random = Random.new()
 
+-- What the years did to the roads.
+local WEAR = {
+	cell = 14, slabs = 70, tone = rgb(78, 79, 86), materials = { Enum.Material.Asphalt, Enum.Material.Concrete, Enum.Material.Asphalt, Enum.Material.DiamondPlate },
+	cracks = 46, stains = 34, puddles = 26, wet = rgb(40, 42, 52),
+}
+
 local City = {}
 
 local folder
 
 local function buildStreets()
-	newPart("Road", GROUND, CFrame.new(0, -GROUND.Y / 2, 0), rgb(92, 94, 102), Enum.Material.Asphalt, folder)
+	newPart("Road", GROUND, CFrame.new(0, -GROUND.Y / 2, 0), rgb(84, 85, 92), Enum.Material.Asphalt, folder)
+	-- Only the roads: whatever is under a building would never be seen.
+	Weathering.ground(FloorKit.new(folder, Vector3.zero, { wall = WEAR.tone, glow = WEAR.tone }, 0), 0, 0, GROUND.X - 8, GROUND.Z - 8, WEAR, 5, function(x, z)
+		local alongX, alongZ = math.abs((x + GRID_X / 2) % GRID_X - GRID_X / 2), math.abs(z % GRID_Z - GRID_Z / 2)
+		return alongX < 11 or alongZ < 11
+	end)
 
 	local function dashes(from, to)
 		local direction = (to - from).Unit
@@ -56,6 +70,7 @@ local function buildStreets()
 end
 
 function City.start()
+	Shapes.load()
 	folder = Instance.new("Folder")
 	folder.Name = "City"
 	folder.Parent = Buildings.map
@@ -66,7 +81,8 @@ function City.start()
 			local style = BuildingStyles.styles[entry[1]]
 			local position = vec((column - 2.5) * GRID_X, KERB, (row - 2) * GRID_Z)
 			local size = BuildingStyles.size(style, entry[2])
-			newPart("Pavement", vec(size.X + 12, KERB, size.Z + 14), CFrame.new(position - vec(0, KERB / 2, 0)), rgb(160, 160, 164), Enum.Material.Pavement, folder)
+			newPart("Pavement", vec(size.X + 12, KERB, size.Z + 14), CFrame.new(position - vec(0, KERB / 2, 0)), Weathering.shade(rgb(150, 148, 148), position, 0.2), Enum.Material.Pavement, folder)
+			newPart("Kerb", vec(size.X + 13.4, KERB * 0.7, size.Z + 15.4), CFrame.new(position - vec(0, KERB * 0.65, 0)), rgb(112, 112, 118), Enum.Material.Granite, folder)
 			Buildings.add({
 				style = style, floors = entry[2], scale = 1, folder = folder,
 				cframe = CFrame.new(position) * CFrame.Angles(0, if row == 1 then math.pi else 0, 0),
