@@ -1,5 +1,5 @@
 --[[
-	What leaves a bow, as it looks: beams of light, arrows on fire and heavy stone bolts.
+	What leaves a bow, as it looks: spears of light, arrows on fire and boulders.
 	It follows the same paths as the server's arrows (see server/Arrows), so what is seen is
 	what hits. Bow decides when, for us and for everybody else.
 ]]
@@ -15,8 +15,10 @@ local Combo = require(script.Parent.Combo)
 local ElementFx = require(script.Parent.ElementFx)
 local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
+local LightFx = require(script.Parent.LightFx)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
+local RockFx = require(script.Parent.RockFx)
 local Sfx = require(script.Parent.Sfx)
 local WorldFx = require(script.Parent.WorldFx)
 local create = require(script.Parent.Create)
@@ -49,29 +51,45 @@ local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- the shaft lies along X
 local HEAD = CFrame.new(0, 0, -1.7) * CFrame.Angles(math.pi / 2, 0, 0)
 
 local function place(item, position, direction)
+	if item.boulder then
+		item.boulder:move(position, direction.Unit)
+		return
+	end
 	local frame = CFrame.lookAlong(position, direction)
 	item.shaft.CFrame = frame * ALONG
 	item.head.CFrame = frame * HEAD
 end
 
 local function take(element, isHeavy)
+	local isRock = element.name == "Rock"
+	if isRock then -- a stone instead of an arrow, while there are enough of them
+		local boulder = RockFx.boulder(if isHeavy then 2.7 else 1.8)
+		if boulder then
+			return { boulder = boulder }
+		end
+	end
 	local item = arrows:take()
 	if not item then
 		return nil
 	end
-	local isRock = element.name == "Rock"
 	item.shaft.Color, item.shaft.Transparency, item.head.Transparency = element.neon, 0, 0
 	item.shaft.Size = if isRock then vec(2.2, 0.26, 0.26) else vec(3, 0.11, 0.11)
-	item.shaft.Material = if isRock then Enum.Material.Basalt else Enum.Material.Neon
+	item.shaft.Material = if isRock then Enum.Material.Slate else Enum.Material.Neon
 	item.head.Size = if isRock then vec(0.85, 1.7, 0.85) else vec(0.3, 0.9, 0.3)
-	item.head.Material = if isRock then Enum.Material.Basalt else Enum.Material.Neon
+	item.head.Material = if isRock then Enum.Material.Slate else Enum.Material.Neon
 	item.head.Color = if isRock then element.color else element.pale
-	item.trail.Color = ColorSequence.new(element.pale, element.color)
+	item.trail.Color = ColorSequence.new(element.pale, element.glow)
 	item.trail.WidthScale = NumberSequence.new(if isHeavy then 3 else 1.5, 0)
+	item.trail:Clear()
+	item.trail.Enabled = true
 	return item
 end
 
 local function giveBack(item)
+	if item.boulder then
+		item.boulder:stop()
+		return
+	end
 	item.trail.Enabled = false
 	item.shaft.CFrame, item.head.CFrame = AWAY, AWAY
 	arrows:give(item)
@@ -99,8 +117,8 @@ local function land(shot, position, direction, hit)
 	else
 		ElementFx.hit(position, element, spec.isHeavy or element.name == "Rock", direction)
 		if element.name == "Rock" and not isMob then
-			WorldFx.chips(CFrame.new(position), Vector3.one * 2, Color3.fromRGB(58, 52, 54), Enum.Material.Basalt, -direction, 8)
-			Glow.dust(position, 6, 4, 16)
+			WorldFx.chips(CFrame.new(position), Vector3.one * 2, rgb(146, 122, 94), Enum.Material.Slate, -direction, 8)
+			RockFx.dust(position, 7, 4, 16)
 		end
 		Sfx.playAt("bowHit", position, if isMob then 0.8 else 0.6)
 	end
@@ -129,8 +147,6 @@ local function fly(shot)
 	local gone, last, handle = 0, os.clock(), nil
 	if item then
 		place(item, shot.muzzle, shot.direction)
-		item.trail:Clear()
-		item.trail.Enabled = true
 	end
 	handle = Frames.run(6, function()
 		if left <= 0 then
@@ -149,7 +165,10 @@ local function fly(shot)
 			left = 0
 			local at = position + step.Unit * hit.Distance
 			local isMob = land(shot, at, velocity.Unit, hit)
-			if item and not isMob and not spec.bursts then -- it stays in the wall for a moment
+			if item and item.boulder then
+				item.boulder:smash(if isMob then velocity.Unit else -velocity.Unit)
+				item = nil
+			elseif item and not isMob and not spec.bursts then -- it stays in the wall for a moment
 				local kept = item
 				item = nil
 				place(kept, at - velocity.Unit * 1.1, velocity.Unit)
@@ -163,8 +182,8 @@ local function fly(shot)
 		left -= step.Magnitude
 		if item then
 			place(item, position + offset * math.max(1 - gone / 34, 0), velocity)
-			if element.name == "Fire" and math.random() < 0.7 * Quality.now.particles then
-				ElementFx.lick(position, spec.isHeavy)
+			if element.name == "Fire" and math.random() < 0.45 then
+				ElementFx.lick(position, spec.isHeavy, velocity.Unit)
 			end
 		end
 		if left <= 0 then
