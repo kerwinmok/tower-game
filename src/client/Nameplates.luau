@@ -3,12 +3,14 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local Cinema = require(script.Parent.Cinema)
 local Pool = require(script.Parent.Pool)
 local create = require(script.Parent.Create)
 
 local Nameplates = {}
 
 local home
+local areHidden = false -- during camera shots
 local shown = {} -- [model] = plate
 
 local plates = Pool.new(40, function()
@@ -52,13 +54,22 @@ local function add(model)
 	plate.gui.Adornee, plate.gui.Enabled = head, true
 	local function refresh(health)
 		plate.fill.Size = UDim2.fromScale(math.clamp(health / humanoid.MaxHealth, 0, 1), 1)
-		plate.gui.Enabled = health > 0
+		plate.gui.Enabled = health > 0 and not areHidden
+	end
+	plate.refresh = function()
+		refresh(humanoid.Health)
 	end
 	plate.signal = humanoid.HealthChanged:Connect(refresh)
 	refresh(humanoid.Health)
 end
 
 function Nameplates.start(parent)
+	Cinema.onChange(function(isPlaying)
+		areHidden = isPlaying
+		for _, plate in shown do
+			plate.refresh()
+		end
+	end)
 	home = create("Folder", { Name = "Nameplates" }, parent)
 	CollectionService:GetInstanceAddedSignal("Mob"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("Mob"):Connect(remove)
