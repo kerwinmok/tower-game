@@ -158,8 +158,9 @@ local STYLES = {
 		Lifetime = NumberRange.new(0.8, 2), Drag = 3, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-40, 40), LightInfluence = 1,
 	},
 	spark = {
-		Texture = SHARD, LightEmission = 1, LightInfluence = 0, Brightness = 2, Size = NumberSequence.new(0.13, 0),
-		Lifetime = NumberRange.new(0.15, 0.4), Speed = NumberRange.new(14, 38), SpreadAngle = EVERYWHERE, Drag = 4, Rotation = NumberRange.new(0, 360),
+		-- Thin lines that point the way they fly.
+		Texture = SHARD, LightEmission = 1, LightInfluence = 0, Brightness = 2, Squash = NumberSequence.new(2.2, 0.8),
+		Lifetime = NumberRange.new(0.15, 0.4), Speed = NumberRange.new(14, 38), SpreadAngle = EVERYWHERE, Drag = 4, Orientation = Enum.ParticleOrientation.VelocityParallel,
 	},
 	mote = {
 		Texture = STAR, LightEmission = 1, LightInfluence = 0, Brightness = 3, Transparency = NumberSequence.new(0, 1),
@@ -213,8 +214,10 @@ function Glow.dust(position, count, size, speed, spread)
 end
 
 function Glow.sparks(position, color, count)
+	local distance = (Workspace.CurrentCamera.CFrame.Position - position).Magnitude
 	emit("spark", position, count, function(emitter)
 		emitter.Color = ColorSequence.new(color)
+		emitter.Size = NumberSequence.new(math.clamp(distance * 0.022, 0.03, 0.15), 0)
 	end)
 end
 
