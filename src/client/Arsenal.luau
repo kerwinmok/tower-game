@@ -20,12 +20,13 @@ local player = Players.LocalPlayer
 
 local Arsenal = {}
 
-local attacks = {} -- [weapon] = { press, release, cancel }
+local attacks = {} -- [weapon, or its other form] = { press, release, cancel }
 local skills = {} -- [skill] = what it does
 local listeners = {}
 local shown = {}
 
--- What the attack key does while this weapon is held: press(), release() and cancel().
+-- What the attack key does while this weapon is held: press(), release() and cancel(). For
+-- another form of a weapon, the name of the form takes the place of the weapon's.
 function Arsenal.attack(weapon, attack)
 	attacks[weapon] = attack
 end
@@ -39,23 +40,28 @@ function Arsenal.weapon()
 	return player.Character and player.Character:GetAttribute("Weapon") or Loadout.START
 end
 
--- What one of the keys does right now: an entry from Loadout.
-function Arsenal.slot(slot)
-	return Loadout.slot(Arsenal.weapon(), slot)
+-- The other form it is in, or nil.
+function Arsenal.form()
+	return player.Character and player.Character:GetAttribute("Form")
 end
 
--- Calls fn(weapon, element) now, and after every swap of either.
+-- What one of the keys does right now: an entry from Loadout.
+function Arsenal.slot(slot)
+	return Loadout.slot(Arsenal.weapon(), slot, Arsenal.form())
+end
+
+-- Calls fn(weapon, element, form) now, and after every swap of any of them.
 function Arsenal.onChange(fn)
 	table.insert(listeners, fn)
-	fn(Arsenal.weapon(), Data.element)
+	fn(Arsenal.weapon(), Data.element, Arsenal.form())
 end
 
 local function check()
-	local weapon, element = Arsenal.weapon(), player:GetAttribute("Element") or Data.element
-	if weapon ~= shown.weapon or element ~= shown.element then
-		shown.weapon, shown.element = weapon, element
+	local weapon, form, element = Arsenal.weapon(), Arsenal.form(), player:GetAttribute("Element") or Data.element
+	if weapon ~= shown.weapon or form ~= shown.form or element ~= shown.element then
+		shown.weapon, shown.form, shown.element = weapon, form, element
 		for _, fn in listeners do
-			task.spawn(fn, weapon, element)
+			task.spawn(fn, weapon, element, form)
 		end
 	end
 end
@@ -72,13 +78,33 @@ function Arsenal.hold(name)
 		Abilities.onBlocked("locked", name)
 	elseif player.Character and Arsenal.weapon() ~= name then
 		Arsenal.cancel()
+		player.Character:SetAttribute("Form", nil)
 		player.Character:SetAttribute("Weapon", name) -- shows at once here; the server tells everyone else
 		Data.ask("hold", name)
 	end
 end
 
+-- Changes the weapon in hand to its other form, or back again. Returns whether it did.
+function Arsenal.toggle()
+	local character, before = player.Character, Arsenal.form()
+	local name, form = next(Loadout.of(Arsenal.weapon()).forms)
+	local wanted = if before == name then nil else name
+	local isUsed = Abilities.use(form.skill, {
+		undo = function()
+			if player.Character == character then
+				character:SetAttribute("Form", before)
+			end
+		end,
+	}, wanted ~= nil)
+	if isUsed then
+		Arsenal.cancel()
+		character:SetAttribute("Form", wanted)
+	end
+	return isUsed
+end
+
 function Arsenal.press()
-	attacks[Arsenal.weapon()].press()
+	(attacks[Arsenal.form()] or attacks[Arsenal.weapon()]).press()
 end
 
 function Arsenal.release()
@@ -90,7 +116,7 @@ end
 function Arsenal.use(slot)
 	local name = Arsenal.slot(slot).skill
 	local use = skills[name]
-	if Skills[name].charge then
+	if Skills[name].isUltimate then
 		use()
 	else
 		Combo.press("skill", use)
@@ -100,6 +126,7 @@ end
 function Arsenal.start()
 	local function watch(character)
 		character:GetAttributeChangedSignal("Weapon"):Connect(check)
+		character:GetAttributeChangedSignal("Form"):Connect(check)
 		check()
 	end
 	player.CharacterAdded:Connect(watch)

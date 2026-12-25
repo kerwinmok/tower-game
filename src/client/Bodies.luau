@@ -89,7 +89,8 @@ local function refreshSword(model)
 	local wants = body ~= nil and Bodies.hasSword(model)
 	if body then
 		local mob = CollectionService:HasTag(model, "Mob") and MobTypes[model.Name]
-		body.stance = if wants then "Katana" elseif mob then mob.stance or "Fists" else Loadout.of(model:GetAttribute("Weapon")).stance
+		local weapon, form = model:GetAttribute("Weapon"), model:GetAttribute("Form")
+		body.stance = if mob then mob.stance or "Fists" elseif wants and weapon ~= "Katana" then "Katana" else Loadout.of(weapon, form).stance
 		body.isArmed = mob and mob.stance ~= nil or false
 	end
 	if wants and not swords[model] then
@@ -204,6 +205,9 @@ local function add(model)
 	body.isDown = model:GetAttribute("Down") == true
 	connections[model] = {
 		model:GetAttributeChangedSignal("Weapon"):Connect(function()
+			refreshSword(model)
+		end),
+		model:GetAttributeChangedSignal("Form"):Connect(function()
 			refreshSword(model)
 		end),
 		model:GetAttributeChangedSignal("Running"):Connect(function()
