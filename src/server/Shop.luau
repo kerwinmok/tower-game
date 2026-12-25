@@ -24,6 +24,10 @@ function Shop.buy(player, id, rank)
 		return
 	end
 	data.owned[id] = step.rank
+	if item.element == id then
+		Catalog.awaken(data.owned, id)
+		Progression.refresh(player, false) -- its rank is part of their damage
+	end
 	Progression.share(player, "owned")
 	Broadcast.to(player, "bought", id, step.rank)
 end

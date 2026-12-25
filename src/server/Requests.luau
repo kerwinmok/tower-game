@@ -3,6 +3,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Floors = require(ReplicatedStorage.Shared.Floors)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
@@ -62,6 +64,7 @@ local kinds = {
 	spend = { 8, 12, Progression.spendPoints },
 	respec = { 1, 2, Progression.resetPoints },
 	dash = { 5, 5, Progression.chooseDash },
+	imbue = { 3, 4, Progression.imbue },
 
 	buy = { 4, 4, Shop.buy },
 	wear = { 5, 5, Inventory.wear },
@@ -91,6 +94,17 @@ if RunService:IsStudio() then
 			Abilities.refresh(player)
 			Vitals.fill(player)
 			Vitals.addCharge(player, 100)
+		end
+	end }
+	-- As if they had been born with another element.
+	kinds.testElement = { 3, 3, function(player, name)
+		local data = Profile.get(player)
+		if data and Elements.list[name] then
+			data.innate = name
+			Catalog.awaken(data.owned, name)
+			Progression.imbue(player, name)
+			Progression.refresh(player, false)
+			Progression.share(player)
 		end
 	end }
 	kinds.testGear = { 2, 2, function(player, count)

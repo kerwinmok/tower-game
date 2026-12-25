@@ -11,6 +11,7 @@ local Vitals = require(script.Parent.Vitals)
 local DASH_TIME = 2.5 -- seconds after a dash in which hits also teach Movement
 local MOVING_SHARE = 0.8
 local DODGE_WORTH = 6
+local IMBUED_SHARE = 0.5 -- of every other hit also teaches the element
 
 local Training = {}
 
@@ -39,6 +40,9 @@ end
 function Training.hit(player, track, work, mobLevel)
 	work *= Mastery.worth(player:GetAttribute("Level") or 1, mobLevel)
 	Training.add(player, track, work)
+	if track ~= "Element" then
+		Training.add(player, "Element", work * IMBUED_SHARE)
+	end
 	if os.clock() - (dashedAt[player] or 0) < DASH_TIME or Vitals.isFast(player) then
 		Training.add(player, "Movement", work * MOVING_SHARE)
 	end
