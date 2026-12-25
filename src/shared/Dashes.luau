@@ -6,6 +6,10 @@
 
 	shoves is the damage to enemies in the way, in plain punches. evolved is what
 	changes at the top rank.
+
+	Each element has a dash too, which everyone uses until they choose another. It
+	may also leave something behind: a trail that burns whoever stands in it, a
+	ram that breaks the wall it ends at, and a burst where it ends.
 ]]
 
 local Workspace = game:GetService("Workspace")
@@ -16,9 +20,18 @@ local BODY = Vector3.new(2, 4.4, 1.6)
 
 local Dashes = {}
 
-Dashes.ORDER = { "Normal", "Evade", "Burst", "Long", "Blink" }
+-- Element stands for the dash of whichever element is in use.
+Dashes.ORDER = { "Element", "Evade", "Burst", "Long", "Blink" }
 Dashes.list = {
-	Normal = { name = "Dash", energy = 12, distance = 14, cooldown = 0.8, duration = 0.2, immune = 0.3, evolved = { charges = 2 } },
+	LightDash = { name = "Flash Step", energy = 13, distance = 20, cooldown = 0.8, duration = 0.11, immune = 0.3, evolved = { charges = 2 } },
+	FireDash = {
+		name = "Flame Dash", energy = 16, distance = 17, cooldown = 1, duration = 0.2, immune = 0.3,
+		trail = { damage = 0.45, lasts = 2.5, every = 0.5, width = 4.5 }, evolved = { burst = { damage = 1.8, radius = 11 } },
+	},
+	RockDash = {
+		name = "Boulder Charge", energy = 20, distance = 17, cooldown = 1.4, duration = 0.32, immune = 0.4,
+		shoves = 1.4, movesAll = true, ram = { damage = 5, splash = 5 }, evolved = { burst = { damage = 1.8, radius = 13 } },
+	},
 	Evade = { name = "Evade Step", energy = 16, distance = 17, cooldown = 1, duration = 0.26, immune = 0.5, cancels = true, evolved = { refunds = true } },
 	Burst = { name = "Burst Dash", energy = 24, distance = 28, cooldown = 1.8, duration = 0.26, immune = 0.34, shoves = 0.8, evolved = { shoves = 2.4, movesAll = true } },
 	Long = { name = "Long Dash", energy = 36, distance = 50, cooldown = 3.5, duration = 0.42, immune = 0.4, evolved = { shoves = 1.6 } },
@@ -27,6 +40,11 @@ Dashes.list = {
 
 for _, dash in Dashes.list do
 	dash.evolved = setmetatable(dash.evolved, { __index = dash })
+end
+
+-- The id of a dash someone has chosen.
+function Dashes.idOf(name, element)
+	return if name == "Element" then element .. "Dash" else name
 end
 
 function Dashes.of(name, isEvolved)
