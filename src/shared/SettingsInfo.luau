@@ -19,6 +19,8 @@ SettingsInfo.keys = {
 	{ key = "Dash", title = "Dash", defaults = { "Q", "ButtonL1" } },
 	{ key = "NextDash", title = "Change dash", defaults = { "Z", "DPadLeft" } },
 	{ key = "Run", title = "Blitz Run", defaults = { "LeftShift", "ButtonL2" } },
+	{ key = "Element", title = "Element move", defaults = { "C", "ButtonL3" } },
+	{ key = "NextElement", title = "Change element", defaults = { "X", "Unknown" } }, -- no gamepad button is left for it
 	{ key = "Skill1", title = "Skill 1", defaults = { "E", "ButtonB" } },
 	{ key = "Skill2", title = "Skill 2", defaults = { "R", "ButtonY" } },
 	{ key = "Ultimate", title = "Ultimate", defaults = { "T", "ButtonR1" } },

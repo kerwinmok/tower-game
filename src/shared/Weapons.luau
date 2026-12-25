@@ -17,4 +17,10 @@ Weapons.Fists = {
 	chargeTime = 0.3,
 }
 
+Weapons.Katana = {
+	-- One after another. The odd ones cut "/" and the even ones "\".
+	swings = { "SlashDown", "SlashAcross", "SlashRise", "SlashSpin" },
+	reset = 1.6, -- pause, after it could be used again, that goes back to the first
+}
+
 return Weapons
