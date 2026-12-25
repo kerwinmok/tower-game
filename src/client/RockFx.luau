@@ -101,4 +101,58 @@ function RockFx.spike(foot, height, width, way, lean, lasts)
 	end)
 end
 
+-- Pieces ----------------------------------------------------------------------------
+
+local shards = Pool.new(56, function()
+	return Shapes.part("spike", Vector3.one, { Name = "Shard", CFrame = AWAY, Material = Enum.Material.Basalt, Parent = Glow.folder })
+end)
+
+local function hide(shard)
+	shard.CFrame = AWAY
+	shards:give(shard)
+end
+
+-- Sharp pieces thrown out of a point, mostly towards direction, that land on the ground.
+function RockFx.debris(position, direction, count, size, force)
+	local flying = {}
+	local floor = RockFx.floor(position)
+	local low = if floor then floor.Y + 0.1 else position.Y - 12
+	for index = 1, math.round(count * Quality.now.particles) do
+		local shard = shards:take()
+		if not shard then
+			break
+		end
+		local scale = size * (0.45 + math.random() * 0.8)
+		shard.Color = if index % 3 == 0 then OBSIDIAN else BASALT:Lerp(ROCK.color, math.random() * 0.2)
+		shard.Size = vec(scale * 0.62, scale * 1.25, scale * 0.55)
+		flying[index] = {
+			shard = shard, at = position, turn = CFrame.Angles(math.random() * 6, math.random() * 6, 0),
+			speed = direction * force * (0.35 + math.random() * 0.75) + vec(math.random() - 0.5, 0.25 + math.random() * 0.75, math.random() - 0.5) * force,
+			spin = vec(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 26,
+		}
+	end
+	local total = 0.95
+	Frames.run(total, function(progress)
+		local now = progress * total
+		local parts, frames = {}, {}
+		for index, piece in flying do
+			local at = piece.at + piece.speed * now - UP * GRAVITY / 2 * now * now
+			if at.Y < low and not piece.landed then
+				piece.landed, piece.turnedFor = vec(at.X, low, at.Z), now
+			end
+			if piece.landed then -- stays there, until it sinks away
+				at = piece.landed - UP * math.max(progress - 0.7, 0) * 4
+			end
+			local turned = piece.turnedFor or now
+			parts[index] = piece.shard
+			frames[index] = CFrame.new(at) * piece.turn * CFrame.Angles(piece.spin.X * turned, piece.spin.Y * turned, piece.spin.Z * turned)
+		end
+		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end, function()
+		for _, piece in flying do
+			hide(piece.shard)
+		end
+	end)
+end
+
 return RockFx
