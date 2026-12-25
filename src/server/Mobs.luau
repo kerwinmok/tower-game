@@ -3,6 +3,8 @@
 
 	Each one is always in a single state:
 	idle -> chase -> windup -> (lunge) -> recover -> chase, or stagger when hit.
+
+	Shields, armor plates and weak points are explained in shared/MobTypes.
 ]]
 
 local PathfindingService = game:GetService("PathfindingService")
@@ -17,6 +19,7 @@ local Levels = require(ReplicatedStorage.Shared.Levels)
 local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
 local Broadcast = require(script.Parent.Broadcast)
 local Characters = require(script.Parent.Characters)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Collapse = require(script.Parent.Collapse)
 local Goals = require(script.Parent.Goals)
 local Hits = require(script.Parent.Hits)
@@ -46,6 +49,12 @@ local HARVEST = 10 -- energy from the Soul Harvest hat
 local BURN_FOR, BURN_TICKS = 3, 6 -- seconds, and how many times it hurts in that time
 
 local FLAT = Vector3.new(1, 0, 1)
+
+local BROKEN = 1.6 -- seconds an enemy reels for when its shield or armor breaks
+local PIERCED_SHIELD = 0.6 -- of a hit that ignores armor gets through a shield
+
+local STAGGER, HEAVY_STAGGER = 0.38, 0.8 -- seconds a hit interrupts an enemy for
+local HELD = 0.45 -- how much of a push still moves a stunned enemy, so it stays in reach
 
 local random = Random.new()
 
@@ -84,6 +93,11 @@ function Mobs.spawn(typeName, level, position, options)
 	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3 * size) * CFrame.Angles(0, random:NextNumber(0, 6), 0))
 	MobBodies.wake(model)
 
+	model:SetAttribute("Role", kind.role)
+	model:SetAttribute("Shield", if kind.shield then 1 else nil)
+	model:SetAttribute("Plates", if kind.plates then 1 else nil)
+	MobBodies.showPieces(model, "Shield", true)
+	MobBodies.showPieces(model, "Plate", true)
 	local mob = {
 		type = typeName, kind = kind, level = level,
 		model = model, humanoid = humanoid, root = model.HumanoidRootPart,
@@ -94,6 +108,8 @@ function Mobs.spawn(typeName, level, position, options)
 		lastSpot = position, stuckFor = 0,
 	}
 	for index in kind.attacks do
+		shield = if kind.shield then humanoid.MaxHealth * kind.shield.health else 0,
+		plates = if kind.plates then humanoid.MaxHealth * kind.plates.health else 0,
 		mob.readyAt[index] = os.clock() + random:NextNumber(0.4, 1.4)
 	end
 	byModel[model] = mob
@@ -107,6 +123,9 @@ local function forget(mob)
 	local index = table.find(Mobs.all, mob)
 	if index then
 		table.remove(Mobs.all, index)
+	mob.model:SetAttribute("Stunned", nil)
+	mob.model:SetAttribute("Shield", nil)
+	mob.model:SetAttribute("Plates", nil)
 	end
 	mob.gone = true
 end
@@ -223,12 +242,111 @@ local function smoulder(mob, now)
 end
 
 --[[
-	how: heavy (staggers for longer), crit, noCharge (does not fill the Ultimate),
+	how: heavy (staggers for longer), stun (seconds it cannot do anything), ignites
+	(sets off what is left to burn, this much harder), crit, noCharge (does not fill the Ultimate),
 	track (the mastery this hit trains), isBurn (only hurts), and isPlain (not a hit
+local function isStunned(mob)
+	return mob.stunnedUntil ~= nil and os.clock() < mob.stunnedUntil
+end
+
+-- Interrupts whatever an enemy is doing. A shorter stagger never ends a longer one.
+local function stagger(mob, seconds)
+	local ends = os.clock() + seconds
+	mob.untilTime = if mob.state == "stagger" then math.max(mob.untilTime, ends) else ends
+	mob.state = "stagger"
+	mob.nextThink = 0
+	mob.humanoid:Move(Vector3.zero) -- or it would keep walking to where it was going
+	if not isStunned(mob) then
+		animate(mob, nil)
+	end
+end
+
+local function stun(mob, seconds)
+	local now = os.clock()
+	if mob.boss then
+		if now < (mob.steadyUntil or 0) then
+			return
+		end
+		mob.steadyUntil = now + Weapons.Stun.bossEvery
+		seconds *= Weapons.Stun.bossShare
+	end
+	mob.stunnedUntil = now + seconds
+	stagger(mob, seconds)
+	animate(mob, "Stunned", 1 / seconds)
+	mob.model:SetAttribute("Stunned", Workspace:GetServerTimeNow() + seconds) -- until when, for every screen
+end
+
+-- Where a hit came from and which way it went. Whoever fights up close does not say.
+local function wayOf(mob, player, how)
+	if how.direction then
+		return how.origin or mob.root.Position - how.direction * 4, how.direction, true
+	end
+	local root = player and Characters.rootOf(player)
+	local offset = if root then mob.root.Position - root.Position else mob.root.CFrame.LookVector
+	return if root then root.Position else mob.root.Position - offset, if offset.Magnitude > 0.1 then offset.Unit else Vector3.zAxis, false
+end
+
+-- Whether a hit finds the weak point: from the side it faces, and close enough if aimed.
+local function findsWeak(mob, origin, direction, isAimed)
+	local weak = mob.kind.weak
+	local limb = weak and mob.model:FindFirstChild(weak.limb)
+	if not limb or limb.CFrame:VectorToWorldSpace(weak.out):Dot(direction) > -0.3 then
+		return false
+	elseif not isAimed then
+		return weak.fromBehind == true
+	end
+	local offset = limb.CFrame:PointToWorldSpace(weak.at * mob.scale) - origin
+	return (offset - direction * offset:Dot(direction)).Magnitude < weak.size * mob.scale
+end
+
+local function breakOff(mob, name)
+	mob.model:SetAttribute(if name == "Shield" then "Shield" else "Plates", nil)
+	MobBodies.showPieces(mob.model, name, false)
+	Broadcast.area(mob.area, "broken", mob.model, name)
+	stagger(mob, BROKEN)
+end
+
+-- What a shield and armor leave of a hit, and what to say about it on screen.
+local function guard(mob, damage, player, how)
+	local origin, direction, isAimed = wayOf(mob, player, how)
+	local kind, note = mob.kind, nil
+	if findsWeak(mob, origin, direction, isAimed) then
+		damage *= Weapons.Weak * (how.weak or 1)
+		note = "weak"
+	end
+	local isFacing = -mob.root.CFrame.LookVector:Dot(direction) > math.cos(math.rad(if kind.shield then kind.shield.arc / 2 else 0))
+	if mob.shield > 0 and isFacing and not isStunned(mob) then
+		mob.shield -= damage * (how.cracks or 1)
+		damage *= if how.piercing then PIERCED_SHIELD else Weapons.ShieldLeak
+		note = "blocked"
+		if mob.shield <= 0 then
+			breakOff(mob, "Shield")
+			note = "broke"
+		else
+			mob.model:SetAttribute("Shield", mob.shield / (mob.humanoid.MaxHealth * kind.shield.health))
+		end
+	elseif mob.plates > 0 and not how.piercing and note ~= "weak" then
+		mob.plates -= damage * (how.cracks or 1)
+		damage *= 1 - kind.plates.cut
+		note = "armor"
+		if mob.plates <= 0 then
+			breakOff(mob, "Plate")
+			note = "broke"
+		else
+			mob.model:SetAttribute("Plates", mob.plates / (mob.humanoid.MaxHealth * kind.plates.health))
+		end
+	end
+	return damage, note
+end
+
 	of the player's own, so their element has no part in it).
 ]]
 function Mobs.hurt(mob, damage, knock, player, how)
 	if mob.gone then
+
+	Against protection: piercing (ignores armor), cracks (times the damage to shields and
+	armor), stagger (seconds, whoever it is), weak (times the damage to a weak point), and
+	origin and direction for anything that was aimed.
 		return
 	end
 	how = how or {}
@@ -240,9 +358,22 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		if stats.burn > 0 then
 			ignite(mob, damage * stats.burn, player, how.track)
 		end
+		local left = if how.ignites and mob.burn then mob.burn.left * how.ignites else 0
+		if left > 0 then
+			mob.burn = nil
+			mob.model:SetAttribute("Burning", nil)
+		end
 	end
 	if player then
 		if mob.humanoid.Health < most * FINISH_BELOW and Progression.special(player, "Gloves") then
+		damage += left
+	end
+	local note
+	if not how.isBurn then
+		damage, note = guard(mob, damage, player, how)
+		if note == "blocked" then
+			knock *= 0.15
+		end
 			damage *= FINISH_BONUS
 		end
 		if how.track then
@@ -263,7 +394,7 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		end
 	end
 	mob.humanoid.Health = math.max(mob.humanoid.Health - damage, 0)
-	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn)
+	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn, note)
 	if mob.humanoid.Health <= 0 then
 		knockOut(mob, knock, player, how.heavy)
 		return
@@ -274,17 +405,19 @@ function Mobs.hurt(mob, damage, knock, player, how)
 	if mob.boss then
 		mob.root.AssemblyLinearVelocity += knock * 0.12
 	else
-		mob.root.AssemblyLinearVelocity = knock / mob.scale
-		if how.heavy or not mob.kind.steady then
-			mob.state = "stagger"
-			mob.untilTime = os.clock() + (if how.heavy then 0.8 else 0.38)
-			mob.nextThink = 0
-			animate(mob, nil)
+		mob.root.AssemblyLinearVelocity = knock / mob.scale * (if isStunned(mob) and not how.heavy then HELD else 1)
+		if how.stagger then
+			stagger(mob, how.stagger)
+		elseif note ~= "blocked" and (how.heavy or not mob.kind.steady) then
+			stagger(mob, if how.heavy then HEAVY_STAGGER else STAGGER)
 		end
 	end
 end
 
 -- The nearest player in the mob's area, and how far away they are.
+	if how.stun then
+		stun(mob, how.stun)
+	end
 local function nearestPlayer(mob)
 	local best, bestDistance = nil, math.huge
 	for _, player in Players:GetPlayers() do
