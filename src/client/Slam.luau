@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Config = require(ReplicatedStorage.Shared.Config).Slam
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Abilities = require(script.Parent.Abilities)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
@@ -103,7 +104,7 @@ local function run(action, body, root, humanoid)
 	body:play("Land")
 	CameraFx.kick(-4, 0, 0)
 	CameraFx.punchZoom(-12)
-	WorldFx.slam(root.Position - vec(0, 2.9, 0), Catalog.slamRadius(Data.owned))
+	WorldFx.slam(root.Position - vec(0, 2.9, 0), Catalog.slamRadius(Data.owned), Elements.of(Data.element).color)
 end
 
 function Slam.use()

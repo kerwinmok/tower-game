@@ -16,6 +16,7 @@ local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
 local CharacterFx = require(script.Parent.CharacterFx)
 local Data = require(script.Parent.Data)
+local ElementFx = require(script.Parent.ElementFx)
 local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
 local Sfx = require(script.Parent.Sfx)
@@ -40,13 +41,15 @@ local function animationFor(name, side)
 		return "Blink"
 	elseif name == "Evade" and (side == "Left" or side == "Right") then
 		return "Evade" .. side
+	elseif name == "RockDash" and side == "Forward" then
+		return "Ram"
 	end
 	return "Dash" .. side
 end
 
 local function playOn(body, name, side)
 	local dash = Dashes.list[name]
-	body:play(animationFor(name, side), if dash.blink then 1 else math.clamp(0.2 / dash.duration, 0.6, 1.1))
+	body:play(animationFor(name, side), if dash.blink then 1 else math.clamp(0.2 / dash.duration, 0.6, 1.5))
 end
 
 -- Vanishing in one place and turning up in another.
@@ -63,7 +66,7 @@ local function blinkEffects(model, from, to)
 		Glow.ring(to - Vector3.yAxis * 1.5, 9, 1, 0.3, GOLD)
 		Glow.ring(to, 5, 0.6, 0.2, Color3.new(1, 1, 1))
 		Glow.flash(to, GOLD, 26, 5, 0.25)
-		Sfx.playAt("leap", to, 0.7)
+		Sfx.playAt("arrive", to, 0.9)
 	end)
 end
 
@@ -111,11 +114,12 @@ local function runDash(body, root, humanoid, name, direction, side)
 	local size = dash.distance / 14
 	CameraFx.punchZoom(if side == "Back" then -5 else 6 + 3 * size)
 	CameraFx.kick(way.Z * 1.6, 0, -way.X * (3 + size))
-	Sfx.play("leap", 0.45 + 0.1 * size)
-	if size > 1.5 then
-		Sfx.play("burst", 0.5)
+	Sfx.play("dash", 0.6 + 0.12 * size, 1.15 - 0.08 * size)
+	if Sfx.has("dash" .. name) then
+		Sfx.play("dash" .. name, 0.9)
 	end
 	CharacterFx.dash(body.model, name)
+	ElementFx.dash(root, name, direction)
 
 	-- Fast out of the gate, easing off so the total comes to the full distance.
 	-- The extra tenth is what the ground takes away.
@@ -133,13 +137,18 @@ local function runDash(body, root, humanoid, name, direction, side)
 	end
 end
 
+-- Which dash that is: the chosen one, or the one of the element in use.
+function Dash.id()
+	return Dashes.idOf(Data.dash, Data.element)
+end
+
 -- The dash in use, evolved if it has been.
 function Dash.current()
-	return Dashes.of(Data.dash, Catalog.isEvolved(Data.owned, Data.dash))
+	return Dashes.of(Dash.id(), Catalog.isEvolved(Data.owned, Dash.id()))
 end
 
 function Dash.cost()
-	return Dash.current().energy * Data.stats().dashCost * Catalog.dashCost(Data.rank(Data.dash))
+	return Dash.current().energy * Data.stats().dashCost * Catalog.dashCost(Data.rank(Dash.id()))
 end
 
 function Dash.use()
@@ -148,7 +157,7 @@ function Dash.use()
 	if not humanoid or not ActionState.canBegin("dash") then
 		return
 	end
-	local name = Data.dash
+	local name = Dash.id()
 	local dash = Dash.current()
 	local root = body.root
 	local direction = humanoid.MoveDirection * FLAT
@@ -199,10 +208,10 @@ function Dash.next()
 	local at = table.find(Dashes.ORDER, Data.dash) or 1
 	for step = 1, #Dashes.ORDER - 1 do
 		local name = Dashes.ORDER[(at + step - 1) % #Dashes.ORDER + 1]
-		if Data.has(name) then
-			Data.dash = name
+		if name == "Element" or Data.has(name) then
+			Data.set("dash", name)
 			Data.ask("dash", name)
-			return Catalog.nameOf(Data.owned, name)
+			return Catalog.nameOf(Data.owned, Dash.id())
 		end
 	end
 	return nil
@@ -220,7 +229,8 @@ function Dash.seen(who, name, direction, from, to)
 		hide(body.model, 0.12)
 	else
 		CharacterFx.dash(body.model, name)
-		Sfx.playAt("leap", body.root.Position, 0.6)
+		ElementFx.dash(body.root, name, direction)
+		Sfx.playAt(if Sfx.has("dash" .. name) then "dash" .. name else "dash", body.root.Position, 0.8)
 	end
 end
 
