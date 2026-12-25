@@ -16,10 +16,19 @@ local LEVELS = {
 
 local Quality = { now = LEVELS.High }
 
+local function apply()
+	local level = table.clone(LEVELS[Settings.get("quality")])
+	level.particles *= Settings.get("effects")
+	level.lights = if Settings.get("lights") then level.lights else 0
+	Quality.now = level
+end
+
 function Quality.start()
-	Settings.watch("quality", function(name)
-		local level = LEVELS[name]
-		Quality.now = level
+	Settings.watch("effects", apply)
+	Settings.watch("lights", apply)
+	Settings.watch("quality", function()
+		apply()
+		local level = Quality.now
 		Lighting.GlobalShadows = level.shadows
 		Lighting.Bloom.Enabled = level.bloom
 		Lighting.SunRays.Enabled = level.rays

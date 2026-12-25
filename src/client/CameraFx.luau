@@ -20,6 +20,7 @@ local CameraFx = {
 	stride = 0, -- advances with each step, shared with the arms
 	speed = 0,
 	bobbing = 1, -- turned down in third person
+	pull = 0, -- degrees that a drawn bow narrows the view by
 }
 
 local clean, applied
@@ -100,7 +101,7 @@ local function apply(dt)
 	lean += (-sideways * 0.055 * (0.5 + run) * math.max(comfort(), 0.3) - lean) * math.min(dt * 8, 1)
 	stretch += (run * (0.45 + 0.55 * ahead) - stretch) * math.min(dt * 7, 1)
 
-	local step = math.min(velocity.Magnitude / RUN_SPEED, 1) * (if grounded then 1 else 0) * comfort() * CameraFx.bobbing
+	local step = math.min(velocity.Magnitude / RUN_SPEED, 1) * (if grounded then 1 else 0) * comfort() * CameraFx.bobbing * Settings.get("bob")
 	local bob = Vector3.new(
 		math.cos(CameraFx.stride) * 0.05,
 		-math.abs(math.sin(CameraFx.stride)) * 0.1,
@@ -113,7 +114,7 @@ local function apply(dt)
 	end
 
 	-- During an ultimate the picture comes from a camera shot instead.
-	local normal = Config.View.FieldOfView + (Config.View.RunFieldOfView - Config.View.FieldOfView) * stretch
+	local normal = Settings.get("fov") + (Config.View.RunFieldOfView - Config.View.FieldOfView) * stretch - CameraFx.pull
 	local view, fov, filmed = Cinema.apply(clean, normal, dt)
 	-- Close-ups magnify every movement, so they get less of it.
 	local size = 1 + (math.min(fov / normal, 1) - 1) * filmed
