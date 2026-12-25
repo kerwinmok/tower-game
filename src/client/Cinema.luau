@@ -17,7 +17,12 @@
 		lookAt, lookTo   what it points at, as an offset or a function, and at
 		                 the finish if that is another offset
 		fov, roll        { at the start, at the finish }
-		ease             "even", "out" or "both"
+		ease             "even", "out", "both", "rush" (faster and faster) or "whip"
+		                 (there at once, a little too far, and back)
+		shake            how much it trembles, as if held by hand; 1 is a lot
+		smear            true, or the direction in degrees: the cut to this shot is
+		                 hidden behind a stroke of paint (client/Smear), which
+		                 whoever plays the sequence has to start in time
 		isBusy           left out for people who asked for less motion
 		seesThrough      walls in between do not matter
 
@@ -61,6 +66,13 @@ local EASES = {
 	end,
 	both = function(progress)
 		return progress * progress * (3 - 2 * progress)
+	end,
+	rush = function(progress)
+		return progress ^ 3
+	end,
+	whip = function(progress)
+		local left = progress - 1
+		return 1 + 2.5 * left ^ 3 + 1.5 * left ^ 2 + math.sin(progress * 16) * 0.02 * (1 - progress)
 	end,
 }
 
@@ -144,7 +156,13 @@ local function film(shot, now)
 		Bodies.clearView(at, subject)
 	end
 	local roll = if calm then 0 else mix(shot.roll, progress, 0)
-	return CFrame.lookAt(at, aim) * CFrame.Angles(0, 0, math.rad(roll)), mix(shot.fov, progress, 70)
+	local cframe = CFrame.lookAt(at, aim) * CFrame.Angles(0, 0, math.rad(roll))
+	if shot.shake and not calm then
+		local beat = now * 13
+		cframe *= CFrame.new(math.noise(beat, 1.7) * 0.16 * shot.shake, math.noise(beat, 9.2) * 0.16 * shot.shake, 0)
+			* CFrame.Angles(math.noise(beat, 21.4) * 0.05 * shot.shake, math.noise(beat, 33.8) * 0.05 * shot.shake, math.noise(beat, 47.1) * 0.07 * shot.shake)
+	end
+	return cframe, mix(shot.fov, progress, 70)
 end
 
 local function shotAt(now)
