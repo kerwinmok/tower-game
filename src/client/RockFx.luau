@@ -351,4 +351,83 @@ function RockFx.gather(root, goal, seconds, isFirstPerson)
 	end
 end
 
+-- Plates --------------------------------------------------------------------------------
+
+local PLATES = 6
+
+-- Slabs of stone snap shut around someone and break up again: they are harder to hurt for a
+-- moment. In first person they come up low in front of the feet.
+local function showPlates(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local distance = root and (Workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude
+	if not root or distance > Quality.now.bodies then
+		return
+	end
+	local isInside = distance < 4
+	local plates = {}
+	for index = 1, PLATES do
+		local shard = shards:take()
+		if not shard then
+			break
+		end
+		shard.Color = if index % 2 == 0 then OBSIDIAN else BASALT
+		shard.Size = if isInside then vec(1, 1.5, 0.3) else vec(1.5, 2.7, 0.34)
+		plates[index] = shard
+	end
+	Sfx.playAt("rockPlate", root.Position, 0.7)
+	Glow.ring(root.Position - UP * 2.4, 4.5, 0.6, 0.22, ROCK.neon)
+	Frames.run(0.62, function(progress)
+		local shut = 1 - (1 - math.min(progress / 0.2, 1)) ^ 3
+		local gone = math.clamp((progress - 0.6) / 0.4, 0, 1) ^ 2
+		local parts, frames = {}, {}
+		for index, plate in plates do
+			local out = if isInside then 5 - 1.6 * shut else 4.6 - 2.5 * shut
+			parts[index] = plate
+			frames[index] = CFrame.new(root.Position) * CFrame.Angles(0, index / PLATES * math.pi * 2 + progress * 0.7, 0)
+				* CFrame.new(0, (if isInside then -2.6 else -0.6) + 0.5 * shut - 4 * gone, -out) * CFrame.Angles(0.16 - 0.1 * shut, 0, 0)
+		end
+		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end, function()
+		for _, plate in plates do
+			hide(plate)
+		end
+	end)
+end
+
+function RockFx.start()
+	-- Makes most of them ahead of time, a few per frame, so the first blow does not stutter.
+	task.spawn(function()
+		Shapes.load()
+		for _, pool in { spikes, shards, cracks } do
+			local ready = {}
+			for index = 1, math.floor(pool.most * 0.6) do
+				ready[index] = pool:take()
+				if index % 4 == 0 then
+					task.wait()
+				end
+			end
+			for _, item in ready do
+				pool:give(item)
+			end
+		end
+	end)
+	local lastShown = {}
+	local function watch(player)
+		player:GetAttributeChangedSignal("Plated"):Connect(function()
+			local now = os.clock()
+			if player:GetAttribute("Plated") and now - (lastShown[player] or 0) > 1.2 then
+				lastShown[player] = now
+				showPlates(player)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastShown[player] = nil
+	end)
+end
+
 return RockFx
