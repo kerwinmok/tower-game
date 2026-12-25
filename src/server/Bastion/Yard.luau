@@ -49,4 +49,40 @@ local function buildTraining()
 	end
 end
 
+local function buildPads()
+	local kit = FloorKit.new(folder, Vector3.zero, { wall = WALL, glow = rgb(92, 150, 182) }, 22)
+	for _, pad in Layout.PADS do
+		local place = at(pad.at)
+		local turn = CFrame.lookAt(Vector3.zero, (pad.to - pad.at) * vec(1, 0, 1)).Rotation
+		kit.drum(pad.at.X, pad.at.Y + 0.15, pad.at.Z, Layout.PAD * 2, 0.4, kit.darker, METAL)
+		kit.drum(pad.at.X, pad.at.Y + 0.24, pad.at.Z, Layout.PAD * 1.6, 0.4, STEEL, PLATE)
+		for index = 0, 2 do -- arrows that point the way
+			for side = -1, 1, 2 do
+				kit.trim("block", vec(2.6, 0.1, 0.5), place * turn * at(side * 0.95, 0.48, 1.6 - index * 1.5) * CFrame.Angles(0, side * math.rad(-32), 0), kit.glowColor, NEON)
+			end
+		end
+	end
+end
+
+local function buildCache()
+	local kit = FloorKit.new(folder, Vector3.zero, { wall = WALL, glow = rgb(134, 214, 150) }, 22)
+	local place = at(Layout.STATIONS.Cache) * CFrame.Angles(0, math.rad(24), 0)
+	kit.solid(vec(9, 0.8, 7), place * at(0, 0.4, 0), kit.darker)
+	kit.solid(vec(6.4, 3, 4.2), place * at(0, 2.2, 0), rgb(72, 80, 74))
+	kit.trim("octo", vec(4.6, 6.8, 2), place * at(0, 4, 0) * CFrame.Angles(0, 0, math.pi / 2), rgb(84, 94, 86))
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(0.7, 4.4, 4.8), place * at(side * 2.4, 2.6, 0), kit.darker, METAL)
+		kit.trim("block", vec(1.4, 0.4, 0.5), place * at(side * 3.7, 2.8, 0), STEEL, METAL)
+	end
+	local lamp = kit.trim("block", vec(2.4, 0.5, 0.2), place * at(0, 2.9, 2.2), rgb(134, 214, 150), NEON)
+	lamp.Name = "CacheLamp"
+	local sign = kit.trim("block", vec(8, 1.8, 0.3), place * at(0, 7.4, -1), BLACK)
+	sign.Name = "CacheSign"
+	Fixtures.text(sign, Enum.NormalId.Back, "SUPPLIES", 0.8, PALE)
+	kit.trim("block", vec(0.4, 3, 0.4), place * at(0, 5.6, -1.1), kit.darker, METAL)
+	local spot = kit.trim("block", Vector3.one, place * at(0, 4, 3))
+	spot.Transparency = 1
+	Fixtures.prompt(spot, "Open the supply cache", "Supplies", Cache.open)
+end
+
 return Yard
