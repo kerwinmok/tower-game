@@ -1,110 +1,127 @@
 --[[
-	What the buildings are made of. BuildingStyles.pieces turns a style into a
-	list of blocks, measured from the centre of the building's base. Styles with
-	their own build function (stalls, train carriages) skip the usual layout.
+	What the buildings are made of. BuildingStyles.pieces turns a style into a list of
+	blocks, measured from the centre of the building's base.
 
-	Each floor is four chunks (one per wall, each with a corner column). A crash
-	breaks a building between chunks, so fewer chunks means less physics work.
+	Most are modules: a frame of four columns, wide bands between the floors, and glass or
+	armored panels in between. The options of a style decide what goes on them:
+		ribs    fins on every band
+		strip   the colour of a line of light under each band
+		shut    sides with panels instead of glass (2 right, 3 back, 4 left)
+		roof    what stands on top: "Vents", "Mast", "Stack" or "Tank"
+	A style with its own build function (cargo, racks) skips all that.
+
+	Each floor is four chunks (one per wall, each with a corner column). A crash breaks a
+	building between chunks, so fewer chunks means less physics work.
 ]]
 
 local FLOOR = 12
 local COLUMN = 3
 
-local rgb = Color3.fromRGB
+local rgb, vec = Color3.fromRGB, Vector3.new
+local METAL, PLATE, CONCRETE, GLASS, NEON, MATT = Enum.Material.Metal, Enum.Material.DiamondPlate, Enum.Material.Concrete, Enum.Material.Glass, Enum.Material.Neon, Enum.Material.SmoothPlastic
+local CORNERS = { vec(1, 0, 1), vec(1, 0, -1), vec(-1, 0, -1), vec(-1, 0, 1) } -- one for each side
 
 local BuildingStyles = {}
 
--- A market stall: four posts, a counter and a cloth roof.
-local function buildStall(add, style)
-	local wood, planks = Enum.Material.Wood, Enum.Material.WoodPlanks
-	for side, corner in { Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1), Vector3.new(-1, 0, 1) } do
-		add(0, side, Vector3.new(0.9, 9, 0.9), Vector3.new(corner.X * 6.5, 4.5, corner.Z * 4.5), rgb(112, 78, 50), wood, false, true)
-	end
-	add(0, 1, Vector3.new(12, 3.2, 2), Vector3.new(0, 1.6, 4), rgb(150, 104, 66), planks)
-	add(0, 3, Vector3.new(12, 6, 0.8), Vector3.new(0, 3, -4.5), rgb(130, 90, 58), planks)
-	for index = 1, 3 do
-		add(0, if index == 2 then 1 else index, Vector3.new(2, 1.5, 1.5), Vector3.new((index - 2) * 3.6, 3.95, 4), style.goods[index], planks)
-	end
-	for index = 0, 3 do -- striped roof
-		local color = if index % 2 == 0 then style.cloth else rgb(238, 230, 214)
-		add(0, index + 1, Vector3.new(4, 0.7, 12), Vector3.new((index - 1.5) * 4, 9.35, 0), color, Enum.Material.Fabric)
+-- Cargo modules stacked on each other, in turns of colour, with their doors to the front.
+local function buildCargo(add, style, floors)
+	local width, depth = style.width, style.depth
+	for floor = 0, floors - 1 do
+		local y = floor * FLOOR
+		local paint = style.paints[(floor + style.shift) % #style.paints + 1]
+		local shade = paint:Lerp(Color3.new(), 0.35)
+		for side, corner in CORNERS do
+			add(floor, side, vec(1.6, FLOOR, 1.6), vec(corner.X * (width - 1.6) / 2, y + FLOOR / 2, corner.Z * (depth - 1.6) / 2), style.trim, METAL, false, true)
+		end
+		add(floor, 3, vec(width - 3.2, 1, depth - 1), vec(0, y + 0.5, 0), style.trim, PLATE)
+		add(floor, 1, vec(width - 1, 1, depth / 2 - 0.5), vec(0, y + FLOOR - 0.5, depth / 4 - 0.25), paint, METAL)
+		add(floor, 3, vec(width - 1, 1, depth / 2 - 0.5), vec(0, y + FLOOR - 0.5, 0.25 - depth / 4), paint, METAL)
+		for _, side in { 2, 4 } do
+			local x = (if side == 2 then 1 else -1) * (width - 1) / 2
+			add(floor, side, vec(0.6, FLOOR - 2, depth - 3.2), vec(x, y + FLOOR / 2, 0), paint, METAL)
+			for rib = -1, 1 do
+				add(floor, side, vec(0.4, FLOOR - 2.4, 0.9), vec(x + math.sign(x) * 0.45, y + FLOOR / 2, rib * depth / 4), shade, METAL)
+			end
+		end
+		add(floor, 3, vec(width - 3.2, FLOOR - 2, 0.6), vec(0, y + FLOOR / 2, (1 - depth) / 2), paint, METAL)
+		for rib = -2, 2 do
+			add(floor, 3, vec(0.9, FLOOR - 2.4, 0.4), vec(rib * width / 5.6, y + FLOOR / 2, -depth / 2), shade, METAL)
+		end
+		for _, sign in { -1, 1 } do -- doors, with their locking bars
+			add(floor, 1, vec(width / 2 - 1.8, FLOOR - 2, 0.6), vec(sign * (width / 4 - 0.8), y + FLOOR / 2, (depth - 1) / 2), shade, METAL)
+			add(floor, 1, vec(0.35, FLOOR - 2.6, 0.35), vec(sign * 1.6, y + FLOOR / 2, depth / 2), style.trim, METAL)
+		end
+		add(floor, 1, vec(width * 0.3, 0.5, 0.3), vec(-width * 0.24, y + FLOOR - 2.2, depth / 2 - 0.05), style.strip, NEON)
 	end
 end
 
--- A train carriage, in three sections along its length.
-local function buildCarriage(add, style)
-	local metal, glass = Enum.Material.Metal, Enum.Material.Glass
-	for section = -1, 1 do
-		local floor = section + 1 -- only used to give each section its own chunks
-		local x = section * 15
-		add(floor, 3, Vector3.new(15, 1.4, 10), Vector3.new(x, 1.7, 0), rgb(70, 74, 82), metal)
-		add(floor, 1, Vector3.new(15, 3.4, 0.7), Vector3.new(x, 4.1, 4.65), style.wall, metal)
-		add(floor, 3, Vector3.new(15, 3.4, 0.7), Vector3.new(x, 4.1, -4.65), style.wall, metal)
-		add(floor, 1, Vector3.new(13, 3.2, 0.3), Vector3.new(x, 7.4, 4.65), style.glass, glass, true)
-		add(floor, 3, Vector3.new(13, 3.2, 0.3), Vector3.new(x, 7.4, -4.65), style.glass, glass, true)
-		add(floor, 2, Vector3.new(15, 1, 10), Vector3.new(x, 9.5, 0), style.trim, metal)
-		add(floor, 4, Vector3.new(9, 0.8, 2.6), Vector3.new(x, 0.6, 0), rgb(40, 42, 48), metal)
-	end
-	for side, corner in { Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1), Vector3.new(-1, 0, 1) } do
-		add(0, side, Vector3.new(1, 3.2, 0.9), Vector3.new(corner.X * 22, 7.4, corner.Z * 4.5), style.trim, metal, false, true)
-	end
-	for _, x in { -22.25, 22.25 } do
-		add(if x < 0 then 0 else 2, 4, Vector3.new(0.6, 3.4, 8.6), Vector3.new(x, 4.1, 0), style.wall, metal)
+-- A long bank of machines behind glass, with rows of lights.
+local function buildRack(add, style, floors)
+	local width, depth = style.width, style.depth
+	for floor = 0, floors - 1 do
+		local y = floor * FLOOR
+		for side, corner in CORNERS do
+			add(floor, side, vec(2, FLOOR, 2), vec(corner.X * (width - 2) / 2, y + FLOOR / 2, corner.Z * (depth - 2) / 2), style.trim, METAL, false, true)
+		end
+		add(floor, 3, vec(width - 4, 1.4, depth - 1), vec(0, y + 0.7, 0), style.dark, METAL)
+		add(floor, 1, vec(width - 1, 1.6, depth), vec(0, y + FLOOR - 0.8, 0), style.wall, MATT)
+		for section = -1, 1 do
+			local x = section * (width - 4) / 3
+			local wide = (width - 4) / 3 - 0.6
+			add(floor, if section < 0 then 4 elseif section > 0 then 2 else 3, vec(wide, FLOOR - 3, depth - 4), vec(x, y + FLOOR / 2 - 0.1, 0), style.dark, METAL)
+			for _, face in { -1, 1 } do
+				local side = if face > 0 then 1 else 3
+				add(floor, side, vec(wide, FLOOR - 3, 0.3), vec(x, y + FLOOR / 2 - 0.1, face * (depth / 2 - 0.5)), style.glass, GLASS, true)
+				add(floor, side, vec(wide * 0.8, 0.35, 0.3), vec(x, y + 3.4 + (section + 1) * 1.1, face * (depth / 2 - 1.8)), style.strip, NEON)
+				add(floor, side, vec(wide * 0.5, 0.35, 0.3), vec(x - wide * 0.15, y + 8.4 - (section + 1) * 0.8, face * (depth / 2 - 1.8)), style.strip, NEON)
+			end
+		end
 	end
 end
 
 BuildingStyles.styles = {
-	Apartment = {
-		width = 24, depth = 24,
-		wall = rgb(168, 92, 74), wallMaterial = Enum.Material.Brick,
-		trim = rgb(214, 204, 188), trimMaterial = Enum.Material.Concrete,
-		glass = rgb(150, 190, 210),
+	-- The city: pale armored housing around the Spire.
+	Habitat = {
+		width = 24, depth = 24, wall = rgb(150, 144, 138), wallMaterial = CONCRETE, trim = rgb(74, 78, 88), trimMaterial = METAL,
+		glass = rgb(150, 190, 210), strip = rgb(255, 224, 170), ribs = 3, roof = "Vents",
 	},
-	Office = {
-		width = 28, depth = 22,
-		wall = rgb(92, 104, 120), wallMaterial = Enum.Material.Concrete,
-		trim = rgb(198, 202, 208), trimMaterial = Enum.Material.Concrete,
-		glass = rgb(110, 170, 220),
+	Command = {
+		width = 28, depth = 22, wall = rgb(96, 106, 120), wallMaterial = METAL, trim = rgb(190, 194, 200), trimMaterial = CONCRETE,
+		glass = rgb(110, 170, 220), strip = rgb(190, 226, 255), ribs = 5, roof = "Mast",
 	},
-	Shop = {
-		width = 30, depth = 24,
-		wall = rgb(224, 190, 130), wallMaterial = Enum.Material.Sandstone,
-		trim = rgb(120, 84, 60), trimMaterial = Enum.Material.WoodPlanks,
-		glass = rgb(180, 210, 200),
-		awning = rgb(200, 60, 60), sign = rgb(255, 196, 80),
+	Exchange = {
+		width = 30, depth = 24, wall = rgb(178, 164, 142), wallMaterial = CONCRETE, trim = rgb(88, 74, 62), trimMaterial = METAL,
+		glass = rgb(180, 210, 200), strip = rgb(255, 196, 110), ribs = 2, awning = rgb(122, 58, 46), sign = rgb(255, 186, 96), roof = "Tank",
 	},
-	Tenement = {
-		width = 22, depth = 20,
-		wall = rgb(104, 62, 58), wallMaterial = Enum.Material.Brick,
-		trim = rgb(92, 90, 96), trimMaterial = Enum.Material.Concrete,
-		glass = rgb(255, 214, 140),
-		awning = rgb(70, 60, 110),
+
+	-- Floor 1, the hangar
+	Cargo = {
+		width = 26, depth = 14, build = buildCargo, shift = 0, trim = rgb(58, 64, 74), strip = rgb(170, 214, 255),
+		paints = { rgb(84, 104, 124), rgb(138, 146, 154), rgb(142, 84, 58) },
 	},
-	Teahouse = {
-		width = 28, depth = 22,
-		wall = rgb(196, 84, 62), wallMaterial = Enum.Material.WoodPlanks,
-		trim = rgb(74, 48, 40), trimMaterial = Enum.Material.Sandstone,
-		glass = rgb(255, 226, 160),
-		awning = rgb(230, 170, 70), sign = rgb(255, 120, 90),
+	Barracks = {
+		width = 26, depth = 22, wall = rgb(74, 88, 106), wallMaterial = METAL, trim = rgb(124, 134, 146), trimMaterial = METAL,
+		glass = rgb(150, 200, 235), strip = rgb(170, 214, 255), ribs = 4, shut = { [2] = true, [4] = true }, roof = "Mast",
 	},
-	Depot = {
-		width = 30, depth = 22,
-		wall = rgb(86, 110, 112), wallMaterial = Enum.Material.Concrete,
-		trim = rgb(210, 160, 60), trimMaterial = Enum.Material.Concrete,
-		glass = rgb(150, 220, 220),
-		sign = rgb(120, 230, 210),
+
+	-- Floor 2, the foundry
+	Smelter = {
+		width = 28, depth = 22, wall = rgb(92, 74, 66), wallMaterial = Enum.Material.CorrodedMetal, trim = rgb(58, 52, 52), trimMaterial = METAL,
+		glass = rgb(255, 150, 70), strip = rgb(255, 128, 44), ribs = 3, shut = { [3] = true }, roof = "Stack",
 	},
-	RedStall = {
-		width = 14, depth = 10, height = 10, deck = 8.8, build = buildStall,
-		cloth = rgb(206, 62, 58), goods = { rgb(240, 150, 60), rgb(120, 180, 80), rgb(230, 210, 90) },
+	Mill = {
+		width = 22, depth = 20, wall = rgb(120, 96, 78), wallMaterial = CONCRETE, trim = rgb(78, 66, 60), trimMaterial = METAL,
+		glass = rgb(255, 188, 112), strip = rgb(255, 150, 64), ribs = 2, shut = { [2] = true, [4] = true }, roof = "Tank",
 	},
-	BlueStall = {
-		width = 14, depth = 10, height = 10, deck = 8.8, build = buildStall,
-		cloth = rgb(56, 110, 190), goods = { rgb(200, 90, 110), rgb(240, 230, 200), rgb(130, 90, 170) },
+
+	-- Floor 3, the reactor
+	Rack = {
+		width = 34, depth = 10, build = buildRack, wall = rgb(206, 216, 218), trim = rgb(150, 166, 172), dark = rgb(38, 48, 54),
+		glass = rgb(150, 226, 224), strip = rgb(120, 240, 220),
 	},
-	Carriage = {
-		width = 46, depth = 10, height = 10, deck = 8.8, build = buildCarriage,
-		wall = rgb(180, 60, 54), trim = rgb(214, 216, 220), glass = rgb(150, 210, 230),
+	Archive = {
+		width = 26, depth = 22, wall = rgb(198, 208, 212), wallMaterial = MATT, trim = rgb(94, 112, 120), trimMaterial = METAL,
+		glass = rgb(150, 226, 224), strip = rgb(120, 240, 220), ribs = 4, shut = { [3] = true }, roof = "Vents",
 	},
 }
 
@@ -113,13 +130,39 @@ for name, style in BuildingStyles.styles do
 end
 
 function BuildingStyles.size(style, floors)
-	return Vector3.new(style.width, style.height or floors * FLOOR, style.depth)
+	return vec(style.width, floors * FLOOR, style.depth)
+end
+
+local roofs = {}
+
+function roofs.Vents(add, floor, y, width, depth, style)
+	add(floor, 3, vec(6, 2.6, 5), vec(-width / 5, y + 1.3, -depth / 6), style.trim, METAL)
+	add(floor, 1, vec(4, 1.8, 4), vec(width / 5, y + 0.9, depth / 5), style.trim, METAL)
+	add(floor, 1, vec(3, 0.3, 3), vec(width / 5, y + 1.95, depth / 5), rgb(36, 40, 46), PLATE)
+end
+
+function roofs.Mast(add, floor, y, width, depth, style)
+	add(floor, 3, vec(5, 2, 5), vec(width / 5, y + 1, -depth / 6), style.trim, METAL)
+	add(floor, 3, vec(0.7, 9, 0.7), vec(width / 5, y + 6.5, -depth / 6), rgb(60, 64, 72), METAL)
+	add(floor, 3, vec(1, 0.6, 1), vec(width / 5, y + 11.2, -depth / 6), style.strip, NEON)
+end
+
+function roofs.Stack(add, floor, y, width, depth, style)
+	for _, sign in { -1, 1 } do
+		add(floor, 3, vec(4, 9, 4), vec(sign * width / 5, y + 4.5, -depth / 5), style.trim, METAL)
+		add(floor, 3, vec(4.5, 0.8, 4.5), vec(sign * width / 5, y + 9.2, -depth / 5), style.strip, NEON)
+	end
+end
+
+function roofs.Tank(add, floor, y, width, depth, style)
+	add(floor, 3, vec(9, 4, 5), vec(0, y + 2, -depth / 6), style.trim, METAL)
+	add(floor, 3, vec(9.4, 0.7, 5.4), vec(0, y + 2, -depth / 6), rgb(48, 50, 56), METAL)
 end
 
 function BuildingStyles.pieces(style, floors)
 	local width, depth = style.width, style.depth
 	local spanX, spanZ = width - COLUMN * 2, depth - COLUMN * 2 -- wall between columns
-	local concrete = Enum.Material.Concrete
+	local shut = style.shut or {}
 	local pieces = {}
 
 	local function add(floor, side, size, offset, color, material, isGlass, isColumn)
@@ -135,63 +178,81 @@ function BuildingStyles.pieces(style, floors)
 	end
 
 	if style.build then
-		style.build(add, style)
+		style.build(add, style, floors)
 		return pieces
+	end
+
+	local columnX, columnZ = (width - COLUMN) / 2, (depth - COLUMN) / 2
+	local glassZ, glassX = (depth - 1) / 2, (width - 1) / 2
+	local dark = style.wall:Lerp(Color3.new(), 0.45)
+
+	-- A window, or an armored panel where the style is shut.
+	local function fill(floor, side, y, high)
+		local isWide = side % 2 == 1
+		local at = if side == 1 then vec(0, y, glassZ) elseif side == 2 then vec(glassX, y, 0) elseif side == 3 then vec(0, y, -glassZ) else vec(-glassX, y, 0)
+		if shut[side] then
+			add(floor, side, if isWide then vec(spanX, high, 0.8) else vec(0.8, high, spanZ), at, dark, METAL)
+			for _, share in { -0.25, 0.25 } do
+				add(floor, side, if isWide then vec(1, high, 1.4) else vec(1.4, high, 1), at + (if isWide then vec(share * spanX, 0, 0) else vec(0, 0, share * spanZ)), style.trim, METAL)
+			end
+		else
+			add(floor, side, if isWide then vec(spanX, high, 0.4) else vec(0.4, high, spanZ), at, style.glass, GLASS, true)
+		end
 	end
 
 	for floor = 0, floors - 1 do
 		local y = floor * FLOOR
 		local isTop = floor == floors - 1
-
-		local columnX, columnZ = (width - COLUMN) / 2, (depth - COLUMN) / 2
-		for side, corner in { Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1), Vector3.new(-1, 0, 1) } do
-			add(floor, side, Vector3.new(COLUMN, FLOOR, COLUMN), Vector3.new(corner.X * columnX, y + FLOOR / 2, corner.Z * columnZ), style.trim, style.trimMaterial, false, true)
+		for side, corner in CORNERS do
+			add(floor, side, vec(COLUMN, FLOOR, COLUMN), vec(corner.X * columnX, y + FLOOR / 2, corner.Z * columnZ), style.trim, style.trimMaterial, false, true)
 		end
 
 		-- The band covers the join between two floors, or the roof edge.
 		local bandHeight = if isTop then 4.5 else 6
 		local bandY = y + 9 + bandHeight / 2
-		add(floor, 1, Vector3.new(spanX, bandHeight, COLUMN), Vector3.new(0, bandY, columnZ), style.wall, style.wallMaterial)
-		add(floor, 3, Vector3.new(spanX, bandHeight, COLUMN), Vector3.new(0, bandY, -columnZ), style.wall, style.wallMaterial)
-		add(floor, 2, Vector3.new(1, bandHeight, spanZ), Vector3.new((width - 1) / 2, bandY, 0), style.wall, style.wallMaterial)
-		add(floor, 4, Vector3.new(1, bandHeight, spanZ), Vector3.new((1 - width) / 2, bandY, 0), style.wall, style.wallMaterial)
+		add(floor, 1, vec(spanX, bandHeight, COLUMN), vec(0, bandY, columnZ), style.wall, style.wallMaterial)
+		add(floor, 3, vec(spanX, bandHeight, COLUMN), vec(0, bandY, -columnZ), style.wall, style.wallMaterial)
+		add(floor, 2, vec(1, bandHeight, spanZ), vec(glassX, bandY, 0), style.wall, style.wallMaterial)
+		add(floor, 4, vec(1, bandHeight, spanZ), vec(-glassX, bandY, 0), style.wall, style.wallMaterial)
+		for rib = 1, style.ribs do
+			local x = ((rib - 0.5) / style.ribs - 0.5) * spanX
+			add(floor, 1, vec(0.8, bandHeight + 0.6, 0.6), vec(x, bandY, depth / 2 + 0.3), style.trim, METAL)
+			add(floor, 3, vec(0.8, bandHeight + 0.6, 0.6), vec(x, bandY, -depth / 2 - 0.3), style.trim, METAL)
+		end
+		add(floor, 1, vec(spanX, 0.35, 0.5), vec(0, y + 9.3, depth / 2 + 0.2), style.strip, NEON)
+		add(floor, 3, vec(spanX, 0.35, 0.5), vec(0, y + 9.3, -depth / 2 - 0.2), style.strip, NEON)
 
 		-- Two slab halves, inside the walls so loose chunks do not overlap.
-		local slab = Vector3.new(width - 2, 1, spanZ / 2)
-		add(floor, 1, slab, Vector3.new(0, y + 11.5, spanZ / 4), rgb(150, 150, 150), concrete)
-		add(floor, 3, slab, Vector3.new(0, y + 11.5, -spanZ / 4), rgb(150, 150, 150), concrete)
+		local slab = vec(width - 2, 1, spanZ / 2)
+		add(floor, 1, slab, vec(0, y + 11.5, spanZ / 4), rgb(112, 116, 122), PLATE)
+		add(floor, 3, slab, vec(0, y + 11.5, -spanZ / 4), rgb(112, 116, 122), PLATE)
 
-		local glassZ, glassX = (depth - 1) / 2, (width - 1) / 2
-		add(floor, 3, Vector3.new(spanX, 6, 0.4), Vector3.new(0, y + 6, -glassZ), style.glass, Enum.Material.Glass, true)
-		add(floor, 2, Vector3.new(0.4, 6, spanZ), Vector3.new(glassX, y + 6, 0), style.glass, Enum.Material.Glass, true)
-		add(floor, 4, Vector3.new(0.4, 6, spanZ), Vector3.new(-glassX, y + 6, 0), style.glass, Enum.Material.Glass, true)
-
+		for side = 2, 4 do
+			fill(floor, side, y + 6, 6)
+		end
 		if floor > 0 then
-			add(floor, 1, Vector3.new(spanX, 6, 0.4), Vector3.new(0, y + 6, glassZ), style.glass, Enum.Material.Glass, true)
+			fill(floor, 1, y + 6, 6)
 		else
 			-- Ground floor: low walls, and a doorway in the front.
-			add(floor, 3, Vector3.new(spanX, 3, 1), Vector3.new(0, 1.5, -glassZ), style.wall, style.wallMaterial)
-			add(floor, 2, Vector3.new(1, 3, spanZ), Vector3.new(glassX, 1.5, 0), style.wall, style.wallMaterial)
-			add(floor, 4, Vector3.new(1, 3, spanZ), Vector3.new(-glassX, 1.5, 0), style.wall, style.wallMaterial)
+			add(floor, 3, vec(spanX, 3, 1), vec(0, 1.5, -glassZ), style.wall, style.wallMaterial)
+			add(floor, 2, vec(1, 3, spanZ), vec(glassX, 1.5, 0), style.wall, style.wallMaterial)
+			add(floor, 4, vec(1, 3, spanZ), vec(-glassX, 1.5, 0), style.wall, style.wallMaterial)
 			local panel = (spanX - 6) / 2
 			for _, sign in { -1, 1 } do
 				local x = sign * (3 + panel / 2)
-				add(floor, 1, Vector3.new(panel, 3, 1), Vector3.new(x, 1.5, glassZ), style.wall, style.wallMaterial)
-				add(floor, 1, Vector3.new(panel, 6, 0.4), Vector3.new(x, 6, glassZ), style.glass, Enum.Material.Glass, true)
+				add(floor, 1, vec(panel, 3, 1), vec(x, 1.5, glassZ), style.wall, style.wallMaterial)
+				add(floor, 1, vec(panel, 6, 0.4), vec(x, 6, glassZ), style.glass, GLASS, true)
 			end
 		end
 	end
 
-	local roof = floors * FLOOR
-	add(floors - 1, 3, Vector3.new(6, 3, 4), Vector3.new(-width / 5, roof + 1.5, -depth / 6), rgb(170, 175, 180), Enum.Material.Metal)
-
+	roofs[style.roof](add, floors - 1, floors * FLOOR, width, depth, style)
 	if style.awning then
-		add(0, 1, Vector3.new(spanX, 0.6, 5), Vector3.new(0, 9.4, depth / 2 + 2.5), style.awning, Enum.Material.Fabric)
+		add(0, 1, vec(spanX, 0.6, 5), vec(0, 8.9, depth / 2 + 2.5), style.awning, METAL)
 	end
 	if style.sign then
-		add(0, 1, Vector3.new(spanX * 0.6, 2.4, 0.5), Vector3.new(0, 11.4, depth / 2 + 0.25), style.sign, Enum.Material.Neon)
+		add(0, 1, vec(spanX * 0.5, 1.6, 0.5), vec(0, 12.2, depth / 2 + 0.8), style.sign, NEON)
 	end
-
 	return pieces
 end
 
