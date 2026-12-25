@@ -61,6 +61,13 @@ local HOLDS = {
 	RingBlade = { at = vec(0.6, -0.86, -0.9), lift = 4, wrist = 42, right = CFrame.identity, left = CFrame.identity, behind = 0.62, elbow = vec(0.62, -0.62, 0.5), leftElbow = vec(-0.5, -0.8, 0.42) },
 	Rings = { at = vec(0.62, -0.98, -0.86), lift = 27, right = aside(0.34, 0.3, -0.24, 10, 5), left = aside(-0.48, -0.1, -0.2, 0, -4) },
 }
+-- Where the handle of a blade is between attacks, by stance: seen from the camera, and turned
+-- so that its broad side shows.
+local RESTS = {
+	Katana = CFrame.new(0.6, -0.5, -1.36) * turn(44, 7, -64),
+	KatanaWorld = CFrame.new(0.56, -0.3, -1.2) * turn(68, -24, -78),
+	RingBlade = CFrame.new(0.56, -0.54, -1.42) * turn(40, 9, -62),
+}
 HOLDS.Bow = HOLDS.Fists -- for the right hand, when it throws or casts something
 
 -- The bow: where its grip is from the camera and how it leans, at rest, drawn, and for each
@@ -125,14 +132,16 @@ local player = Players.LocalPlayer
 
 local ViewModel = {
 	SCALE = SCALE,
-	RING_SCALE = 0.25, -- of the rings around these arms
+	BLADE = BLADE,
+	RING_SCALE = 0.42, -- of the rings around these arms
 	BOW_SCALE = BOW_SCALE,
 	isWanted = false, -- set by View, for first person
 	rightArm = nil, leftArm = nil, bow = nil, grip = nil, -- where they are, while they are on screen
 }
 
 local model, sword
-local arms = {} -- { side, pieces, sleeve, trail, coat }
+local arms = {} -- { side, pieces, hand, sleeve, trail, coat }
+local resting -- where the handle of a blade is between attacks, on its way to one of RESTS
 local styleName -- which armor the gauntlets are
 local isStale = true -- the colours or the sword no longer look the way they should
 local swings = 0
@@ -161,30 +170,34 @@ local function build(name)
 	model = create("Model", { Name = "ViewModel" }, nil)
 	local style = ArmorStyles[name] or ArmorStyles.none
 	for _, side in { 1, -1 } do
-		local arm = { side = side, pieces = {} }
-		local function add(piece)
+		local arm = { side = side, pieces = {}, hand = {} }
+		local function sized(frame)
+			frame = if side > 0 then frame else mirrored(frame)
+			return frame.Rotation + frame.Position * SCALE
+		end
+		local function add(list, piece)
 			local bulk = if piece.bulk then vec(style.bulk, 1, style.bulk) else Vector3.one
 			local frame = piece[3]
 			frame = frame.Rotation + frame.Position * bulk
 			local part = Shapes.part(piece[1], piece[2] * bulk * SCALE, { Name = "Gauntlet", Material = piece[5], Color = style[piece[4]] }, nil)
 			part.Parent = model
-			table.insert(arm.pieces, { part = part, tint = piece[4], frame = (if side > 0 then frame else mirrored(frame)) * CFrame.identity })
+			table.insert(list, { part = part, tint = piece[4], frame = sized(frame), upturned = sized(UPTURNED * frame) })
 		end
 		for _, piece in GAUNTLET do
-			add(piece)
+			add(arm.pieces, piece)
 		end
 		for _, piece in EXTRAS[name] or {} do
-			add(piece)
+			add(arm.pieces, piece)
 		end
-		for _, piece in arm.pieces do
-			piece.frame = piece.frame.Rotation + piece.frame.Position * SCALE
+		for _, piece in HAND do
+			add(arm.hand, piece)
 		end
-		arm.sleeve = Shapes.part("octo", vec(0.5, 1, 0.5) * SCALE, { Name = "Sleeve", Material = MATT, Color = style.suit }, nil)
+		arm.sleeve = Shapes.part("octo", vec(WIDE - 0.06, 1, WIDE - 0.06) * SCALE, { Name = "Sleeve", Material = MATT, Color = style.suit }, nil)
 		arm.sleeve.Parent = model
-		local knuckles = arm.pieces[8].part
+		local knuckles = arm.hand[KNUCKLES].part
 		arm.trail = create("Trail", {
-			Attachment0 = create("Attachment", { Position = vec(-0.2, 0, 0) * SCALE }, knuckles),
-			Attachment1 = create("Attachment", { Position = vec(0.2, 0, 0) * SCALE }, knuckles),
+			Attachment0 = create("Attachment", { Position = vec(-0.3, 0, 0) * SCALE }, knuckles),
+			Attachment1 = create("Attachment", { Position = vec(0.3, 0, 0) * SCALE }, knuckles),
 			Lifetime = 0.12, LightEmission = 1, LightInfluence = 0, FaceCamera = true,
 			Transparency = NumberSequence.new(0.35, 1), WidthScale = NumberSequence.new(1, 0), Enabled = false,
 		}, knuckles)
@@ -207,7 +220,7 @@ local function matchElement()
 				piece.part.Color = trim
 			end
 		end
-		arm.trail.Color = ColorSequence.new(element.pale, element.color)
+		arm.trail.Color = ColorSequence.new(element.pale, element.glow)
 	end
 end
 
@@ -221,7 +234,7 @@ end
 local function matchStone(wants)
 	for _, arm in arms do
 		if wants and not arm.coat then
-			arm.coat = StoneCoat.new(model, true, vec(0.46, 0.95, 0.46) * SCALE * 1.16)
+			arm.coat = StoneCoat.new(model, true, vec(WIDE, 0.95, WIDE) * SCALE * 1.1)
 		elseif not wants and arm.coat then
 			arm.coat:destroy()
 			arm.coat = nil
@@ -275,8 +288,7 @@ end
 -- side is 1 for the right arm and -1 for the left. frame is how the real one is held.
 local function armAt(chest, hold, side, frame)
 	local raised = math.max(-frame.UpVector.Y, 0)
-	local drop = if side < 0 and hold.drop then hold.drop else 0
-	return chest * CFrame.new(side * hold.at.X, 0.5 * SCALE - drop, 0)
+	return chest * CFrame.new(side * hold.at.X, 0.5 * SCALE, 0)
 		* CFrame.identity:Lerp(if side > 0 then hold.right else hold.left, rest)
 		* CFrame.Angles(math.rad(hold.lift + ATTACK_LIFT * (1 - rest)) * (1 - raised), 0, 0)
 		* (frame.Rotation + frame.Position * SCALE)
@@ -296,6 +308,17 @@ local function reaching(hand, elbow)
 	return CFrame.fromMatrix(hand + up * 0.86 * SCALE, -right, up)
 end
 
+-- An arm with its hand closed around something that runs along a line.
+local function gripping(hand, elbow, along)
+	local up = elbow.Unit
+	local front = along - up * along:Dot(up)
+	if front.Magnitude < 0.05 then
+		return reaching(hand, elbow)
+	end
+	local back = -front.Unit
+	return CFrame.fromMatrix(hand + up * FIST * SCALE, up:Cross(back), up, back)
+end
+
 local function blend(from, to, amount)
 	return if amount <= 0 then from elseif amount >= 1 then to else from:Lerp(to, amount)
 end
@@ -308,7 +331,7 @@ local function holdBow(state, cast)
 	local clock = os.clock()
 	grip *= CFrame.new(math.noise(clock * 9, 1) * 0.012 * shake, math.noise(clock * 9, 2) * 0.012 * shake, 0.09 * state.kick) * turn(5 * state.kick, 0, 0)
 	grip = blend(grip, grip * BOW.away, cast)
-	local left = reaching(grip * vec(0, 0, 0.03), LEFT_ELBOW)
+	local left = gripping(grip * vec(0, 0, 0.03), LEFT_ELBOW, grip.UpVector)
 	local nock = grip * (vec(0.05, 0, 0.62 + 1.55 * math.max(state.draw, 0)) * BOW_SCALE)
 	local hand = IDLE_HAND:Lerp(nock, if state.nocked then math.clamp(state.held * 1.2, 0, 1) else 0)
 	if state.kick > 0 and not state.nocked then -- it flies back as the string leaves it
@@ -317,14 +340,19 @@ local function holdBow(state, cast)
 	return grip, left, reaching(hand, RIGHT_ELBOW)
 end
 
-local function place(arm, frame, sleeve, parts, frames)
+-- isHolding is whether the hand is closed around something, and not just a fist.
+local function place(arm, frame, sleeve, isHolding, parts, frames)
 	for _, piece in arm.pieces do
 		table.insert(parts, piece.part)
 		table.insert(frames, frame * piece.frame)
 	end
+	for _, piece in arm.hand do
+		table.insert(parts, piece.part)
+		table.insert(frames, frame * (if isHolding then piece.frame else piece.upturned))
+	end
 	local long = (0.5 + sleeve) * SCALE
 	if math.abs(arm.sleeve.Size.Y - long) > 0.02 then
-		arm.sleeve.Size = vec(0.5 * SCALE, long, 0.5 * SCALE)
+		arm.sleeve.Size = vec((WIDE - 0.06) * SCALE, long, (WIDE - 0.06) * SCALE)
 	end
 	table.insert(parts, arm.sleeve)
 	table.insert(frames, frame * CFrame.new(0, 0.42 * SCALE + long / 2, 0))
@@ -361,7 +389,7 @@ local function step(dt)
 	local wantsSword = Bodies.hasSword(character)
 	matchStone(not wantsSword and player:GetAttribute("Stone") ~= nil)
 	if wantsSword and not sword then
-		sword = Sword.new(model, true, SCALE)
+		sword = Sword.new(model, true, BLADE)
 	elseif not wantsSword and sword then
 		sword:destroy()
 		sword = nil
@@ -389,21 +417,30 @@ local function step(dt)
 	local look = camera.CFrame.LookVector
 	local right, left = armAt(chest, hold, 1, frames.rightArm), armAt(chest, hold, -1, frames.leftArm)
 	ViewModel.grip = nil
+	local rightSleeve, leftSleeve
 	if hold.wrist then
-		local grip = right * Sword.gripOf(SCALE) * CFrame.Angles(0, 0, hold.roll * rest)
+		-- An attack moves the arm, and the arm the blade. Between attacks it is the other way
+		-- round: the blade is held somewhere, and both arms reach for it.
+		local goal = RESTS[info.stance] or RESTS.Katana
+		resting = if resting then resting:Lerp(goal, math.min(dt * 11, 1)) else goal
+		local breath = os.clock() * 1.7
+		local still = eye * CFrame.new(0, math.sin(breath) * 0.01, 0) * resting * CFrame.Angles(math.sin(breath + 0.8) * 0.008, 0, 0)
+		local eased = rest * rest * (3 - 2 * rest)
+		local grip = (right * Sword.gripOf(SCALE)):Lerp(still, eased)
 		ViewModel.grip = grip
 		if sword then
 			sword:place(grip)
 		end
-		local fist = CFrame.new(0, -0.95 * SCALE, 0)
-		right *= fist * CFrame.Angles(math.rad(hold.wrist), 0, 0) * fist:Inverse()
-		if hold.hasBoth then
-			left = eye * reaching(eye:PointToObjectSpace(grip * vec(0, 0, 0.62 * SCALE)), LEFT_ELBOW)
-		end
+		local bent = (right * CFrame.Angles(math.rad(hold.wrist), 0, 0)).UpVector
+		local along = grip.LookVector
+		right = gripping(grip.Position, bent:Lerp(eye:VectorToWorldSpace(hold.elbow).Unit, 0.4 + 0.6 * eased), along)
+		left = gripping(grip * vec(0, 0, hold.behind * BLADE), eye:VectorToWorldSpace(hold.leftElbow), along)
+		rightSleeve, leftSleeve = SLEEVE, SLEEVE
+	else
+		resting = nil
+		right, rightSleeve = settle(right, look)
+		left, leftSleeve = settle(left, look)
 	end
-	local rightSleeve, leftSleeve
-	right, rightSleeve = settle(right, look)
-	left, leftSleeve = settle(left, look)
 	ViewModel.bow = nil
 	if isBow then
 		local grip, onBow, onString = holdBow(BowState.of(character), casting)
@@ -414,8 +451,8 @@ local function step(dt)
 	ViewModel.rightArm, ViewModel.leftArm = right, left
 
 	local parts, places = {}, {}
-	place(arms[1], right, rightSleeve, parts, places)
-	place(arms[-1], left, leftSleeve, parts, places)
+	place(arms[1], right, rightSleeve, hold.wrist ~= nil, parts, places)
+	place(arms[-1], left, leftSleeve, hold.wrist ~= nil or isBow, parts, places)
 	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 

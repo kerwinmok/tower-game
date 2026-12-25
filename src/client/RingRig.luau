@@ -208,7 +208,7 @@ local function stageOf(rig)
 			return nil -- the camera is somewhere else, and the body is hidden
 		end
 		local camera = Workspace.CurrentCamera.CFrame
-		return { right = ViewModel.rightArm, left = ViewModel.leftArm, chest = CFrame.new(rig.model.HumanoidRootPart.Position) * camera.Rotation, look = camera.LookVector, length = ViewModel.SCALE * 0.95, scale = ViewModel.RING_SCALE, blade = ViewModel.SCALE, grip = ViewModel.grip, isFirst = true }
+		return { right = ViewModel.rightArm, left = ViewModel.leftArm, chest = CFrame.new(rig.model.HumanoidRootPart.Position) * camera.Rotation, look = camera.LookVector, length = ViewModel.SCALE * 0.95, scale = ViewModel.RING_SCALE, blade = ViewModel.BLADE, grip = ViewModel.grip, isFirst = true }
 	end
 	return { right = rig.model["Right Arm"].CFrame, left = rig.model["Left Arm"].CFrame, chest = torso.CFrame, look = rig.model.HumanoidRootPart.CFrame.LookVector, length = 1, scale = 1, blade = 1 }
 end
@@ -243,7 +243,7 @@ end
 local function worn(stage, side, place, now, index)
 	local bob = math.sin(now * 2.2 + index * 1.3) * 0.025
 	return armOf(stage, side)
-		* CFrame.new(0, (-0.06 - 0.36 * place + bob) * stage.length, 0)
+		* CFrame.new(0, (if stage.isFirst then 0.2 - 0.3 * place + bob else -0.06 - 0.36 * place + bob) * stage.length, 0) -- clear of the fist
 		* CFrame.Angles(math.sin(now * 1.7 + index * 2) * 0.05, 0, math.cos(now * 1.4 + index) * 0.05)
 		* AXIS
 end
