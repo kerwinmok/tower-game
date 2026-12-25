@@ -109,4 +109,56 @@ local function banner(place, high)
 	kit.trim("octo", vec(1.5, 0.12, 1.5), place * at(0, -high * 0.34, 0.42) * CFrame.Angles(math.pi / 2, math.pi / 4, 0), PALE, METAL)
 end
 
+local function buildGatehouse()
+	local z = FRONT - 6
+	for side = -1, 1, 2 do
+		local x = side * (GATE + 5)
+		kit.solid(vec(10, 38, 15), at(x, 19, z), INFO.wall, CONCRETE)
+		kit.solid(vec(12, 6, 17), at(x, 3, z), kit.dark)
+		kit.solid(vec(12.4, 5, 17.4), at(x, 37.5, z), kit.dark)
+		kit.trim("taper", vec(11, 5, 16), at(x, 42.4, z) * CFrame.Angles(math.pi, 0, 0), kit.darker)
+		for corner = -1, 1, 2 do
+			kit.trim("block", vec(1.6, 34, 1.6), at(x + corner * 5, 20, z - 7.5), kit.darker)
+			kit.trim("block", vec(1.6, 34, 1.6), at(x + corner * 5, 20, z + 7.5), kit.darker)
+		end
+		for face = -1, 1, 2 do
+			kit.glow(vec(0.4, 16, 0.3), at(x, 25, z + face * 7.6))
+			kit.trim("block", vec(4, 20, 0.5), at(x, 25, z + face * 7.45), kit.darker)
+		end
+		kit.trim("block", vec(0.6, 22, 11), at(side * (GATE - 0.2), 11, z), kit.dark)
+	end
+	-- What spans the way: a beam, the portcullis pulled up into it, and the names.
+	kit.solid(vec(GATE * 2, 10, 11), at(0, 29, z), INFO.wall, CONCRETE)
+	kit.trim("block", vec(GATE * 2, 1.6, 13), at(0, 23.6, z), kit.darker)
+	for bar = -5, 5 do
+		kit.trim("block", vec(0.5, 3.4, 0.5), at(bar * 2.1, 21.4, z), kit.darker, METAL)
+		kit.trim("spike", vec(0.7, 1.3, 0.7), at(bar * 2.1, 19.2, z) * CFrame.Angles(math.pi, 0, 0), kit.darker, METAL)
+	end
+	for name, face in { ["THE CITY"] = -1, ["THE BASTION"] = 1 } do
+		local sign = kit.trim("block", vec(20, 4.4, 0.6), at(0, 29.4, z + face * 5.7), rgb(18, 21, 25))
+		Fixtures.text(sign, if face == 1 then Enum.NormalId.Back else Enum.NormalId.Front, name, 1.9, PALE)
+	end
+	kit.light(vec(0, 17, z), 30, 1.2)
+end
+
+local function buildSides()
+	for side = -1, 1, 2 do
+		local x = side * (HALF - 1)
+		kit.solid(vec(3, 30, DEPTH), at(x, 15, MIDDLE), INFO.wall, CONCRETE)
+		kit.trim("block", vec(4.6, 1.6, DEPTH), at(x, 30.4, MIDDLE), kit.darker)
+		kit.trim("block", vec(1.6, 4.4, DEPTH), at(x - side * 2, 2.2, MIDDLE), kit.dark)
+		kit.glow(vec(0.3, 0.22, DEPTH), at(x - side * 1.6, 24.4, MIDDLE))
+		for rib = 0, 5 do
+			local z = FRONT - 10 - rib * 16.6
+			kit.trim("block", vec(2.6, 30, 3.4), at(x - side * 2, 15, z), kit.dark)
+			if rib < 5 and rib ~= 2 then
+				banner(at(x - side * 1.9, 22.6, z - 8.3) * CFrame.Angles(0, -side * math.pi / 2, 0), 11)
+			end
+		end
+	end
+	for _, x in { -40, 40, -98, 98 } do -- and on the inside of the front wall
+		banner(at(x, 16.6, FRONT - THICK - 1.1) * CFrame.Angles(0, math.pi, 0), 9)
+	end
+end
+
 return Bastion
