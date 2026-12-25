@@ -59,6 +59,11 @@ function Combo.press(rank, use, left)
 	end
 end
 
+-- Is there a key left to be used?
+function Combo.isWaiting()
+	return #waiting > 0
+end
+
 function Combo.clear()
 	table.clear(waiting)
 end

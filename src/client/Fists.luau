@@ -96,4 +96,4 @@ local function throw(move, number, body, action)
 	end)
 end
 
-return Striker.new("Fists", Fists, throw)
+return Striker.new(Fists, throw)
