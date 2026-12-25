@@ -74,7 +74,7 @@ function BurnZones.start()
 				if isInside and (times[near.mob] or 0) < Zones.overlaps then
 					times[near.mob] = (times[near.mob] or 0) + 1
 					local amount = Damage.toMob(zone.player, zone.hit.weapon, zone.damage, zone.hit.skill)
-					Mobs.hurt(near.mob, amount, nil, zone.player, { isBurn = true, track = zone.hit.track, noCharge = true })
+					Mobs.hurt(near.mob, amount, nil, zone.player, { isBurn = true, track = zone.hit.track })
 				end
 			end
 		end

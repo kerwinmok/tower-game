@@ -241,7 +241,7 @@ local function smoulder(mob, now)
 		mob.model:SetAttribute("Burning", nil)
 	end
 	local by = if burn.by.Parent then burn.by else nil
-	Mobs.hurt(mob, share, nil, by, { isBurn = true, track = burn.track, noCharge = true })
+	Mobs.hurt(mob, share, nil, by, { isBurn = true, track = burn.track })
 end
 
 local function isStunned(mob)
@@ -340,9 +340,9 @@ end
 
 --[[
 	how: heavy (staggers for longer), stun (seconds it cannot do anything), ignites
-	(sets off what is left to burn, this much harder), crit, noCharge (does not fill the Ultimate),
-	track (the mastery this hit trains), isBurn (only hurts), and isPlain (not a hit
-	of the player's own, so their element has no part in it).
+	(sets off what is left to burn, this much harder), crit, track (the mastery this hit
+	trains), isBurn (only hurts), and isPlain (not a hit of the player's own, so their
+	element has no part in it).
 
 	Against protection: piercing (ignores armor), cracks (times the damage to shields and
 	armor), stagger (seconds, whoever it is), weak (times the damage to a weak point), and
@@ -391,10 +391,6 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		work.at = os.clock()
 		mob.attackers[player] = work
 		mob.target = mob.target or player
-		if not how.noCharge then
-			local punches = damage / Levels.power(Progression.level(player))
-			Vitals.addCharge(player, math.min(punches * 1.1, 6))
-		end
 	end
 	mob.humanoid.Health = math.max(mob.humanoid.Health - damage, 0)
 	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn, note)

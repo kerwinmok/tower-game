@@ -155,7 +155,7 @@ Abilities.define("BowHorizon", {
 			splash = tuning.splash, topples = tuning.topples, weapon = "Bow", skill = "BowHorizon",
 		}, function(mob, strength)
 			local amount, isCrit = Damage.toMob(player, "Bow", tuning.damage * strength, "BowHorizon")
-			Mobs.hurt(mob, amount, ahead * tuning.knock + Vector3.yAxis * tuning.lift, player, Loadout.how({ how = how }, { heavy = true, crit = isCrit, noCharge = true, track = "Bow" }))
+			Mobs.hurt(mob, amount, ahead * tuning.knock + Vector3.yAxis * tuning.lift, player, Loadout.how({ how = how }, { heavy = true, crit = isCrit, track = "Bow" }))
 		end)
 	end,
 })

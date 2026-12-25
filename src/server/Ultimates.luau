@@ -97,7 +97,7 @@ function Ultimates.ThousandCuts(player, origin, direction)
 		local away = (near.mob.root.Position - centre) * FLAT
 		away = if away.Magnitude > 0.5 then away.Unit else direction
 		local amount, isCrit = Damage.toMob(player, "Katana", tuning.Damage, "ThousandCuts")
-		Mobs.hurt(near.mob, amount, away * 40, player, { heavy = true, crit = isCrit, noCharge = true, track = "Katana" })
+		Mobs.hurt(near.mob, amount, away * 40, player, { heavy = true, crit = isCrit, track = "Katana" })
 	end
 end
 
@@ -149,7 +149,7 @@ function Ultimates.WorldEnder(player, origin, direction)
 	for _, near in Mobs.near(origin, tuning.Range) do
 		if inPath((near.mob.root.Position - origin) * FLAT) then
 			local amount, isCrit = Damage.toMob(player, "Katana", tuning.Damage, "WorldEnder")
-			Mobs.hurt(near.mob, amount, ahead * 70, player, { heavy = true, crit = isCrit, noCharge = true, track = "Katana" })
+			Mobs.hurt(near.mob, amount, ahead * 70, player, { heavy = true, crit = isCrit, track = "Katana" })
 		end
 	end
 end
@@ -181,7 +181,7 @@ function Ultimates.RingFall(player, origin, direction)
 		away = if away.Magnitude > 0.5 then away.Unit else direction * FLAT
 		local share = 1 - 0.4 * math.max(near.distance, 0) / tuning.Radius
 		local amount, isCrit = Damage.toMob(player, "Rings", tuning.Damage * share, "RingFall")
-		Mobs.hurt(near.mob, amount, away * 62 + Vector3.yAxis * 38, player, { heavy = true, crit = isCrit, noCharge = true, track = "Rings" })
+		Mobs.hurt(near.mob, amount, away * 62 + Vector3.yAxis * 38, player, { heavy = true, crit = isCrit, track = "Rings" })
 	end
 	local targets = byDistance(centre, function(building, offset)
 		return offset.Magnitude < tuning.Radius + building.size.X / 3
