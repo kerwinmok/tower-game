@@ -22,6 +22,7 @@ Elements.PER_RANK = 0.04 -- extra damage for each rank of an element
 	burn      share of a hit that is dealt again as fire
 	weight    how heavy a hit feels: freeze frames and shake
 	finisher  the last punch of the combo
+	weave     a quick blast from the free hand, made to go between basic hits
 	evolved   what changes at the top rank
 
 	Colours: color is the element's own, accent the second one next to it, pale its
@@ -36,6 +37,8 @@ Elements.none = {
 	speed = 0, critChance = 0, critDamage = 0, defense = 0, finisher = "Uppercut",
 }
 
+-- In a move, frees is when its work is done, and anything else may cut the rest of it short.
+-- anim is its animation, and animLeft the one for a full right hand.
 Elements.ORDER = { "Light", "Fire", "Rock" }
 Elements.list = {
 	Light = {
@@ -45,10 +48,15 @@ Elements.list = {
 		speed = 0.05, critChance = 0.06, critDamage = 0, defense = 0, finisher = "FlashKick",
 		traits = { "25% faster attacks", "18% less damage", "+6% critical chance", "+5% run speed" },
 		evolved = { critChance = 0.16, critDamage = 0.35 },
+		weave = {
+			name = "Light Blast", about = "stuns", anim = "LightPalm",
+			energy = 8, cooldown = 1.8, hitAt = 0.07, duration = 0.24,
+			reach = 22, angle = 24, most = 3, damage = 1.4, wallDamage = 1.5, stun = 1.1, push = 2, lift = 0,
+		},
 		move = {
-			energy = 28, cooldown = 7, duration = 0.5,
+			energy = 28, cooldown = 7, duration = 0.5, frees = 0.46, anim = "LightBarrage", animLeft = "LightFlurry", zoom = 4, swishes = true,
 			strikes = 8, every = 0.055, reach = 14, damage = 0.55, wallDamage = 3,
-			evolved = { strikes = 12, duration = 0.72, burst = 1.6, radius = 13 },
+			evolved = { strikes = 12, duration = 0.72, frees = 0.7, burst = 1.6, radius = 13 },
 		},
 	},
 	Fire = {
@@ -58,8 +66,14 @@ Elements.list = {
 		speed = 0, critChance = 0, critDamage = 0, defense = 0, finisher = "Uppercut",
 		traits = { "Hits set enemies on fire", "35% more reach", "Normal speed", "8% less damage up front" },
 		evolved = { burn = 0.33 },
+		weave = {
+			name = "Flare", about = "sets off the burn", anim = "FlareSweep",
+			energy = 9, cooldown = 2.2, hitAt = 0.08, duration = 0.28,
+			reach = 14, angle = 48, most = 5, damage = 1.2, wallDamage = 2, stun = 0.6, push = 8, lift = 0,
+			ignites = 1.25, -- all the fire left on an enemy hurts at once, this much harder
+		},
 		move = {
-			energy = 30, cooldown = 6, duration = 0.36,
+			energy = 30, cooldown = 6, duration = 0.36, frees = 0.22, anim = "FireThrow", animLeft = "FireThrowLeft", zoom = 4,
 			throwAt = 0.15, speed = 125, range = 170, radius = 9, damage = 3.2, wallDamage = 5, shots = 1, spread = 0,
 			evolved = { shots = 3, spread = 9, damage = 1.7, wallDamage = 3 },
 		},
@@ -72,8 +86,13 @@ Elements.list = {
 		speed = 0, critChance = 0, critDamage = 0, defense = 15, finisher = "HammerFist",
 		traits = { "26% more damage", "18% slower attacks", "+15 defense", "40% more damage to walls" },
 		evolved = { defense = 40 },
+		weave = {
+			name = "Rock Spike", about = "launches", anim = "RockStomp",
+			energy = 10, cooldown = 2.8, hitAt = 0.1, duration = 0.36,
+			reach = 17, angle = 34, most = 3, damage = 1.9, wallDamage = 4, stun = 0.9, push = 0, lift = 34,
+		},
 		move = {
-			energy = 32, cooldown = 16, duration = 0.55,
+			energy = 32, cooldown = 16, duration = 0.55, frees = 0.32, anim = "RockBrace", zoom = 7,
 			landAt = 0.22, lasts = 8, power = 1.35, defense = 40, radius = 11, damage = 1.4,
 			evolved = { lasts = 10, heals = 0.2 },
 		},
