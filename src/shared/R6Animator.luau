@@ -4,18 +4,37 @@
 	Nothing here plays back fixed motion. Running, standing and actions only set
 	targets, and every limb chases its target on a spring. That is what makes the
 	moves flow into each other and gives the limbs their follow-through.
+
+	Nor are the limbs pinned to the body. They hang on a second, softer spring: when the
+	body jerks they are left behind and catch up, and a fast swing throws them outwards.
+	That stands in for the elbows, knees and shoulders that R6 does not have.
 ]]
 
 local R6Poses = require(script.Parent.R6Poses)
 
 local LIMBS = {
-	torso = { parent = "HumanoidRootPart", joint = "RootJoint", speed = 24, damping = 0.8 },
-	head = { parent = "Torso", joint = "Neck", speed = 18, damping = 0.75 },
-	rightArm = { parent = "Torso", joint = "Right Shoulder", speed = 26, damping = 0.66 },
-	leftArm = { parent = "Torso", joint = "Left Shoulder", speed = 26, damping = 0.66 },
-	rightLeg = { parent = "Torso", joint = "Right Hip", speed = 30, damping = 0.85 },
-	leftLeg = { parent = "Torso", joint = "Left Hip", speed = 30, damping = 0.85 },
+	torso = { parent = "HumanoidRootPart", joint = "RootJoint", speed = 24, damping = 0.68 },
+	head = { parent = "Torso", joint = "Neck", speed = 17, damping = 0.58 },
+	rightArm = { parent = "Torso", joint = "Right Shoulder", speed = 24, damping = 0.52 },
+	leftArm = { parent = "Torso", joint = "Left Shoulder", speed = 24, damping = 0.52 },
+	rightLeg = { parent = "Torso", joint = "Right Hip", speed = 30, damping = 0.74 },
+	leftLeg = { parent = "Torso", joint = "Left Hip", speed = 30, damping = 0.74 },
 }
+-- How loosely each limb hangs on the body: at is its joint on the torso, drag how much of a
+-- jerk leaves it behind, far the most studs that can be, and fling how far a swing throws it.
+local LOOSE = {
+	head = { at = Vector3.new(0, 1, 0), drag = 0.5, far = 0.55, fling = 0 },
+	rightArm = { at = Vector3.new(1, 0.5, 0), drag = 0.85, far = 1.15, fling = 0.95 },
+	leftArm = { at = Vector3.new(-1, 0.5, 0), drag = 0.85, far = 1.15, fling = 0.95 },
+	rightLeg = { at = Vector3.new(1, -1, 0), drag = 0.55, far = 0.8, fling = 0.6 },
+	leftLeg = { at = Vector3.new(-1, -1, 0), drag = 0.55, far = 0.8, fling = 0.6 },
+}
+local HANG_SPEED, HANG_DAMPING = 19, 0.42 -- the spring they hang on
+local FLING_FROM, FLING_FULL = 420, 2300 -- degrees a second at which a swing starts to throw a limb, and does so fully
+local JUMP = 170 -- studs a second; a bigger change than this is a teleport
+local STEADY = 0.22 -- how much of all this is left in first person, where the arms have to stay in view
+-- Actions push the hands and head this much further from the body than their poses say.
+local REACH = { rightArm = 1.45, leftArm = 1.45, head = 1.25 }
 -- Where each limb is joined to its parent, and where that joint is on the limb.
 local JOINTS = {
 	{ "head", "Head", CFrame.new(0, 1, 0), CFrame.new(0, 0.5, 0) },
@@ -50,6 +69,9 @@ function R6Animator.new(model)
 			angles = Vector3.zero, offset = Vector3.zero,
 			angleVelocity = Vector3.zero, offsetVelocity = Vector3.zero,
 			speed = info.speed, damping = info.damping,
+			loose = LOOSE[name],
+			hang = Vector3.zero, hangVelocity = Vector3.zero, -- how far it is from its joint, in the world
+			fling = 0,
 		}
 	end
 	return setmetatable({
@@ -107,8 +129,8 @@ end
 function R6Animator:copy(other)
 	for name, limb in self.limbs do
 		local from = other.limbs[name]
-		limb.angles, limb.offset = from.angles, from.offset
-		limb.angleVelocity, limb.offsetVelocity = from.angleVelocity, from.offsetVelocity
+		limb.angles, limb.offset, limb.hang, limb.fling = from.angles, from.offset, from.hang, from.fling
+		limb.angleVelocity, limb.offsetVelocity, limb.hangVelocity = from.angleVelocity, from.offsetVelocity, from.hangVelocity
 	end
 end
 
@@ -116,8 +138,8 @@ end
 function R6Animator:reset()
 	self:stop()
 	for _, limb in self.limbs do
-		limb.angles, limb.offset = Vector3.zero, Vector3.zero
-		limb.angleVelocity, limb.offsetVelocity = Vector3.zero, Vector3.zero
+		limb.angles, limb.offset, limb.hang, limb.fling = Vector3.zero, Vector3.zero, Vector3.zero, 0
+		limb.angleVelocity, limb.offsetVelocity, limb.hangVelocity = Vector3.zero, Vector3.zero, Vector3.zero
 	end
 	self.air, self.blitz, self.guard, self.guardUntil, self.frozenUntil = 0, 0, 0, 0, 0
 end
@@ -134,12 +156,24 @@ function R6Animator:jolt(limb, angles, offset)
 	state.offsetVelocity += offset or Vector3.zero
 end
 
+-- Throws every limb off the body at once. They fly back together by themselves.
+function R6Animator:scatter(distance)
+	for _, limb in self.limbs do
+		if limb.loose then
+			local way = vec(math.random() - 0.5, math.random() - 0.35, math.random() - 0.5).Unit
+			limb.hang = way * distance * (0.6 + math.random() * 0.6)
+			limb.hangVelocity, limb.farthest = -way * distance * 5, distance * 1.3
+			limb.angleVelocity += vec(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2600
+		end
+	end
+end
+
 function R6Animator:flinch(direction)
 	local push = self.root.CFrame:VectorToObjectSpace(direction)
 	self:jolt("torso", vec(push.Z * 420, 0, -push.X * 420), vec(push.X, 0, push.Z) * 4)
 	self:jolt("head", vec(push.Z * 700, 0, -push.X * 700))
-	self:jolt("rightArm", vec(-push.Z * 500, 0, 200))
-	self:jolt("leftArm", vec(-push.Z * 500, 0, -200))
+	self:jolt("rightArm", vec(-push.Z * 700, 0, 420), vec(push.X, 0.4, push.Z) * 9)
+	self:jolt("leftArm", vec(-push.Z * 700, 0, -420), vec(push.X, 0.4, push.Z) * 9)
 	self.guardUntil = os.clock() + 4
 end
 
