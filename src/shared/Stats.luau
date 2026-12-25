@@ -4,6 +4,7 @@
 	two can never disagree.
 ]]
 
+local Elements = require(script.Parent.Elements)
 local Levels = require(script.Parent.Levels)
 
 local Stats = {}
@@ -35,28 +36,36 @@ function Stats.left(level, points)
 	return (level - 1) * Stats.PER_LEVEL - spent
 end
 
--- gear holds the summed bonuses of everything worn. Leave it out for none.
-function Stats.compute(level, points, gear)
+-- gear holds the summed bonuses of everything worn, and grasp comes from
+-- Elements.grasp. Leave either out for none.
+function Stats.compute(level, points, gear, grasp)
 	gear = gear or {}
+	local element = if grasp then grasp.element else Elements.none
+	local power = element.damage * (if grasp then grasp.power else 1)
 	local function bonus(name)
 		return gear[name] or 0
 	end
 	local damage = bonus("damage")
 	return {
 		maxHealth = math.floor((Levels.health(level) + points.Vitality * 10) * (1 + bonus("healthPercent")) + bonus("health")),
-		defense = bonus("defense"),
+		defense = bonus("defense") + element.defense,
 		maxEnergy = 100 + points.Spirit * 3 + bonus("energy"),
 		energyRate = 14 + points.Spirit * 0.15 + bonus("energyRate"),
 		chargeRate = 1 + points.Spirit * 0.01 + bonus("charge"),
 
-		Fists = 1 + points.Strength * 0.02 + damage + bonus("fists"),
-		Katana = 1 + points.Strength * 0.012 + points.Agility * 0.012 + damage + bonus("katana"),
-		Bow = 1 + points.Agility * 0.008 + points.Focus * 0.014 + damage + bonus("bow"),
-		building = 1 + points.Strength * 0.015 + bonus("building"),
+		Fists = (1 + points.Strength * 0.02 + damage + bonus("fists")) * power,
+		Katana = (1 + points.Strength * 0.012 + points.Agility * 0.012 + damage + bonus("katana")) * power,
+		Bow = (1 + points.Agility * 0.008 + points.Focus * 0.014 + damage + bonus("bow")) * power,
+		building = (1 + points.Strength * 0.015 + bonus("building")) * element.building,
 
-		critChance = math.min(0.05 + points.Focus * 0.004 + bonus("critChance"), 0.5),
-		critDamage = 1.5 + bonus("critDamage"),
-		speed = 1 + math.min(points.Agility * 0.004 + bonus("speed"), 0.2),
+		pace = element.pace,
+		knock = element.knock,
+		reach = element.reach,
+		burn = element.burn,
+
+		critChance = math.min(0.05 + points.Focus * 0.004 + bonus("critChance") + element.critChance, 0.5),
+		critDamage = 1.5 + bonus("critDamage") + element.critDamage,
+		speed = 1 + math.min(points.Agility * 0.004 + bonus("speed"), 0.2) + element.speed,
 		cooldown = 1 - math.min(bonus("cooldown"), 0.3),
 		dashCost = 1 - math.min(bonus("dashCost"), 0.3),
 	}
@@ -65,7 +74,7 @@ end
 -- One number for how strong someone is, to compare with a floor.
 function Stats.rating(level, stats)
 	local best = math.max(stats.Fists, stats.Katana, stats.Bow)
-	local offense = best * (1 + stats.critChance * (stats.critDamage - 1))
+	local offense = best * stats.pace * (1 + stats.burn) * (1 + stats.critChance * (stats.critDamage - 1))
 	local survival = stats.maxHealth / Levels.health(level) * (1 + stats.defense / 100)
 	return math.floor(Levels.power(level) * 10 * offense * math.sqrt(survival) + 0.5)
 end

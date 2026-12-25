@@ -1,12 +1,12 @@
 --[[
-	Skill with each weapon, and with moving. It grows from hits that land and from
-	dodging, and opens the better things in the shop.
+	Skill with each weapon, with the elements and with moving. It grows from hits
+	that land and from dodging, and opens the better things in the shop.
 ]]
 
 local Mastery = {}
 
 Mastery.MAX = 10
-Mastery.ORDER = { "Movement", "Fist", "Katana" }
+Mastery.ORDER = { "Movement", "Fist", "Katana", "Element" }
 
 -- Work to go from this level to the next. One point is about one plain punch.
 function Mastery.needed(level)
