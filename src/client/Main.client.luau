@@ -14,6 +14,7 @@ end
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
+local Enchants = require(ReplicatedStorage.Shared.Enchants)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
@@ -47,6 +48,7 @@ local Glow = require(Client.Glow)
 local Hud = require(Client.Hud)
 local ImpactFrames = require(Client.ImpactFrames)
 local Keybinds = require(Client.Keybinds)
+local Lobby = require(Client.Lobby)
 local Menu = require(Client.Menu)
 local MobFx = require(Client.MobFx)
 local Mood = require(Client.Mood)
@@ -107,6 +109,8 @@ Menu.addPage("Armory", "Loadout", "Loadout", require(Client.pages.LoadoutPage))
 Menu.addPage("Armory", "Upgrades", "Upgrades", require(Client.pages.ShopPage))
 Menu.addPage("Armory", "Elements", "Elements", require(Client.pages.ElementPage))
 Menu.addPage("Armory", "Gear", "Gear", require(Client.pages.GearPage))
+Menu.addPage("Armory", "Forge", "Forge", require(Client.pages.ForgePage))
+Menu.addPage("Armory", "Enchant", "Enchant", require(Client.pages.EnchantPage))
 Menu.addPage("Armory", "Stats", "Stats", require(Client.pages.StatsPage))
 for _, tab in SettingsInfo.TABS do
 	Menu.addPage("Settings", tab.key, tab.title, require(Client.pages.SettingsPage)(tab))
@@ -117,6 +121,7 @@ for _, track in Mastery.ORDER do
 	player:GetAttributeChangedSignal("Mastery" .. track):Connect(Menu.refresh)
 end
 Music.start()
+task.spawn(Lobby.start)
 
 -- Controls -----------------------------------------------------------------------
 
@@ -374,6 +379,7 @@ local handlers = {
 			if isCrit then size * 1.45 elseif note == "weak" then size * 1.25 elseif note == "blocked" then size * 0.8 else size
 		)
 		if by == player then
+			Lobby.hit(model, damage)
 			Crosshair.mark(if note == "weak" or isCrit then "crit" elseif note == "blocked" or note == "armor" then "armor" else "hit")
 		end
 	end,
@@ -469,6 +475,26 @@ local handlers = {
 	end,
 	gate = function()
 		Menu.open("Floors")
+	end,
+
+	-- The Bastion
+	station = Menu.open,
+	tempered = function(item)
+		Hud.toast("Tempered: " .. Gear.nameOf(item), rgb(255, 158, 74))
+		Sfx.play("shieldHit", 0.8, 1.15)
+	end,
+	fused = function(item)
+		Data.set("fused", item)
+		Sfx.play("ignite", 0.8)
+		Sfx.play("bought", 0.8)
+	end,
+	enchanted = function(item)
+		Hud.toast(string.format("%s: %s", Gear.nameOf(item), Enchants.nameOf(item)), rgb(253, 226, 150))
+		Sfx.play("imbueLight", 0.9)
+	end,
+	supplies = function(paid)
+		Hud.toast(string.format("Supplies: +%d Shards", paid), Ui.GREEN)
+		Sfx.play("bought", 0.8)
 	end,
 	notice = Hud.toast,
 	sealBroken = function(_, position)
