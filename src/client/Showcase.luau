@@ -35,7 +35,7 @@ end
 
 local function newView(properties, parent)
 	properties.BackgroundTransparency = 1
-	properties.Ambient, properties.LightColor = Color3.fromRGB(150, 152, 168), Color3.fromRGB(255, 246, 232)
+	properties.Ambient, properties.LightColor = Color3.fromRGB(196, 199, 212), Color3.fromRGB(255, 250, 242)
 	local view = create("ViewportFrame", properties, parent)
 	local camera = create("Camera", { FieldOfView = FOV }, view)
 	view.CurrentCamera = camera
@@ -73,7 +73,7 @@ function Showcase.icon(properties, aspect, parent)
 	local view, camera = newView(properties, parent)
 	local shown, model
 	return function(item)
-		local key = item and string.format("%d %s %d", item.set, item.slot, item.rarity)
+		local key = item and string.format("%d %s %d %s", item.set, item.slot, item.rarity, tostring(Players.LocalPlayer:GetAttribute("Element")))
 		if key == shown then
 			return
 		end

@@ -15,33 +15,33 @@ local create = require(Client.Create)
 local UpgradeRow = require(script.Parent.UpgradeRow)
 
 local LEFT = Enum.TextXAlignment.Left
-local CARD = Vector2.new(220, 192)
+local CARD = Vector2.new(297, 212)
 
 local function buildCard(name, index, parent)
 	local element = Elements.list[name]
 	local card = Ui.button({ Name = name, LayoutOrder = index, Size = UDim2.fromOffset(CARD.X, CARD.Y), BackgroundColor3 = Ui.WHITE, AutoButtonColor = false }, parent)
-	create("UIGradient", { Rotation = 65, Color = ColorSequence.new(element.dark, Ui.DARK) }, card)
+	create("UIGradient", { Rotation = 65, Color = ColorSequence.new(Ui.PANEL:Lerp(element.dark, 0.8), Ui.PANEL) }, card)
 	local badge = Ui.frame({ Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1 }, card)
 	Ui.stroke(Ui.diamond({ BackgroundColor3 = Ui.DARK }, 52, badge), element.color, 2)
 	Icons.paint(Icons.draw(name, 24, badge), element.color, 0)
-	Ui.label({ Position = UDim2.fromOffset(74, 16), Size = UDim2.fromOffset(136, 24), Font = Enum.Font.GothamBlack, TextSize = 21, TextColor3 = element.color, TextXAlignment = LEFT, Text = string.upper(name) }, card)
+	Ui.label({ Position = UDim2.fromOffset(74, 16), Size = UDim2.fromOffset(136, 24), Font = Ui.HEAD, TextSize = 17, TextColor3 = element.color, TextXAlignment = LEFT, Text = string.upper(name) }, card)
 	local shown = {
 		card = card,
 		stroke = Ui.stroke(card, element.color, 2),
-		state = Ui.label({ Position = UDim2.fromOffset(74, 41), Size = UDim2.fromOffset(136, 16), TextSize = 11, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, card),
+		blast = Ui.label({ Position = UDim2.fromOffset(14, 144), Size = UDim2.new(1, -20, 0, 18), TextSize = 15, TextColor3 = element.color, TextXAlignment = LEFT }, card),
+		state = Ui.label({ Position = UDim2.fromOffset(74, 41), Size = UDim2.fromOffset(136, 16), TextSize = 13, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, card),
 		button = Ui.button({ Name = "Choose", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 34) }, card),
 	}
 	shown.price = Ui.shard(shown.button, 11)
 	for line, trait in element.traits do
-		Ui.label({ Position = UDim2.fromOffset(14, 70 + (line - 1) * 18), Size = UDim2.new(1, -24, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = LEFT, Text = trait }, card)
+		Ui.label({ Position = UDim2.fromOffset(14, 70 + (line - 1) * 18), Size = UDim2.new(1, -24, 0, 18), Font = Ui.TEXT, TextSize = 15, TextXAlignment = LEFT, Text = trait }, card)
 	end
 	return shown
 end
 
 return function(frame)
-	Ui.label({ Position = UDim2.fromOffset(20, 16), Size = UDim2.fromOffset(200, 26), Font = Enum.Font.GothamBlack, TextSize = 21, TextXAlignment = LEFT, Text = "Elements" }, frame)
-	local balance = Ui.balance({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 16) }, frame)
-	local level = Ui.label({ Position = UDim2.fromOffset(150, 20), Size = UDim2.fromOffset(300, 20), TextSize = 14, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, frame)
+	Ui.heading("ELEMENTS", UDim2.fromOffset(20, 14), frame)
+	local level = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 20), Size = UDim2.fromOffset(300, 20), TextSize = 15, TextColor3 = Ui.SOFT, TextXAlignment = Enum.TextXAlignment.Right }, frame)
 	local bar = Ui.bar({ Position = UDim2.fromOffset(20, 54), Size = UDim2.new(1, -40, 0, 6) }, Ui.WHITE, frame)
 
 	local selected -- the card whose upgrades are shown; the element in use until one is clicked
@@ -67,7 +67,7 @@ return function(frame)
 		cards[name] = shown
 
 		local list = create("ScrollingFrame", {
-			Name = name .. "Upgrades", Position = UDim2.fromOffset(20, 296), Size = UDim2.new(1, -30, 1, -306), BackgroundTransparency = 1, BorderSizePixel = 0,
+			Name = name .. "Upgrades", Position = UDim2.fromOffset(20, 316), Size = UDim2.new(1, -30, 1, -326), BackgroundTransparency = 1, BorderSizePixel = 0,
 			ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false,
 		}, frame)
 		Ui.list(list, 8)
@@ -77,10 +77,9 @@ return function(frame)
 			lists[name].rows[place] = UpgradeRow.build(id, place, list)
 		end
 	end
-	local hint = Ui.label({ Position = UDim2.fromOffset(20, 272), Size = UDim2.new(1, -40, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, frame)
+	local hint = Ui.label({ Position = UDim2.fromOffset(20, 292), Size = UDim2.new(1, -40, 0, 18), Font = Ui.TEXT, TextSize = 14, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, frame)
 
 	function refresh()
-		balance()
 		local viewed = selected or Data.element
 		local mastery, done = Data.mastery("Element")
 		local isMost = mastery == Mastery.MAX
@@ -95,6 +94,8 @@ return function(frame)
 			local isOwned, isUsed = Data.has(name), Data.element == name
 			local step = Catalog.nextStep(Data.owned, name)
 			local problem = Catalog.problem(Data.owned, name, mastery, Data.shards())
+			local blast, key = Elements.list[name].weave, Keybinds.label("Weave")
+			shown.blast.Text = string.format("%s%s: %s", if key ~= "" then key .. "  " else "", blast.name, blast.about)
 			shown.state.Text = if Data.innate == name then "BORN WITH IT  +8%" elseif isOwned then "AWAKENED" else "NOT AWAKENED"
 			shown.stroke.Transparency = if viewed == name then 0 else 0.75
 			shown.price.Visible = not isOwned and problem ~= "mastery"
@@ -104,7 +105,7 @@ return function(frame)
 				else "    " .. Ui.number(step.price)
 			local isUsable = if isOwned then not isUsed else problem == nil
 			shown.button.BackgroundColor3 = if isUsed then Elements.list[name].dark:Lerp(Elements.list[name].color, 0.35)
-				elseif isUsable then Color3.fromRGB(38, 110, 66)
+				elseif isUsable then Ui.BUY
 				else Ui.RAISED
 			shown.button.TextTransparency = if isUsable or isUsed then 0 else 0.45
 			shown.button.AutoButtonColor = isUsable
