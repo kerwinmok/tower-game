@@ -90,4 +90,54 @@ local function buildArms()
 	station(kit, STATIONS.Weapons + vec(0, 3, 0), "Weapons and moves", "Quartermaster", "Loadout")
 end
 
+local function buildForge()
+	local fire = rgb(255, 146, 70)
+	local kit = kitOf(AMBER)
+	local x, z = STATIONS.Forge.X, -219
+	shelter(kit, x, z, 56, 22, 16, "FORGE")
+	-- The furnace: a squat tower of black stone with a mouth full of fire, and its chimney.
+	kit.solid(vec(16, 13, 8), at(x, 6.5, -227.4), rgb(52, 48, 48), BASALT)
+	kit.trim("octo", vec(19, 3, 10), at(x, 1.5, -227.4), kit.darker, BASALT)
+	kit.trim("octo", vec(18, 1.6, 9.6), at(x, 12.6, -227.4), kit.darker)
+	kit.solid(vec(9, 30, 5), at(x, 28, -229), rgb(58, 54, 54), BASALT)
+	for _, y in { 20, 30, 42 } do
+		kit.trim("octo", vec(10.6, 1.6, 6.6), at(x, y, -229), kit.darker)
+	end
+	kit.trim("block", vec(9, 6.4, 0.5), at(x, 5.6, -223.3), rgb(150, 44, 10), NEON)
+	kit.trim("block", vec(6, 3.6, 0.6), at(x, 4.8, -223.25), rgb(214, 96, 26), NEON)
+	for bar = -2, 2 do
+		kit.trim("block", vec(0.5, 6.8, 0.6), at(x + bar * 2, 5.6, -222.9), kit.darker, METAL)
+	end
+	kit.trim("octo", vec(11.6, 1.4, 1.4), at(x, 9.4, -223), kit.darker)
+	local mouth = kit.trim("block", vec(8, 1, 1), at(x, 3.4, -222.6))
+	mouth.Name, mouth.Transparency = "ForgeMouth", 1 -- client/Lobby lights the fire here
+	kit.light(vec(x, 6, -219), 34, 2.2, fire)
+	-- The anvil, on a block.
+	kit.solid(vec(3.4, 2.4, 2.8), at(x, 1.2, STATIONS.Forge.Z), rgb(64, 52, 44), Enum.Material.WoodPlanks)
+	kit.trim("taper", vec(2, 0.9, 1.7), at(x, 2.8, STATIONS.Forge.Z) * CFrame.Angles(math.pi, 0, 0), rgb(70, 73, 80), METAL)
+	kit.trim("block", vec(4.2, 0.8, 1.7), at(x, 3.6, STATIONS.Forge.Z), rgb(84, 88, 96), METAL)
+	kit.trim("wedge", vec(1.2, 0.7, 1.9), at(x + 2.9, 3.62, STATIONS.Forge.Z) * CFrame.Angles(0, -math.pi / 2, math.pi), rgb(84, 88, 96), METAL)
+	local ingot = kit.trim("block", vec(1.8, 0.2, 0.4), at(x - 0.5, 4.1, STATIONS.Forge.Z), rgb(214, 92, 28), NEON)
+	ingot.Name = "Ingot"
+	-- Water to cool things in, bars of metal, and tools on the wall.
+	kit.solid(vec(9, 3, 4), at(x - 19, 1.5, -214), kit.dark, METAL)
+	kit.trim("block", vec(8.2, 0.2, 3.2), at(x - 19, 2.95, -214), rgb(38, 58, 66))
+	for row = 0, 2 do
+		for bar = 0, 3 - row do
+			kit.trim("taper", vec(3.4, 0.9, 1.3), at(x + 19, 0.6 + row * 0.95, -219 + (bar - (3 - row) / 2) * 1.5), if (bar + row) % 3 == 0 then rgb(176, 132, 74) else rgb(126, 132, 142), METAL)
+		end
+	end
+	for index = 0, 6 do
+		local hook = at(x - 24.6 + index * 2.2, 9, -229)
+		kit.trim("block", vec(0.24, 4.4, 0.24), hook, rgb(70, 56, 46))
+		kit.trim("block", vec(1.5, 0.9, 0.8), hook * at(0, 2, 0), if index % 2 == 0 then STEEL else kit.darker, METAL)
+	end
+	for side = -1, 1, 2 do -- chains with hooks
+		for link = 0, 6 do
+			kit.trim("block", vec(0.16, 0.7, 0.4), at(x + side * 11, 14.4 - link * 0.66, -216) * CFrame.Angles(0, link * math.pi / 2, 0), rgb(60, 62, 68), METAL)
+		end
+	end
+	station(kit, STATIONS.Forge + vec(0, 3, 1), "Forge your gear", "Smith", "Forge")
+end
+
 return Halls
