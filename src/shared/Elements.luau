@@ -97,11 +97,11 @@ Elements.list = {
 		plate = { defense = 45, lasts = 2.5 },
 		traits = { "42% more damage, 16% slower", "Breaks shields and armor twice as fast", "Heavy hits coat you in stone", "70% more damage to walls" },
 		evolved = { defense = 45 },
-		-- A row of spikes along the ground: width to each side of it, and how fast it runs.
+		-- A boulder that tears along the ground: width to each side of it, and how fast it is.
 		weave = {
 			name = "Fault Line", about = "launches a whole line", anim = "RockStomp",
 			energy = 12, cooldown = 3.2, hitAt = 0.1, duration = 0.36,
-			reach = 28, angle = 34, width = 4.5, speed = 170, most = 8, damage = 2.7, wallDamage = 7, stun = 0.9, push = 12, lift = 36, cracks = 2,
+			reach = 28, angle = 34, width = 4.5, speed = 115, most = 8, damage = 2.7, wallDamage = 7, stun = 0.9, push = 12, lift = 36, cracks = 2,
 		},
 		move = {
 			energy = 32, cooldown = 14, duration = 0.55, frees = 0.32, anim = "RockBrace", zoom = 7,
