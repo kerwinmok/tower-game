@@ -154,6 +154,48 @@ function FireFx.burst(position, radius, shown)
 	FireFx.light(position, radius * 4, 6 * shown, 0.4)
 end
 
+--[[
+	What burns behind something that flies: three flat tapers inside each other that whip
+	about, for the flames around it to break up. FireFx.sway keeps it moving, and
+	FireFx.setTail turns it on and off.
+]]
+local TAIL = {
+	{ wide = 2.5, long = 9.5, base = rgb(240, 76, 24), tip = rgb(222, 42, 18) },
+	{ wide = 1.8, long = 7, base = rgb(255, 156, 38), tip = rgb(255, 118, 28) },
+	{ wide = 1.1, long = 4.4, base = rgb(255, 238, 158), tip = rgb(255, 204, 76) },
+}
+
+function FireFx.tail(part, size)
+	local tail = { size = size, beams = {}, seed = math.random() * 100, isOn = false, base = create("Attachment", {}, part) }
+	for index, look in TAIL do
+		tail.beams[index] = create("Beam", {
+			Attachment0 = tail.base, Attachment1 = create("Attachment", {}, part), FaceCamera = false, Segments = 12, Width0 = look.wide * size, Width1 = 0, ZOffset = (index - 2) * 0.3 * size,
+			LightInfluence = 0, LightEmission = 0, Brightness = 1.25, Color = ColorSequence.new(look.base, look.tip), Transparency = NumberSequence.new(0), Enabled = false,
+		}, part)
+	end
+	return tail
+end
+
+function FireFx.setTail(tail, isOn)
+	tail.isOn = isOn
+	for _, beam in tail.beams do
+		beam.Enabled = isOn
+	end
+end
+
+-- position and way are where it is and where it flies.
+function FireFx.sway(tail, position, way)
+	local now, seed = os.clock() * 9, tail.seed
+	local frame = CFrame.lookAlong(Vector3.zero, -way)
+	tail.base.WorldCFrame = Tongues.facing(position, -way)
+	for index, look in TAIL do
+		local beam, long = tail.beams[index], look.long * tail.size
+		local lash = frame:VectorToWorldSpace(vec(math.noise(now, seed), math.noise(now, seed + 30), 0))
+		beam.Attachment1.WorldCFrame = Tongues.facing(position - way * long + lash * long * 0.28, lash * 1.6 - way)
+		beam.CurveSize0, beam.CurveSize1 = long * 0.45, long * 0.4
+	end
+end
+
 -- Burning ground ---------------------------------------------------------------------
 
 --[[
