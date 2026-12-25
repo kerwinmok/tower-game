@@ -172,4 +172,99 @@ function Tongues.stop(burner)
 	burners[burner] = nil
 end
 
+local function feed(burner, dt)
+	local part = burner.part
+	if part then
+		if not part:IsDescendantOf(Workspace) then
+			return
+		end
+		-- What is held in first person flies along with the camera, so only its swing counts.
+		local camera = Workspace.CurrentCamera.CFrame.Position
+		local position = if part.Anchored and (part.Position - camera).Magnitude < HELD then part.Position - camera else part.Position
+		if burner.last and dt > 0 then
+			burner.velocity = burner.velocity:Lerp((position - burner.last) / dt, math.min(dt * 14, 1))
+		end
+		burner.last = position
+		if part.LocalTransparencyModifier > 0.9 then
+			return
+		end
+	end
+	burner.wait -= dt
+	if not burner.Enabled or burner.wait > 0 or burner.now >= burner.count * math.max(Quality.now.particles, 0.4) then
+		return
+	end
+	burner.wait = between(burner.seconds) / burner.count
+	local spot, way
+	if part then
+		spot, way = burner.spot()
+	end
+	local position = if part then part.CFrame * spot else burner.position()
+	way = way or (if burner.way then burner.way() else UP)
+	local tongue = born(position, way, between(burner.long), between(burner.wide), between(burner.seconds), nil, burner.isLoose)
+	if burner.flecks and math.random() < burner.flecks then
+		local long = between(burner.long)
+		Tongues.fleck(position + way.Unit * long * 0.8, way.Unit * long * 4, long * 0.34, 0.45)
+	end
+	if tongue then
+		tongue.burner, tongue.spot = burner, spot
+		burner.now += 1
+	end
+end
+
+local function finish(index)
+	local tongue = alive[index]
+	alive[index] = alive[#alive]
+	alive[#alive] = nil
+	for index, beam in tongue.beams do
+		beam.Enabled, tongue.roots[index].Enabled = false, false
+	end
+	if tongue.burner then
+		tongue.burner.now -= 1
+	end
+	pool:give(tongue)
+end
+
+local function draw(tongue, now)
+	local life = (now - tongue.began) / tongue.seconds
+	local burner = tongue.burner
+	local position, trailing = tongue.position + tongue.drift * (now - tongue.began), Vector3.zero
+	if tongue.spot then
+		position = burner.part.CFrame * tongue.spot
+		local most = tongue.long * MAX_DRAG
+		trailing = -burner.velocity * DRAG
+		trailing = if trailing.Magnitude > most then trailing.Unit * most else trailing
+	end
+	local rise = 1 - (1 - math.min(life / 0.32, 1)) ^ 2
+	local fade = math.max((life - 0.45) / 0.55, 0)
+	local long = tongue.long * (0.25 + 0.75 * rise) * (1 - 0.4 * fade)
+	local wide = tongue.wide * rise * (1 - fade) ^ 0.75
+	local way, seed = tongue.way, tongue.seed
+	local sway = tongue.side * math.noise(now * 2.6, seed) * 0.8 + tongue.up * math.noise(now * 2.6, seed + 40) * 0.5
+	local hook = tongue.side * tongue.hook
+	position += way * tongue.long * 0.6 * fade * fade -- it breaks off and floats up
+	-- One curve for the whole tongue, by its four points. The colours inside follow it for a
+	-- part of the way, so that they stay in the middle.
+	local leaves = (way - hook * 0.75 - sway * 0.5).Unit
+	local tip = position + way * long + hook * long * 0.2 + (sway * long + trailing) * (0.45 + 0.55 * life)
+	local second = position + leaves * long * 0.52
+	local third = tip - (way * 0.5 + hook * 1.35 + sway + trailing / tongue.long).Unit * long * 0.44
+	tongue.base.WorldCFrame = facing(position, leaves)
+	for index, look in LAYERS do
+		local beam, share = tongue.beams[index], look.long
+		if beam.Enabled then
+			local first, middle = position:Lerp(second, share), second:Lerp(third, share)
+			local before = first:Lerp(middle, share)
+			local finish = before:Lerp(middle:Lerp(third:Lerp(tip, share), share), share)
+			local arrives = finish - before
+			tongue.tips[index].WorldCFrame = facing(finish, if arrives.Magnitude > 1e-3 then arrives else way)
+			beam.CurveSize0, beam.CurveSize1 = long * 0.52 * share, arrives.Magnitude
+			beam.Width0 = wide * look.wide
+			if tongue.isLoose then
+				tongue.heels[index].WorldCFrame = tongue.base.WorldCFrame.Rotation + position - leaves * wide * look.wide * 0.9
+				tongue.roots[index].Width1 = beam.Width0
+			end
+		end
+	end
+end
+
 return Tongues
