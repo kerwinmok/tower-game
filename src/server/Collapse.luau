@@ -203,10 +203,12 @@ end
 function Collapse.prepare(building, parts)
 	local body = newBody(building, true)
 	body.busy = true
+	-- The model goes in first. Parts that leave the world, even for a moment, vanish from
+	-- the players' screens until they are sent again.
+	body.model.Parent = debrisFolder
 	for _, part in parts do
 		part.Parent = body.model
 	end
-	body.model.Parent = debrisFolder
 	body.chunks = chunksFrom(parts)
 	link(body)
 	return body
@@ -346,10 +348,10 @@ local function breakOff(body, isBroken, scatter)
 		local loose = newBody(body.building, false)
 		loose.chunks = { chunk }
 		loose.root = chunk.root
+		loose.model.Parent = debrisFolder
 		for _, part in chunk.parts do
 			part.Parent = loose.model
 		end
-		loose.model.Parent = debrisFolder
 		chunk.root:SetNetworkOwner(nil)
 		chunk.root.AssemblyLinearVelocity += Vector3.new(
 			random:NextNumber(-1, 1), random:NextNumber(0, 0.8), random:NextNumber(-1, 1)
