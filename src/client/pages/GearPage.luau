@@ -1,15 +1,19 @@
--- Gear: what is worn on the left, the bag in the middle, one item on the right.
+-- Gear: you and what you wear on the left, the bag in the middle, one item on the
+-- right. The body on the left also tries on the item that is chosen.
 
 local Client = script.Parent.Parent
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Data = require(Client.Data)
+local Showcase = require(Client.Showcase)
 local Ui = require(Client.Ui)
 local create = require(Client.Create)
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local COLUMNS = 3
+local CELL, GAP = Vector2.new(86, 80), 6
+local FIGURE = Vector2.new(164, 244)
 local JUNK = 2 -- the rarest that "Salvage junk" takes
 
 -- How much Power would change with this item worn instead.
@@ -41,18 +45,22 @@ return function(frame)
 	end
 
 	-- Worn
-	local wornList = Ui.frame({ Position = UDim2.fromOffset(20, 56), Size = UDim2.new(0, 164, 1, -76), BackgroundTransparency = 1 }, frame)
-	Ui.list(wornList, 8)
+	local stage = Ui.rounded(Ui.frame({ Name = "Stage", Position = UDim2.fromOffset(20, 56), Size = UDim2.fromOffset(FIGURE.X, FIGURE.Y), BackgroundColor3 = Ui.WHITE }, frame), 10)
+	create("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(44, 50, 72), Ui.DARK) }, stage)
+	local figure = Showcase.figure({ Name = "Figure", Size = UDim2.fromScale(1, 1) }, FIGURE.X / FIGURE.Y, stage, frame)
+	local trying = Ui.label({ Name = "Trying", Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, TextColor3 = Ui.SOFT, Text = "TRYING ON" }, stage)
+	local wornList = Ui.frame({ Position = UDim2.fromOffset(20, 64 + FIGURE.Y), Size = UDim2.new(0, 164, 1, -84 - FIGURE.Y), BackgroundTransparency = 1 }, frame)
+	create("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0.5, -4), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, wornList)
 	local slots = {}
 	for index, slot in Gear.SLOTS do
-		local button = Ui.button({ Name = slot, LayoutOrder = index, Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Ui.DARK }, wornList)
+		local button = Ui.button({ Name = slot, LayoutOrder = index, BackgroundColor3 = Ui.DARK }, wornList)
 		slots[slot] = {
 			button = button,
 			stroke = Ui.stroke(button, Ui.GREY),
-			name = Ui.label({ Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -20, 0, 36), TextSize = 14, TextXAlignment = LEFT, TextWrapped = true }, button),
-			line = Ui.label({ Position = UDim2.fromOffset(12, 70), Size = UDim2.new(1, -20, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, button),
+			icon = Showcase.icon({ Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -28) }, 0.85, button),
+			empty = Ui.label({ Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 1, -22), Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = Ui.GREY, Text = "Empty" }, button),
 		}
-		Ui.label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -20, 0, 16), TextSize = 11, TextColor3 = Ui.SOFT, TextXAlignment = LEFT, Text = string.upper(slot) }, button)
+		Ui.label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, TextColor3 = Ui.SOFT, Text = string.upper(slot) }, button)
 		button.Activated:Connect(function()
 			if Data.worn[slot] then
 				choose(Data.worn[slot])
@@ -66,7 +74,7 @@ return function(frame)
 		ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	}, frame)
 	create("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingTop = UDim.new(0, 3) }, bag)
-	create("UIGridLayout", { CellSize = UDim2.fromOffset(86, 62), CellPadding = UDim2.fromOffset(6, 6), FillDirectionMaxCells = COLUMNS, SortOrder = Enum.SortOrder.LayoutOrder }, bag)
+	create("UIGridLayout", { CellSize = UDim2.fromOffset(CELL.X, CELL.Y), CellPadding = UDim2.fromOffset(GAP, GAP), FillDirectionMaxCells = COLUMNS, SortOrder = Enum.SortOrder.LayoutOrder }, bag)
 	local cells = {} -- made as they are needed, then used again
 	local shownIds = {}
 	local function cellAt(index)
@@ -76,9 +84,9 @@ return function(frame)
 			cell = {
 				button = button,
 				stroke = Ui.stroke(button, Ui.GREY),
-				slot = Ui.label({ Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 20), TextSize = 15 }, button),
-				set = Ui.label({ Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Ui.SOFT }, button),
-				worn = Ui.label({ Position = UDim2.fromOffset(0, 45), Size = UDim2.new(1, 0, 0, 13), TextSize = 10, TextColor3 = Ui.GREEN, Text = "WORN" }, button),
+				icon = Showcase.icon({ Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 1, -21) }, 1.32, button),
+				set = Ui.label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 13), Font = Enum.Font.GothamMedium, TextSize = 11, TextColor3 = Ui.SOFT }, button),
+				worn = Ui.rounded(Ui.label({ Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(38, 14), BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(38, 110, 66), TextSize = 9, Text = "WORN" }, button), 4),
 			}
 			button.Activated:Connect(function()
 				choose(shownIds[index])
@@ -87,6 +95,19 @@ return function(frame)
 		end
 		return cell
 	end
+	-- Pictures are only made for the items that can be seen.
+	local sorted = {}
+	local function showIcons()
+		local scale = math.max(bag.AbsoluteSize.X / 288, 0.1)
+		local row = CELL.Y + GAP
+		local first = math.floor(bag.CanvasPosition.Y / scale / row) - 1
+		local last = first + math.ceil(bag.AbsoluteSize.Y / scale / row) + 2
+		for index = math.max(first * COLUMNS + 1, 1), math.min((last + 1) * COLUMNS, #sorted) do
+			cells[index].icon(sorted[index])
+		end
+	end
+	bag:GetPropertyChangedSignal("CanvasPosition"):Connect(showIcons)
+	bag:GetPropertyChangedSignal("AbsoluteSize"):Connect(showIcons)
 	local empty = Ui.label({ Position = UDim2.fromOffset(196, 80), Size = UDim2.fromOffset(270, 60), Font = Enum.Font.GothamMedium, TextSize = 14, TextColor3 = Ui.SOFT, TextWrapped = true, Text = "Enemies in the Spire drop gear, and every boss does." }, frame)
 	local junk = Ui.button({ Name = "Junk", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 196, 1, -20), Size = UDim2.fromOffset(276, 38), TextSize = 13 }, frame)
 
@@ -193,14 +214,13 @@ return function(frame)
 		end
 		for slot, shown in slots do
 			local item = Data.worn[slot] and Gear.find(Data.bag, Data.worn[slot])
-			shown.name.Text = if item then Gear.nameOf(item) else "Empty"
-			shown.name.TextColor3 = if item then Gear.rarityOf(item).color else Ui.GREY
+			shown.icon(item)
+			shown.empty.Visible = item == nil
 			shown.stroke.Color = if item then Gear.rarityOf(item).color else Ui.GREY
-			local line = item and Gear.lines(item)[1]
-			shown.line.Text = if line then Gear.describe(line[1], line[2]) else ""
+			shown.button.BackgroundColor3 = if item then Ui.DARK:Lerp(Gear.rarityOf(item).color, 0.14) else Ui.DARK
 		end
 
-		local sorted = table.clone(Data.bag)
+		sorted = table.clone(Data.bag)
 		table.sort(sorted, function(a, b)
 			if a.rarity ~= b.rarity then
 				return a.rarity > b.rarity
@@ -214,9 +234,8 @@ return function(frame)
 			local cell = cellAt(index)
 			shownIds[index] = item.id
 			cell.button.Visible = true
-			cell.button.BackgroundColor3 = if item.id == selected then Ui.RAISED else Ui.DARK
+			cell.button.BackgroundColor3 = (if item.id == selected then Ui.GREY else Ui.DARK):Lerp(Gear.rarityOf(item).color, 0.14)
 			cell.stroke.Color = Gear.rarityOf(item).color
-			cell.slot.Text, cell.slot.TextColor3 = item.slot, Gear.rarityOf(item).color
 			cell.set.Text = Gear.SETS[item.set].name
 			cell.worn.Visible = Data.worn[item.slot] == item.id
 		end
@@ -229,6 +248,17 @@ return function(frame)
 		junk.Text = if #ids > 0 then string.format("Salvage %d Common and Uncommon for %s", #ids, Ui.number(total)) else "No Common or Uncommon to salvage"
 		junk.TextTransparency = if #ids > 0 then 0 else 0.5
 		refreshSide()
+		showIcons()
+
+		local items, key = {}, ""
+		local chosen = selected and Gear.find(Data.bag, selected)
+		for _, slot in Gear.SLOTS do
+			local item = if chosen and chosen.slot == slot then chosen else Data.worn[slot] and Gear.find(Data.bag, Data.worn[slot])
+			items[slot] = item
+			key ..= if item then string.format("%d-%d ", item.set, item.rarity) else "- "
+		end
+		trying.Visible = chosen ~= nil and Data.worn[chosen.slot] ~= chosen.id
+		figure.show(items, key)
 	end
-	return { refresh = refresh }
+	return { refresh = refresh, hidden = figure.clear }
 end
