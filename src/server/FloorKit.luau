@@ -11,6 +11,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Buildings = require(script.Parent.Buildings)
@@ -72,8 +73,140 @@ function FloorKit.new(folder, origin, info, height, shared)
 		light.Color, light.Range, light.Brightness, light.Parent = color or info.glow, range, brightness, holder
 	end
 
-	function kit.block(x, z, radius)
-		table.insert(kit.blocked, { x = x, z = z, radius = radius })
+	-- A lamp under the ceiling that lights the ground below it.
+	function kit.lamp(offset, range, brightness, color)
+		local light = Instance.new("SpotLight")
+		light.Face, light.Angle, light.Range, light.Brightness = Enum.NormalId.Bottom, 110, range, brightness
+		light.Color, light.Parent = color or info.glow, kit.holder(offset)
+	end
+
+	-- Wears down a piece of ground, as much for its size as the whole floor would be.
+	function kit.wear(x, z, wide, deep, seed, isFree)
+		local look, share = table.clone(info.skin.wear), wide * deep / 432 ^ 2 * 1.3
+		for _, name in { "slabs", "cracks", "stains", "puddles" } do
+			look[name] = math.ceil((look[name] or 0) * share)
+		end
+		look.cell = math.min(24, wide / 3, deep / 3)
+		Weathering.ground(kit, x, z, wide, deep, look, seed, isFree)
+	end
+
+	-- A slab of ground with nothing around it, its top at the height of the kit.
+	function kit.deck(x, z, wide, deep, thick, seed)
+		kit.solid(vec(wide, thick, deep), at(x, -thick / 2, z), info.ground, info.skin.ground)
+		for side = -1, 1, 2 do
+			for _, edge in { { vec(1.6, 1.2, deep), vec(side * (wide / 2 - 0.4), -0.45, 0) }, { vec(wide, 1.2, 1.6), vec(0, -0.45, side * (deep / 2 - 0.4)) } } do
+				kit.trim("block", edge[1], at(vec(x, 0, z) + edge[2]), darker, METAL)
+				kit.glow(edge[1] * vec(1, 0.2, 1) + vec(0.3, 0, 0.3), at(vec(x, -1.6, z) + edge[2]))
+			end
+		end
+		kit.wear(x, z, wide - 4, deep - 4, seed or 1)
+	end
+
+	--[[
+		A wall of the hall. face stands in the middle of its foot, with the room on its +Z side.
+	]]
+	function kit.wall(face, wide, high)
+		local wall = Buildings.newPart("Wall", vec(wide, high, 4), base * face * at(0, high / 2, -2), info.wall, info.skin.wall, folder)
+		wall.CastShadow = false
+		kit.solid(vec(wide, 9, 3), face * at(0, 4.5, 1.5)).CastShadow = false
+		kit.glow(vec(wide, 0.5, 0.3), face * at(0, 9.4, 2.6))
+		local bays, rows = math.max(math.round(wide / BAY), 1), math.max(math.round((high - 14) / ROW), 1)
+		local across, tall = wide / bays, (high - 14) / rows
+		for bay = 1, bays do
+			local x = (bay - 0.5) * across - wide / 2
+			for row = 1, rows do
+				kit.trim("block", vec(across - 16, tall - 8, 0.8), face * at(x, 14 + (row - 0.5) * tall, 0.4), dark, if (bay + row) % 2 == 0 then info.skin.wall else nil)
+			end
+			if bay > 1 then
+				local rib = face * at((bay - 1) * across - wide / 2, 0, 0)
+				kit.trim("block", vec(6, 44, 5), rib * at(0, 22, 2.5), darker)
+				kit.trim("block", vec(4, high, 3.4), rib * at(0, high / 2, 1.7), darker)
+				kit.glow(vec(0.5, 26, 0.3), rib * at(0, 26, 5.1))
+			end
+		end
+		for row = 1, rows - 1 do
+			kit.trim("rod", vec(wide, 3, 3), face * at(0, 14 + row * tall, 2), darker)
+		end
+		return wall
+	end
+
+	-- A wall nobody can see. group lets some things through (see Mobs).
+	function kit.barrier(size, offset, group)
+		local wall = Buildings.addBarrier(size, base * offset, group)
+		table.insert(shared.barriers, wall)
+		return wall
+	end
+
+	-- Moves parts that belong together, and clears them away afterwards if they are done with.
+	local function slide(parts, way, isDone)
+		for _, part in parts do
+			local move = TweenService:Create(part, TweenInfo.new(OPENS, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = part.CFrame + way })
+			if isDone then
+				move.Completed:Once(function()
+					part:Destroy()
+				end)
+			end
+			move:Play()
+		end
+	end
+
+	--[[
+		A blast door in a frame. place is the middle of its foot, and the way through is along Z.
+		Returns what opens it: the door sinks into the ground and its lamps turn green.
+	]]
+	function kit.gate(place, wide, high)
+		local lamps, door = {}, {}
+		for side = -1, 1, 2 do
+			kit.solid(vec(5, high + 5, 9), place * at(side * (wide / 2 + 2.5), (high + 5) / 2, 0), dark, METAL)
+			kit.trim("block", vec(6.4, 3, 10.4), place * at(side * (wide / 2 + 2.5), 1.5, 0), darker)
+			for face = -1, 1, 2 do
+				table.insert(lamps, kit.trim("block", vec(0.8, high - 3, 0.4), place * at(side * (wide / 2 + 1.4), high / 2, face * 4.6), SHUT, NEON))
+			end
+		end
+		kit.solid(vec(wide + 10, 5, 8), place * at(0, high + 2.5, 0), darker, METAL)
+		for face = -1, 1, 2 do
+			table.insert(lamps, kit.trim("block", vec(wide * 0.5, 0.9, 0.4), place * at(0, high + 2.5, face * 4.2), SHUT, NEON))
+		end
+		table.insert(door, kit.solid(vec(wide, high, 3), place * at(0, high / 2, 0), info.wall, METAL))
+		for index = 1, 3 do
+			table.insert(door, kit.trim("block", vec(wide, 1.6, 4), place * at(0, high * (index - 0.5) / 3, 0), darker))
+		end
+		for side = -1, 1, 2 do
+			table.insert(door, kit.trim("block", vec(2, high, 4.2), place * at(side * wide / 4, high / 2, 0), dark))
+		end
+		return function()
+			slide(door, vec(0, -high - 3, 0), true)
+			for _, lamp in lamps do
+				lamp.Color = OPEN
+			end
+		end
+	end
+
+	--[[
+		A bridge from one edge to another, its top at the height of the points. Returns what
+		slides it out, unless it isOut from the start.
+	]]
+	function kit.bridge(from, to, width, isOut)
+		local along = to - from
+		local long = along.Magnitude + 3
+		local frame = CFrame.lookAlong((from + to) / 2, along.Unit)
+		local parts = { kit.solid(vec(width, 1.6, long), frame * at(0, -0.8, 0), dark, PLATE) }
+		for side = -1, 1, 2 do
+			local edge = frame * at(side * width / 2, 0, 0)
+			table.insert(parts, kit.solid(vec(1, 2.4, long), edge * at(0, -0.4, 0), darker, METAL))
+			table.insert(parts, kit.glow(vec(0.3, 0.3, long), edge * at(side * 0.5, -0.4, 0)))
+			table.insert(parts, kit.trim("block", vec(1.6, 1.4, long), frame * at(side * width / 4, -2, 0), darker, METAL))
+		end
+		if isOut then
+			return nil
+		end
+		local back = along.Unit * -(long + 2) - vec(0, 3.4, 0) -- it waits inside the slab it comes from
+		for _, part in parts do
+			part.CFrame += back
+		end
+		return function()
+			slide(parts, -back)
+		end
 	end
 
 	-- A square column with fins on its corners, collars, and a line of light on each side.
