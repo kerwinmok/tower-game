@@ -1,5 +1,7 @@
 --[[
-	Gives every player an R6 body wearing their own avatar.
+	Gives every player a body wearing their own avatar. Its fifteen parts have the square
+	shape and the size of the classic body with six, whatever the avatar looks like: that is
+	this game's style, and it keeps everybody just as easy to hit.
 
 	The body is kept after a knock-out: it goes limp, then stands up again at the
 	start. A new body would freeze that player's screen for a moment.
@@ -11,15 +13,16 @@ local Workspace = game:GetService("Workspace")
 
 local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Broadcast = require(script.Parent.Broadcast)
 local Guard = require(script.Parent.Guard)
 local Loadouts = require(script.Parent.Loadouts)
 local Outfit = require(script.Parent.Outfit)
-local PlainBody = require(script.Parent.PlainBody)
 local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Safe = require(script.Parent.Safe)
+local SquareBody = require(script.Parent.SquareBody)
 local Style = require(script.Parent.Style)
 local Training = require(script.Parent.Training)
 local Vitals = require(script.Parent.Vitals)
@@ -30,6 +33,9 @@ local REGEN_PER_SECOND = 0.02 -- of full health
 local WIND_EVERY = 120 -- seconds between uses of the Second Wind armor
 local WIND_HEALTH = 0.25
 local LOST_FOR = 4 -- seconds without a usable body before getting a new one
+local RIG = Enum.HumanoidRigType.R15
+-- Everyone has these limbs, in the proportions of the classic body.
+local SQUARE = { Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 0, RightLeg = 0, BodyTypeScale = 0, ProportionScale = 0, HeightScale = 0.95, WidthScale = 1, DepthScale = 1, HeadScale = 1 }
 
 local Characters = {}
 
@@ -64,10 +70,13 @@ end
 local function buildBody(player)
 	local description = attempt(3, Players.GetHumanoidDescriptionFromUserIdAsync, Players, player.UserId)
 		or Instance.new("HumanoidDescription") -- test players have no avatar
-	local body = attempt(3, Players.CreateHumanoidModelFromDescriptionAsync, Players, description, Enum.HumanoidRigType.R6)
+	for name, value in SQUARE do
+		description[name] = value
+	end
+	local body = attempt(3, Players.CreateHumanoidModelFromDescriptionAsync, Players, description, RIG)
 	local humanoid = body and body:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R6 or not body:FindFirstChild("Torso") then
-		body = PlainBody()
+	if not humanoid or humanoid.RigType ~= RIG or not body:FindFirstChild("UpperTorso") then
+		body = SquareBody()
 		humanoid = body:FindFirstChildOfClass("Humanoid")
 	end
 	local animate = body:FindFirstChild("Animate")
@@ -81,6 +90,7 @@ local function buildBody(player)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	body.PrimaryPart = body.HumanoidRootPart -- it starts as the head, which would put the feet underground
 	body.Name = player.Name
+	Limbs.addMounts(body)
 	Ragdoll.rig(body)
 	Safe.call("Outfit", Outfit.dress, player, body)
 	return body
