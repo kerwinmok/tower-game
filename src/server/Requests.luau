@@ -11,7 +11,9 @@ local Gear = require(ReplicatedStorage.Shared.Gear)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
 local TestStages = require(ReplicatedStorage.Shared.TestStages)
+local Sprawl = require(ReplicatedStorage.Shared.Sprawl)
 local Abilities = require(script.Parent.Abilities)
+local Beacons = require(script.Parent.Sprawl.Beacons)
 local Bow = require(script.Parent.Bow)
 local Characters = require(script.Parent.Characters)
 local Devices = require(script.Parent.Devices)
@@ -21,6 +23,7 @@ local Loadouts = require(script.Parent.Loadouts)
 local Outfit = require(script.Parent.Outfit)
 local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
+local Rivals = require(script.Parent.Rivals)
 local Safe = require(script.Parent.Safe)
 local Shop = require(script.Parent.Shop)
 local Smithy = require(script.Parent.Smithy)
@@ -52,7 +55,7 @@ local kinds = {
 
 	travel = { 2, 3, function(player, number)
 		local root = Characters.rootOf(player)
-		if type(number) == "number" and root and ((root.Position - Tower.gate.Position).Magnitude < 60 or Bastion.isAt(root.Position, "Floors")) then
+		if type(number) == "number" and root and Tower.gate and ((root.Position - Tower.gate.Position).Magnitude < 60 or Bastion.isAt(root.Position, "Floors")) then
 			Tower.send(player, number)
 		end
 	end },
@@ -66,7 +69,9 @@ local kinds = {
 	spend = { 8, 12, Progression.spendPoints },
 	respec = { 1, 2, Progression.resetPoints },
 	dash = { 5, 5, Progression.chooseDash },
-	imbue = { 3, 4, Loadouts.imbue },
+	roll = { 0.5, 1, Loadouts.roll },
+	pvp = { 2, 3, Rivals.set },
+	beacon = { 1, 2, Beacons.travel },
 
 	buy = { 4, 4, Shop.buy },
 	wear = { 5, 5, Inventory.wear },
@@ -111,15 +116,13 @@ if RunService:IsStudio() then
 			Vitals.fill(player)
 		end
 	end }
+	kinds.imbue = { 3, 4, Loadouts.imbue }
+	kinds.testRolls = { 2, 2, Progression.giveRolls }
 	-- As if they had been born with another element.
 	kinds.testElement = { 3, 3, function(player, name)
 		local data = Profile.get(player)
 		if data and Elements.list[name] then
-			data.innate = name
-			Catalog.awaken(data.owned, name)
 			Loadouts.imbue(player, name)
-			Progression.refresh(player, false)
-			Progression.share(player)
 		end
 	end }
 	kinds.testGear = { 2, 2, function(player, count)
@@ -143,6 +146,12 @@ if RunService:IsStudio() then
 		if type(number) == "number" and Floors.list[number] then
 			Progression.openFloor(player, number)
 			Tower.send(player, number)
+		end
+	end }
+	-- To a place in the Sprawl, looking away from the city.
+	kinds.testPlace = { 4, 4, function(player, x, z)
+		if type(x) == "number" and type(z) == "number" then
+			Characters.arrive(player, CFrame.lookAlong(Vector3.new(x, 4, z), Vector3.zAxis))
 		end
 	end }
 	-- Straight to the boss of the floor they are on: one hit opens the Seal.
