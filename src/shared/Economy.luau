@@ -29,6 +29,11 @@ function Economy.supplies(level)
 	return 60 + 25 * level
 end
 
+-- How likely a boss is to drop an element roll: one of the Sprawl, or that of a floor.
+function Economy.rollChance(floor)
+	return if floor == 0 then 0.08 else 0.05 + 0.05 * floor
+end
+
 --[[
 	The bonus for fighting well: long combos, knocking enemies out without being
 	hurt, and dodging at the last moment.

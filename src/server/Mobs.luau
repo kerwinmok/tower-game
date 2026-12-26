@@ -226,7 +226,10 @@ local function knockOut(mob, knock, by, isHeavy)
 			local paid = Wallet.earn(player, shards * (1 + stats.fortune), true)
 			Broadcast.to(player, "shards", position, paid)
 			Progression.addXp(player, xp * (1 + stats.wisdom))
-			Inventory.drop(player, mob.area, mob.boss, position)
+			Inventory.drop(player, mob.options.loot or mob.area, mob.boss, position)
+			if mob.boss and random:NextNumber() < Economy.rollChance(mob.area) then
+				Progression.giveRolls(player, 1)
+			end
 		end
 	end
 
