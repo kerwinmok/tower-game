@@ -92,4 +92,49 @@ local function fill(place)
 	end
 end
 
+local function empty(place)
+	for mob in table.clone(place.mobs) do
+		if mob.state ~= "idle" then
+			return
+		end
+	end
+	for mob in table.clone(place.mobs) do
+		Mobs.remove(mob)
+		alive -= 1
+	end
+	place.mobs = {}
+end
+
+function Packs.start(layout)
+	local places = {}
+	for _, pack in layout.packs do
+		table.insert(places, { at = pack.at, zone = pack.zone, mobs = {}, readyAt = 0, again = AGAIN })
+	end
+	for _, boss in layout.bosses do
+		local place = { at = boss.at, boss = boss, mobs = {}, readyAt = 0, again = BOSS_AGAIN }
+		place.onBeaten = function(credited)
+			for _, player in credited do
+				Broadcast.to(player, "bossBeaten", boss.title)
+				if boss.gives and not Progression.find(player, boss.gives) then
+					Wallet.earn(player, OWNED_ALREADY, true)
+				end
+			end
+		end
+		table.insert(places, place)
+	end
+	Safe.loop("Packs", 0.5, function()
+		local now = os.clock()
+		for _, place in places do
+			local away = nearest(place.at)
+			if next(place.mobs) then
+				if away > GOES then
+					empty(place)
+				end
+			elseif away < COMES and away > (if place.boss then 0 else CLOSE) and now > place.readyAt and alive < MOST then
+				fill(place)
+			end
+		end
+	end)
+end
+
 return Packs
