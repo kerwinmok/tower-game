@@ -105,4 +105,60 @@ function props.rubble(kit, frame, random)
 	end
 end
 
+-- Where something from the ship went into the ground. It still glows.
+function props.crater(kit, frame, random)
+	for index = 1, 9 do
+		local slab = frame * CFrame.Angles(0, index / 9 * math.pi * 2 + random:NextNumber(-0.2, 0.2), 0) * at(0, 0.7, -random:NextNumber(7, 9)) * CFrame.Angles(math.rad(random:NextInteger(24, 40)), 0, 0)
+		kit.solid(vec(random:NextNumber(4, 6.4), 1.5, 5), slab, kit.info.ground:Lerp(kit.darker, 0.4), Enum.Material.Basalt)
+	end
+	kit.trim("octo", vec(13, 0.3, 13), frame * at(0, 0.12, 0), rgb(40, 34, 34), Enum.Material.Basalt)
+	kit.trim("spike", vec(2.6, 9, 3.2), frame * at(0.6, 3, 0) * CFrame.Angles(0.3, 0, 0.35), rgb(88, 92, 100), METAL)
+	kit.glow(vec(5, 0.2, 0.5), frame * at(1, 0.3, 1.6) * spin(30), kit.info.lamp)
+	kit.glow(vec(4, 0.2, 0.4), frame * at(-2, 0.3, -1) * spin(110), kit.info.lamp)
+end
+
+function props.planter(kit, frame, random)
+	kit.solid(vec(13, 2.4, 5), frame * at(0, 1.2, 0), kit.info.wall, Enum.Material.Marble)
+	kit.trim("block", vec(12, 0.4, 4), frame * at(0, 2.4, 0), rgb(92, 82, 70), Enum.Material.Ground)
+	for index = -1, 1 do
+		local size = random:NextNumber(3, 4.6)
+		kit.trim("stone", vec(size, size * 0.8, size), frame * at(index * 4, 3.4, 0) * spin(random:NextInteger(0, 90)), rgb(134, 140, 112), Enum.Material.LeafyGrass)
+	end
+end
+
+function props.column(kit, frame, random)
+	local high = random:NextNumber(9, 22)
+	kit.solid(vec(6, 2, 6), frame * at(0, 1, 0), kit.info.wall, Enum.Material.Marble)
+	kit.solid(vec(3.8, high, 3.8), frame * at(0, 2 + high / 2, 0), kit.info.wall, Enum.Material.Marble)
+	kit.trim("block", vec(4.2, 0.4, 4.2), frame * at(0, high * 0.7, 0), kit.info.lamp:Lerp(kit.darker, 0.25), METAL)
+	kit.trim("wedge", vec(3.8, 2.4, 3.8), frame * at(0, high + 3.2, 0), kit.info.wall, Enum.Material.Marble)
+end
+
+-- What each district has on its open lots, and along its streets.
+local YARDS = {
+	{ "stall", "stall", "crates", "barrier" },
+	{ "tank", "crates", "car", "crates" },
+	{ "crater", "rubble", "rubble", "barrier" },
+	{ "planter", "column", "planter", "column" },
+}
+local ALONG = {
+	{ "car", "crates", "stall", "barrier" },
+	{ "car", "barrier", "crates" },
+	{ "rubble", "car", "rubble", "barrier" },
+	{ "planter", "barrier", "planter" },
+}
+local PAINTS = {
+	{ rgb(146, 96, 66), rgb(94, 108, 112), rgb(172, 150, 112) },
+	{ rgb(132, 82, 56), rgb(92, 92, 96), rgb(150, 122, 76) },
+	{ rgb(66, 60, 60), rgb(92, 70, 60), rgb(80, 78, 82) },
+	{ rgb(190, 192, 196), rgb(128, 134, 144), rgb(176, 160, 124) },
+}
+
+local function lamp(kit, frame)
+	kit.solid(vec(1, 17, 1), frame * at(0, 8.5, 0), kit.darker, METAL)
+	kit.trim("block", vec(2.4, 1.6, 2.4), frame * at(0, 0.8, 0), kit.dark, METAL)
+	kit.trim("block", vec(0.7, 0.7, 7), frame * at(0, 16.6, -3), kit.darker, METAL)
+	kit.glow(vec(1.1, 0.3, 3.6), frame * at(0, 16.1, -4.6), kit.info.lamp)
+end
+
 return Streets
