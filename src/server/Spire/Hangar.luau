@@ -341,4 +341,43 @@ function Hangar.build(floor, kit, pause, when)
 	end
 end
 
+-- Outside -------------------------------------------------------------------------------
+
+--[[
+	The front of the Spire, for this floor: a wall with a hole in it, and doors that close it
+	while nobody is inside. front stands at the foot of the wall, facing out along +Z.
+	Returns what tells whether something would be in front of the hole.
+]]
+function Hangar.outside(folder, front, color, dark)
+	local width, spacing = Floors.WIDTH, Floors.SPACING
+	local foot = 60 -- where the floor is, from the ground outside
+	local function wall(size, offset)
+		Buildings.newPart("Wall", size, front * offset, color, CONCRETE, folder).CastShadow = false
+	end
+	wall(vec(width, foot, 4), at(0, foot / 2, 0))
+	wall(vec(width, spacing - foot - MOUTH.high, 4), at(0, (spacing + foot + MOUTH.high) / 2, 0))
+	for side = -1, 1, 2 do
+		wall(vec((width - MOUTH.wide) / 2, MOUTH.high, 4), at(side * (width + MOUTH.wide) / 4, foot + MOUTH.high / 2, 0))
+	end
+	-- A lintel and a sill, so it reads from the city.
+	Buildings.newPart("Lintel", vec(MOUTH.wide + 20, 8, 10), front * at(0, foot + MOUTH.high + 4, 3), dark, CONCRETE, folder).CastShadow = false
+	Buildings.newPart("Sill", vec(MOUTH.wide + 20, 6, 12), front * at(0, foot - 5, 4), dark, CONCRETE, folder).CastShadow = false
+
+	local shutter = Instance.new("Folder")
+	shutter.Name = "HangarDoors"
+	local leaf = MOUTH.wide / 6
+	for index = 0, 5 do
+		local x = (index + 0.5) * leaf - MOUTH.wide / 2
+		Buildings.newPart("Door", vec(leaf - 1, MOUTH.high, 3), front * at(x, foot + MOUTH.high / 2, -1), rgb(92, 104, 120), METAL, shutter).CastShadow = false
+		for row = 0, 2 do
+			Buildings.newPart("DoorRib", vec(leaf - 1, 4, 5), front * at(x, foot + 18 + row * 32, -0.6), rgb(58, 66, 78), METAL, shutter).CastShadow = false
+		end
+	end
+	shutter.Parent = folder
+	Hangar.shutter, Hangar.front = shutter, folder
+	return function(x, y, halfWide, halfHigh)
+		return math.abs(x) - halfWide < MOUTH.wide / 2 + 4 and y + halfHigh > foot - 8 and y - halfHigh < foot + MOUTH.high + 8
+	end
+end
+
 return Hangar
