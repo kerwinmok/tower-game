@@ -65,4 +65,79 @@ local ISLANDS = {
 	{ 140, -144, 112, 120 }, { 0, -150, 110, 100 }, { -140, -140, 110, 120 }, { -140, 0, 90, 70 }, { 0, 0, 120, 120 },
 }
 
+-- The hall ------------------------------------------------------------------------------
+
+-- Metal that runs down a wall into the lake, out of a spout. face is like that of a wall.
+local function lavafall(kit, face, wide, from)
+	local tall = from - LAVA
+	kit.trim("block", vec(wide, tall, 1.6), face * at(0, LAVA + tall / 2, 6.6), MOLTEN, NEON)
+	kit.trim("block", vec(wide * 0.5, tall, 1.6), face * at(0, LAVA + tall / 2, 7), HOT, NEON)
+	kit.trim("block", vec(wide + 5, 5, 11), face * at(0, from + 1, 4), kit.darker, METAL)
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(3, tall + 8, 9), face * at(side * (wide / 2 + 1.5), LAVA + tall / 2 + 4, 3.6), kit.darker, BASALT)
+	end
+	kit.light((face * at(0, LAVA + 22, 18)).Position, 60, 2.4, MOLTEN)
+end
+
+local function buildHall(kit)
+	local info = kit.info
+	-- Its surface is see-through, with the glow underneath, and crust drifts on top.
+	local lake = kit.solid(vec(HALF * 2, 6, HALF * 2), at(0, LAVA - 3, 0), rgb(110, 84, 70), Enum.Material.CrackedLava)
+	lake.Name, lake.CastShadow, lake.Transparency = "Lava", false, 0.34
+	kit.trim("block", vec(HALF * 2, 5, HALF * 2), at(0, LAVA - 3.2, 0), rgb(214, 88, 20), NEON)
+	local random = Random.new(7)
+	for _ = 1, 90 do
+		local size = random:NextNumber(5, 17)
+		local spot = vec(random:NextNumber(-HALF, HALF), LAVA, random:NextNumber(-HALF, HALF))
+		kit.trim("octo", vec(size, 0.9, size * random:NextNumber(0.6, 1.1)), at(spot) * turn(0, random:NextNumber(0, 180)), rgb(46, 36, 34), BASALT)
+	end
+	local pit = kit.raised(LAVA)
+	local deep = HIGH - LAVA
+	for side = 0, 3 do
+		local face = turn(0, side * 90) * at(0, 0, -HALF)
+		pit.wall(face, HALF * 2, deep)
+	end
+	kit.solid(vec(HALF * 2, 4, HALF * 2), at(0, HIGH + 2, 0), kit.darker, BASALT).CastShadow = false
+	for line = -3, 3 do
+		kit.trim("block", vec(5, 8, HALF * 2), at(line * 62, HIGH - 4, 0), kit.darker, METAL)
+		kit.trim("block", vec(HALF * 2, 5, 4), at(0, HIGH - 10, line * 62), kit.dark, METAL)
+	end
+	for _, fall in { { 0, -96, 16, 74 }, { 0, 70, 12, 96 }, { 90, 70, 16, 84 }, { 180, -84, 14, 92 }, { 180, 78, 18, 70 }, { 270, -72, 16, 88 }, { 270, 96, 12, 66 } } do
+		lavafall(kit, turn(0, fall[1]) * at(fall[2], 0, -HALF), fall[3], fall[4])
+	end
+	for _, spot in { { -65, 70 }, { 62, 84 }, { 72, -70 }, { -66, -76 }, { 72, 158 }, { 206, 62 }, { -72, -206 }, { -206, 74 }, { -206, -58 }, { -72, 48 } } do
+		kit.light(vec(spot[1], LAVA + 6, spot[2]), 60, 1.7, MOLTEN)
+	end
+	-- Smoke stacks and rock that stand in the lake
+	for index, spot in { { 202, 34 }, { -204, 60 }, { -62, 206 }, { 66, 206 }, { 70, -206 }, { -204, -62 }, { 74, 42 }, { -70, -62 }, { 70, -50 }, { -62, 66 } } do
+		local tall = 16 + index * 7 % 18
+		kit.trim("taper", vec(15, tall, 13), at(spot[1], LAVA + tall / 2 - 6, spot[2]) * turn(180, index * 47, index % 3 * 6), info.ground:Lerp(Color3.new(), 0.5), BASALT)
+		kit.trim("octo", vec(9, tall * 0.6, 8), at(spot[1] + 6, LAVA + tall * 0.2, spot[2] + 5) * turn(8, index * 31, 10), info.ground:Lerp(Color3.new(), 0.6), BASALT)
+	end
+end
+
+-- An iron post out in the metal, where marksmen stand.
+local function watchpost(kit, section, x, z)
+	kit.drum(x, 2, z, 6, 26, kit.darker, METAL, true)
+	kit.solid(vec(13, 1.4, 13), at(x, 14.4, z), kit.dark, Enum.Material.DiamondPlate)
+	for side = 0, 3 do
+		local edge = at(x, 15, z) * turn(0, side * 90) * at(0, 0, 6.3)
+		kit.trim("block", vec(13, 0.4, 0.4), edge * at(0, 3, 0), kit.darker, METAL)
+		kit.trim("block", vec(0.5, 3, 0.5), edge * at(6, 1.5, 0), kit.darker, METAL)
+		kit.trim("block", vec(1.4, 13, 1.4), at(x, 8, z) * turn(0, side * 90 + 45) * at(0, 0, 4.4) * turn(18), kit.darker, METAL)
+	end
+	kit.glow(vec(4, 0.3, 4), at(x, 13.5, z))
+	kit.perch(section, x, 15.1, z)
+end
+
+local function pile(kit, x, z, size, seed) -- slag, still hot inside
+	local stone = kit.info.ground:Lerp(Color3.new(), 0.45)
+	kit.solid(vec(size, size * 0.42, size * 0.9), at(x, size * 0.16, z) * turn(6, seed * 40, 5), stone, BASALT)
+	for index = 0, 2 do
+		local angle = seed + index * 2.1
+		kit.trim("octo", vec(size * 0.6, size * 0.4, size * 0.5), at(x + math.cos(angle) * size * 0.4, size * 0.1, z + math.sin(angle) * size * 0.4) * turn(14, index * 70, 12), stone, BASALT)
+	end
+	kit.trim("block", vec(size * 0.5, 0.4, size * 0.16), at(x, size * 0.37, z) * turn(6, seed * 40 + 25, 5), MOLTEN, NEON)
+end
+
 return Foundry
