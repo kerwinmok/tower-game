@@ -311,6 +311,18 @@ local function reserve(number)
 		plan = PLANS[number], buildings = {}, mobs = {}, devices = {}, opens = {}, section = 1,
 		alive = 0, kills = 0, lastKill = os.clock(), emptySince = os.clock(), startedAt = os.clock(),
 	}
+	-- The nearest place in the sections that are open for someone who fell.
+	function floor.landing(position)
+		local best, nearest
+		for _, landing in floor.plan.landings or {} do
+			local spot = floor.origin + landing.at
+			local away = ((spot - position) * vec(1, 0, 1)).Magnitude
+			if landing.section <= floor.section and (not nearest or away < nearest) then
+				best, nearest = spot, away
+			end
+		end
+		return best or Tower.spawnPoint(number).Position
+	end
 	active[number] = floor
 	folder:SetAttribute("Section", 1)
 	setStage(floor, "hunt")
@@ -384,6 +396,7 @@ end
 
 -- Travel --------------------------------------------------------------------
 
+-- Where to stand up on a floor: at the start of the section that was opened last.
 function Tower.spawnPoint(number)
 	local floor = active[number]
 	local start = PLANS[number].starts[if floor then floor.section else 1]
