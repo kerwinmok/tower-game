@@ -18,6 +18,7 @@ local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Broadcast = require(script.Parent.Broadcast)
 local Profile = require(script.Parent.Profile)
+local World = require(script.Parent.World)
 
 local SHARED = { "points", "dash", "settings", "owned", "bag", "worn", "element", "innate" }
 
@@ -136,7 +137,7 @@ function Progression.setUp(player)
 	player:SetAttribute("Level", data.level)
 	player:SetAttribute("XP", data.xp)
 	player:SetAttribute("Highest", data.highest)
-	player:SetAttribute("Area", 0) -- 0 is the city, otherwise the floor they are on
+	player:SetAttribute("Area", World.floor) -- 0 is the city, otherwise the floor they are on
 	player:SetAttribute("CacheAt", data.cacheAt + Bastion.CACHE_WAIT) -- when the supply cache opens for them
 	refresh(player, true)
 	return true

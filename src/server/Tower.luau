@@ -1,6 +1,8 @@
 --[[
-	The Spire: its outside, and the maps inside it. A floor is built when someone
-	enters and taken down once it is empty.
+	The Spire: its outside in the city, and the floors inside it. Each floor is on a server of
+	its own, which builds it when it starts and closes once everyone has left. Where players
+	cannot be sent to another server, a floor is built in this one when someone enters, and
+	taken down once it is empty.
 
 	What a floor looks like, and where everything on it is, comes from its plan in
 	server/Spire. Each goes through the same stages, kept as an attribute on its folder so
@@ -27,8 +29,10 @@ local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Structure = require(script.Parent.Structure)
+local Travel = require(script.Parent.Travel)
 local Wallet = require(script.Parent.Wallet)
 local Weathering = require(script.Parent.Weathering)
+local World = require(script.Parent.World)
 
 local PLANS = { require(script.Parent.Spire.Hangar), require(script.Parent.Spire.Foundry), require(script.Parent.Spire.Reactor) }
 local SECTIONS = 3 -- before the boss
@@ -399,7 +403,7 @@ end
 -- Where to stand up on a floor: at the start of the section that was opened last.
 function Tower.spawnPoint(number)
 	local floor = active[number]
-	local start = PLANS[number].starts[if floor then floor.section else 1]
+	local start = (if floor then floor.plan else PLANS[number]).starts[if floor then floor.section else 1]
 	return CFrame.new(Floors.origin(number)) * start * CFrame.new(random:NextNumber(-6, 6), 3.2, 0)
 end
 
@@ -448,7 +452,14 @@ function Tower.send(player, number)
 		return
 	end
 	moving[player] = true
-	if number == 0 or prepare(player, number) then
+	if Travel.works and number ~= World.floor then
+		Travel.send(player, number)
+		if Travel.works or not player.Parent then
+			moving[player] = nil
+			return
+		end
+	end
+	if World.floor == 0 and (number == 0 or prepare(player, number)) then
 		player:SetAttribute("Area", number)
 		Goals.reset(player)
 		if Characters.rootOf(player) then
@@ -550,9 +561,17 @@ local function buildOutside()
 	Tower.gate = gate
 end
 
+-- Returns once there is somewhere to stand.
 function Tower.start(lobby)
 	lobbyPoint = lobby
-	buildOutside()
+	if World.floor == 0 then
+		buildOutside()
+	else
+		local floor = reserve(World.floor)
+		if not Safe.call("Build floor", build, floor) then
+			World.failed = true
+		end
+	end
 
 	Players.PlayerRemoving:Connect(function(player)
 		moving[player] = nil
@@ -567,7 +586,7 @@ function Tower.start(lobby)
 			end
 		elseif not floor.emptySince then
 			floor.emptySince = os.clock()
-		elseif os.clock() - floor.emptySince > EMPTY_FOR then
+		elseif World.floor == 0 and os.clock() - floor.emptySince > EMPTY_FOR then
 			takeDown(floor)
 		end
 	end
