@@ -21,10 +21,13 @@ local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
 local Slicer = require(script.Parent.Slicer)
 local Vitals = require(script.Parent.Vitals)
+local Grove = require(script.Parent.Grove)
 
 local HIT_ENERGY = 2 -- returned by each basic hit that lands
 local FLAT = Vector3.new(1, 0, 1)
 local WAVE_SPEED = 400 -- studs a second, for the World Cutting Slash
+local TIMBER = 3 -- times the damage of a cut to trees
+local FEW, MANY = 3, 24 -- trees that a usual cut and the World Cutting Slash can fell
 
 local function push(body, direction)
 	if body.root.Parent then
@@ -65,6 +68,7 @@ Abilities.define("Slash", {
 			Chain.add(player)
 		end
 
+		task.delay(impactAt, Grove.cut, player, origin, direction, reach, 55, Damage.toBuilding(player, "Katana", Config.Damage * swing.power * TIMBER), FEW)
 		local hit = Line.castAtWalls(origin, direction * reach)
 		local body = hit and Collapse.bodyOf(hit.Instance)
 		if body then
@@ -123,6 +127,7 @@ Abilities.define("WorldCut", {
 				heavy = true, crit = isCrit, track = "Katana", cracks = 2, origin = origin, direction = direction,
 			})
 		end
+		Grove.cut(player, origin, direction, reach * 1.4, move.angle, Damage.toBuilding(player, "Katana", move.wallDamage * use.power), MANY)
 		-- Whatever was not cut in two still gets a gash along the way of the blade.
 		if hit and not report.cut then
 			local across = direction:Cross(CutPlane.normalFromAim(direction, side)).Unit

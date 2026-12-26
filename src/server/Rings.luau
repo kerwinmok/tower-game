@@ -20,10 +20,12 @@ local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
 local Steps = require(script.Parent.Steps)
 local Vitals = require(script.Parent.Vitals)
+local Grove = require(script.Parent.Grove)
 
 local HIT_ENERGY = 2 -- returned by each basic hit that lands
 local LATE = 0.3 -- seconds a ring may still be on its way back, for network jitter
 local FLAT = Vector3.new(1, 0, 1)
+local TIMBER = 1.6 -- times the damage of the longsword to trees
 
 local moves, blade = Weapons.Rings, Weapons.RingBlade
 
@@ -151,6 +153,7 @@ Abilities.define("BladeStrike", {
 		if #targets > 0 then
 			Chain.add(player)
 		end
+		Grove.cut(player, origin, direction, reach, move.angle, Damage.toBuilding(player, "Rings", move.damage * share, "RingBlade") * TIMBER, if isHeavy then 6 else 3)
 		for _, angle in move.sweeps do
 			local way = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(angle)) * direction
 			local hit = Line.castAtWalls(origin, way * reach)
