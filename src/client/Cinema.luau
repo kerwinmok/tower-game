@@ -16,6 +16,8 @@
 		                 degrees, 0 behind and 180 in front, with radius and height
 		lookAt, lookTo   what it points at, as an offset or a function, and at
 		                 the finish if that is another offset
+		subject          who the shot is about, as an offset, if it points past them:
+		                 they stay in the picture, and walls make it turn around them
 		fov, roll        { at the start, at the finish }
 		ease             "even", "out", "both", "rush" (faster and faster) or "whip"
 		                 (there at once, a little too far, and back)
@@ -36,14 +38,18 @@ local Workspace = game:GetService("Workspace")
 local Bodies = require(script.Parent.Bodies)
 local create = require(script.Parent.Create)
 
+local vec = Vector3.new
+
 local ENTER, LEAVE = 0.16, 0.35 -- seconds to move in from the normal camera, and back
 local BAR = 0.105 -- of the screen's height, at the top and the bottom
 local TOO_FAR = 220 -- studs; from further away the way back is a cut
 local MARGIN = 0.8 -- kept between the camera and a wall
 -- Other angles to try when a wall is in the way.
 local TURNS = { 0, 28, -28, 55, -55, 90, -90, 130, -130, 170 }
-
-local vec = Vector3.new
+local TOO_CLOSE = 3 -- studs from the subject at which a shot shows nothing but its back
+local FRAME = 0.36 -- of the field of view: how far from the middle of the picture the subject may get
+local OUTLINE = { vec(0, 1.2, 0), vec(-1.4, 0.2, 0), vec(1.4, 0.2, 0) } -- head and shoulders, seen from the camera
+local LENS = 1.8 -- studs of rubble cleared away around the line from the camera to the subject
 
 local Cinema = { LEAVE = LEAVE }
 
@@ -103,18 +109,44 @@ local function place(shot, progress)
 		local subject = shot.lookAt()
 		return at, subject, subject
 	end
-	local subject = basis * shot.lookAt
-	return at, subject, if shot.lookTo then subject:Lerp(basis * shot.lookTo, progress) else subject
+	local aim = basis * shot.lookAt
+	return at, if shot.subject then basis * shot.subject else aim, if shot.lookTo then aim:Lerp(basis * shot.lookTo, progress) else aim
 end
 
 local function turned(at, subject, degrees)
 	return subject + CFrame.Angles(0, math.rad(degrees), 0) * (at - subject)
 end
 
--- How much of the way out to the camera is free of walls, from 0 to 1.
-local function openness(at, subject)
+-- Degrees between the subject and the middle of the picture.
+local function astray(at, subject, aim)
+	return math.deg((aim - at):Angle(subject - at))
+end
+
+-- How much of the subject the camera sees, from 0 to 1. A ray from the subject alone is not
+-- enough: they may be leaning against the very post that hides them.
+local function seen(at, subject)
+	local view, count = CFrame.lookAt(at, subject).Rotation, 0
+	for _, point in OUTLINE do
+		if not Workspace:Raycast(at, subject + view * point - at, walls) then
+			count += 1
+		end
+	end
+	return count / #OUTLINE
+end
+
+-- How good a place for the camera is, from 0 to 1: how much of the way out to it is free of
+-- walls, and less if it ends up in the subject's back, looks past them or sees only a part.
+local function worth(at, subject, aim, fov)
+	local far = (at - subject).Magnitude
 	local hit = Workspace:Raycast(subject, at - subject, walls)
-	return if hit then hit.Distance / (at - subject).Magnitude else 1
+	local free = if hit then hit.Distance / far else 1
+	if hit and hit.Distance - MARGIN < math.min(TOO_CLOSE, far) then
+		free *= 0.4
+	end
+	-- From where the camera will really be, just in front of that wall.
+	local from = if hit then subject + (at - subject).Unit * math.max(hit.Distance - MARGIN, 0.8) else at
+	free *= 0.3 + 0.7 * seen(from, subject)
+	return if astray(at, subject, aim) > fov * FRAME then free * 0.88 else free
 end
 
 local function bestTurn(shot)
@@ -122,8 +154,8 @@ local function bestTurn(shot)
 	for _, degrees in TURNS do
 		local least = 1
 		for _, progress in { 0, 0.5, 1 } do
-			local at, subject = place(shot, progress)
-			least = math.min(least, openness(turned(at, subject, degrees), subject))
+			local at, subject, aim = place(shot, progress)
+			least = math.min(least, worth(turned(at, subject, degrees), subject, aim, mix(shot.fov, progress, 70)))
 		end
 		if least > 0.92 then
 			return degrees
