@@ -29,8 +29,10 @@ local WEAR = {
 	{ paint = WHITE, metal = WHITE, glow = 1 },
 	{ paint = WHITE, metal = WHITE, glow = 1 },
 }
+-- Main has thousands of triangles, and a shadow draws them several times over. The body
+-- inside it casts nearly the same one.
 local FINISH = { -- of each kind of mesh
-	Main = { material = Enum.Material.SmoothPlastic, shadow = true },
+	Main = { material = Enum.Material.SmoothPlastic },
 	Cape = { material = Enum.Material.SmoothPlastic, shadow = true },
 	Scarf = { material = Enum.Material.SmoothPlastic, shadow = true },
 	Trim = { material = Enum.Material.Metal, isMetal = true, shine = 0.08 },

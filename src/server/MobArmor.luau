@@ -28,7 +28,7 @@ local function kit(model, look)
 	local function add(limb, shape, size, offset, paint, name)
 		local anchor = model[limb]
 		local part = Shapes.part(shape, size, { Name = name or "Gear", Color = paints[paint][1], Material = paints[paint][2], Anchored = false, Massless = true })
-		part.CastShadow = size.X * size.Y * size.Z > 0.8 -- small trim casts none
+		part.CastShadow = name == "Shield" -- the body under the plates casts nearly the same one
 		part.CFrame = anchor.CFrame * offset
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0, weld.Part1, weld.Parent = anchor, part, part
