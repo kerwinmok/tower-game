@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
+local Broadcast = require(script.Parent.Broadcast)
 local Progression = require(script.Parent.Progression)
 
 local Loadouts = {}
@@ -99,6 +100,15 @@ end
 function Loadouts.imbue(player, name)
 	if Progression.imbue(player, name) then
 		tell(player)
+	end
+end
+
+-- Rolls for another element, if they have a roll left.
+function Loadouts.roll(player)
+	local name = Progression.roll(player)
+	if name then
+		Loadouts.imbue(player, name)
+		Broadcast.to(player, "rolled", name)
 	end
 end
 

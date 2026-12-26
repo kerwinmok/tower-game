@@ -133,6 +133,7 @@ function Progression.setUp(player)
 		Catalog.awaken(data.owned, data.innate)
 		player:SetAttribute("JustBorn", true) -- their screen makes something of it
 	end
+	data.innate = data.element -- nobody has more than one any more
 	player:SetAttribute("Element", data.element)
 	player:SetAttribute("Level", data.level)
 	player:SetAttribute("XP", data.xp)
@@ -222,20 +223,78 @@ function Progression.setWeapon(player, name)
 	end
 end
 
--- Changes the element their attacks are imbued with, to another they own. Only Loadouts
--- calls this. Returns whether it did.
+-- Changes their element, and gives them what comes with it. What they had improved about
+-- the one before is kept, in case they ever get it back. Only Loadouts calls this. Returns
+-- whether it did.
 function Progression.imbue(player, name)
 	local data = Profile.get(player)
-	if not data or not Elements.list[name] or data.element == name or not Progression.has(player, name) then
+	if not data or not Elements.list[name] or data.element == name then
 		return false
 	end
-	data.element = name
+	data.element, data.innate = name, name
+	Catalog.awaken(data.owned, name)
 	player:SetAttribute("Element", name)
 	plates[player] = nil
 	player:SetAttribute("Plated", nil)
 	Progression.reinforce(player, 1, 0, 0) -- the stone falls off, and the stats are worked out again
-	Progression.share(player, "element")
+	for _, key in { "owned", "innate", "element" } do
+		Progression.share(player, key)
+	end
 	return true
+end
+
+-- Uses up one roll. Returns the element it came to, which is never the one they have.
+function Progression.roll(player)
+	local data = Profile.get(player)
+	if not data or data.rolls < 1 then
+		return nil
+	end
+	data.rolls -= 1
+	Progression.share(player, "rolls")
+	local others = {}
+	for _, name in Elements.ORDER do
+		if name ~= data.element then
+			table.insert(others, name)
+		end
+	end
+	return others[math.random(#others)]
+end
+
+function Progression.giveRolls(player, count)
+	local data = Profile.get(player)
+	if data then
+		data.rolls += count
+		Progression.share(player, "rolls")
+		Broadcast.to(player, "rolls", count)
+	end
+end
+
+-- Something that cannot be bought, like the rings. Returns false if they have it already.
+function Progression.find(player, id)
+	local data = Profile.get(player)
+	if not data or Progression.has(player, id) then
+		return false
+	end
+	data.owned[id] = 1
+	Progression.share(player, "owned")
+	Broadcast.to(player, "found", id)
+	return true
+end
+
+-- Remembers a beacon. Returns whether it is a new one.
+function Progression.light(player, district)
+	local data = Profile.get(player)
+	if not data or data.beacons[district] then
+		return false
+	end
+	data.beacons[district] = 1
+	Progression.share(player, "beacons")
+	return true
+end
+
+function Progression.hasLit(player, district)
+	local data = Profile.get(player)
+	return data ~= nil and data.beacons[district] ~= nil
 end
 
 local function setLevel(player, data, level, xp)
@@ -266,6 +325,7 @@ function Progression.become(player, stage, mastery)
 		data.element = data.innate
 		player:SetAttribute("Element", data.element)
 	end
+	data.rolls = stage.rolls or 0
 	for track in data.mastery do
 		data.mastery[track] = mastery
 	end

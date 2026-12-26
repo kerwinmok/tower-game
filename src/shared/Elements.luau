@@ -1,9 +1,9 @@
 --[[
 	The elements a player's attacks can be imbued with.
 
-	Everyone is born with one, which stays a little stronger for them, and can
-	awaken the others later. An element changes how every attack behaves, and
-	comes with a move and a dash of its own. Their prices and ranks are in Catalog
+	Everyone is born with one and has only that one, until a boss drops a roll for
+	another. An element changes how every attack behaves, and comes with a move and a
+	dash of its own. Their prices and ranks are in Catalog
 	under Light, LightMove and LightDash, and the dashes themselves in Dashes.
 ]]
 
