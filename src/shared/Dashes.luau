@@ -73,7 +73,7 @@ local function solidParams()
 	if not solid then
 		solid = RaycastParams.new()
 		solid.FilterType = Enum.RaycastFilterType.Include
-		solid.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris, Workspace.Barriers }
+		solid.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Barriers }
 		solid.RespectCanCollide = true
 	end
 	return solid
@@ -101,8 +101,12 @@ function Dashes.blinkTo(from, direction, distance)
 	local low, high = Floors.bounds(Floors.areaAt(from))
 	-- Starting a little higher clears kerbs and small rubble.
 	local start = from + Vector3.yAxis * 0.4
+	local ground = Workspace:Raycast(from + flat * distance + Vector3.yAxis * 16, Vector3.yAxis * -32, solidParams())
+	if ground and ground.Instance:IsA("Terrain") then -- up a hill instead of into it
+		flat += Vector3.yAxis * math.clamp((ground.Position.Y + 3.2 - from.Y) / distance, 0, 0.8)
+	end
 	local hit = Workspace:Blockcast(CFrame.new(start), BODY * 0.96, flat * distance, solidParams())
-	local reach = if hit then hit.Distance - 0.6 else distance
+	local reach = if hit then hit.Distance / flat.Magnitude - 0.6 else distance
 	while reach >= 4 do
 		local spot = start + flat * reach
 		local isInside = spot.X > low.X + 2 and spot.X < high.X - 2 and spot.Z > low.Z + 2 and spot.Z < high.Z - 2
