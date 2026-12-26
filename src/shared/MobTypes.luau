@@ -16,7 +16,8 @@
 	a radius, or a straight box when it has a width. One with a shot fires a bolt instead,
 	along the line that is shown while it aims.
 
-	look is what it wears, for server/MobArmor, and stance how it holds that.
+	look is what it wears, for server/MobArmor, and stance how it holds that. One with hover
+	floats that many studs above the ground.
 
 	A dummy stands where it is put, never fights back, is whole again a few seconds after the
 	last hit and teaches nobody anything.
@@ -98,6 +99,66 @@ return {
 			{
 				windup = "Rush", strike = "MobStrike", delay = 0.75, range = 32, minRange = 14, lunge = 78, lungeTime = 0.4,
 				reach = 9, width = 9, damage = 0.18, knock = 54, recover = 1.1, cooldown = 6, breaks = 1.2,
+			},
+		},
+	},
+	Drone = {
+		name = "Stray Drone", role = "Drone", keeps = 20, hover = 2,
+		health = 6, worth = 0.9, walk = 15, scale = 1,
+		weak = { limb = "Torso", at = vec(0, 0.1, -1.1), out = vec(0, 0, -1), size = 1.2 },
+		look = { shell = "Drone", plate = rgb(112, 118, 126), dark = rgb(34, 38, 44), accent = rgb(150, 92, 58) },
+		attacks = {
+			{
+				windup = "MobAim", strike = "MobShoot", delay = 0.75, range = 70, damage = 0.06, knock = 14, recover = 0.5, cooldown = 2,
+				shot = { speed = 130, width = 0.9, reach = 100, count = 1 },
+			},
+		},
+	},
+	Overseer = {
+		name = "Overseer Unit", role = "Boss", keeps = 22, hover = 0.3, -- low enough for fists
+		health = 120, worth = 14, walk = 13, scale = 2.7, steady = true, boss = true,
+		plates = { health = 0.3, cut = 0.4 },
+		weak = { limb = "Torso", at = vec(0, 0.1, -1.1), out = vec(0, 0, -1), size = 1.2 },
+		look = { shell = "Drone", isHeavy = true, plate = rgb(96, 90, 88), dark = rgb(30, 28, 32), accent = rgb(196, 104, 54) },
+		summons = "Drone",
+		attacks = {
+			{
+				windup = "MobAim", strike = "MobShoot", delay = 0.8, range = 110, damage = 0.09, knock = 22, recover = 0.6, cooldown = 1.9,
+				shot = { speed = 150, width = 1.4, reach = 150, count = 3, fan = 11 },
+			},
+			{
+				windup = "MobAim", strike = "MobShoot", delay = 1.15, range = 90, damage = 0.12, knock = 28, recover = 0.9, cooldown = 7,
+				shot = { speed = 85, width = 1.6, reach = 120, count = 12, fan = 30 }, -- all around it: jump, or stand in a gap
+			},
+			{
+				windup = "SmashWindup", strike = "Smash", delay = 0.9, range = 20,
+				radius = 24, damage = 0.2, knock = 66, recover = 1, cooldown = 8, breaks = 2,
+			},
+		},
+	},
+	Ringwarden = {
+		name = "The Ringwarden", role = "Boss",
+		health = 135, worth = 18, walk = 15, scale = 1.75, stance = "Katana", steady = true, boss = true,
+		plates = { health = 0.3, cut = 0.45 },
+		weak = BACK,
+		look = { helm = "Halo", arms = "Rings", isHeavy = true, cape = true, pack = true, plate = rgb(196, 194, 186), dark = rgb(40, 42, 50), accent = rgb(176, 146, 84) },
+		attacks = {
+			with(PUNCH, { delay = 0.55, range = 11, reach = 13, damage = 0.14, knock = 48, cooldown = 1.5 }),
+			{
+				windup = "MobAim", strike = "MobShoot", delay = 0.85, range = 110, minRange = 16, damage = 0.12, knock = 40, recover = 0.7, cooldown = 3.6,
+				shot = { speed = 165, width = 1.7, reach = 150, count = 3, fan = 12 },
+			},
+			{
+				windup = "Rush", strike = "MobStrike", delay = 0.7, range = 56, minRange = 18, lunge = 100, lungeTime = 0.45,
+				reach = 13, width = 12, damage = 0.19, knock = 62, recover = 1, cooldown = 6.5, breaks = 2,
+			},
+			{
+				windup = "SmashWindup", strike = "Smash", delay = 1, range = 18,
+				radius = 23, damage = 0.24, knock = 70, recover = 1.1, cooldown = 8, breaks = 3,
+			},
+			{
+				windup = "MobAim", strike = "MobShoot", delay = 1.2, range = 100, damage = 0.15, knock = 46, recover = 1.2, cooldown = 11,
+				shot = { speed = 120, width = 1.8, reach = 130, count = 6, fan = 16 }, -- all six
 			},
 		},
 	},
