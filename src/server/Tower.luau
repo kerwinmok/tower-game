@@ -80,76 +80,9 @@ local function buildSeal(floor)
 	return seal
 end
 
--- The hall itself: ground, walls, roof, and the way back out.
-local function buildShell(floor)
-	local info, folder, kit = floor.info, floor.folder, floor.kit
-	local size, height = Floors.SIZE, Floors.HEIGHT
-	local base = CFrame.new(floor.origin)
-
-	newPart("Ground", vec(size, 6, size), base * CFrame.new(0, -3, 0), info.ground, info.skin.ground, folder)
-	Weathering.ground(kit, 0, 0, size, size, info.skin.wear, floor.number or 1)
-	newPart("Ceiling", vec(size, 4, size), base * CFrame.new(0, height + 2, 0), kit.darker, Enum.Material.SmoothPlastic, folder).CastShadow = false
-	for line = -4, 4 do -- seams between the plates of the floor, and beams under the roof
-		kit.trim("block", vec(0.5, 0.06, size), CFrame.new(line * 48, 0.02, 0), kit.dark)
-		kit.trim("block", vec(size, 0.06, 0.5), CFrame.new(0, 0.02, line * 48), kit.dark)
-		if line % 2 == 0 then
-			kit.trim("block", vec(size, 7, 5), CFrame.new(0, height - 3.5, line * 48), kit.dark)
-		end
-	end
-
-	for side = 0, 3 do
-		local face = CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 0, -size / 2)
-		newPart("Wall", vec(size, height, 4), base * face * CFrame.new(0, height / 2, -2), info.wall, info.skin.wall, folder).CastShadow = false
-		kit.solid(vec(size, 9, 3), face * CFrame.new(0, 4.5, 1.5)).CastShadow = false
-		kit.glow(vec(size, 0.5, 0.3), face * CFrame.new(0, 9.4, 2.6))
-		kit.trim("rod", vec(size, 3, 3), face * CFrame.new(0, 47, 2), kit.darker)
-		kit.glow(vec(size, 0.8, 0.4), face * CFrame.new(0, 51, 0.3))
-		for bay = -4, 3 do
-			local x = (bay + 0.5) * size / 8
-			kit.trim("block", vec(36, 24, 0.8), face * CFrame.new(x, 28, 0.4), kit.dark, if bay % 2 == 0 then info.skin.wall else nil)
-			kit.trim("block", vec(36, 40, 0.8), face * CFrame.new(x, 80, 0.4), kit.dark, if bay % 2 == 0 then nil else info.skin.wall)
-			if bay > -4 then
-				local rib = face * CFrame.new(bay * size / 8, 0, 0)
-				kit.trim("block", vec(6, 44, 5), rib * CFrame.new(0, 22, 2.5), kit.darker)
-				kit.trim("block", vec(4, height, 3.4), rib * CFrame.new(0, height / 2, 1.7), kit.darker)
-				kit.glow(vec(0.5, 26, 0.3), rib * CFrame.new(0, 26, 5.1))
-			end
-		end
-	end
-
-	-- The wall in front of the boss, with the Seal in the middle of it.
-	local gap = 36
-	local side = (size - gap) / 2
-	for _, direction in { -1, 1 } do
-		kit.solid(vec(side, 46, 6), CFrame.new(direction * (gap / 2 + side / 2), 23, SEAL_Z), info.wall)
-		kit.solid(vec(7, 50, 11), CFrame.new(direction * (gap / 2 + 3.5), 25, SEAL_Z), kit.darker)
-		kit.glow(vec(1, 40, 0.4), CFrame.new(direction * (gap / 2 + 3.5), 24, SEAL_Z + 5.6))
-		for rib = 1, 4 do
-			kit.trim("block", vec(4, 46, 9), CFrame.new(direction * (gap / 2 + rib * 42), 23, SEAL_Z), kit.dark)
-		end
-		kit.glow(vec(side - 8, 0.6, 0.4), CFrame.new(direction * (gap / 2 + side / 2 + 4), 36, SEAL_Z + 3.1))
-		kit.glow(vec(9, 1.4, 0.4), CFrame.new(direction * 4, 32, SEAL_Z + 3.3) * CFrame.Angles(0, 0, direction * math.rad(38))) -- an arrow down to it
-	end
-	kit.solid(vec(gap, 22, 6), CFrame.new(0, 35, SEAL_Z), info.wall)
-	floor.seal = buildSeal(floor, gap)
-	-- Players could jump the wall from rubble, so an unseen part closes it.
-	floor.lid = Buildings.addBarrier(vec(size, height - 46, 4), base * CFrame.new(0, 46 + (height - 46) / 2, SEAL_Z))
-
-	-- The boss's hall.
-	for _, direction in { -1, 1 } do
-		kit.pillar(direction * 66, -128, 9)
-		kit.pillar(direction * 66, -180, 9)
-		kit.grate(direction * 120, ARENA.Z - 4, 60, 40, true)
-		kit.light(vec(direction * 58, 22, ARENA.Z), 58, 1.4)
-	end
-	kit.ring(0, ARENA.Z - 4, 40)
-	kit.ring(0, ARENA.Z - 4, 26)
-	kit.skylight(0, ARENA.Z - 4, 60, 44)
-
-	local back = Fixtures.door(folder, base * CFrame.new(START + vec(0, 0, 18)), rgb(130, 190, 255))
-	Fixtures.prompt(back, "Return to the lobby", "Doorway", function(player)
-		Tower.send(player, 0)
-	end)
+-- Every screen points the way there until its player has been close.
+local function pointTo(floor, place)
+	floor.folder:SetAttribute("Way", floor.origin + place)
 end
 
 local function setStage(floor, stage)
@@ -157,10 +90,28 @@ local function setStage(floor, stage)
 	floor.folder:SetAttribute("Stage", stage)
 end
 
+-- Enough enemies are beaten, so the Seal can be broken.
+local function readySeal(floor)
+	setStage(floor, "seal")
+	pointTo(floor, floor.plan.seal.place.Position)
+	floor.seal:SetAttribute("Armor", Levels.power(floor.info.sealLevel) * 0.95)
+end
+
+-- The way to the next section opens. The boss is what comes after the last one.
+local function openSection(floor, section)
+	floor.section = section
+	floor.folder:SetAttribute("Section", section)
+	pointTo(floor, if section == BOSS then floor.plan.arena else floor.plan.starts[section].Position)
+	for _, open in floor.opens[section] or {} do
+		Safe.call("Open section", open)
+	end
+end
+
 local function openExit(floor)
 	local nextNumber = floor.number + 1
 	local isLast = Floors.list[nextNumber] == nil
-	local door = Fixtures.door(floor.folder, CFrame.new(floor.origin + EXIT), rgb(255, 220, 120))
+	local door = Fixtures.door(floor.folder, CFrame.new(floor.origin) * floor.plan.exit, rgb(255, 220, 120))
+	pointTo(floor, floor.plan.exit.Position)
 	Fixtures.prompt(door, if isLast then "Return to the lobby" else "Climb to floor " .. nextNumber, "Doorway", function(player)
 		Tower.send(player, if isLast then 0 else nextNumber)
 	end)
@@ -288,6 +239,7 @@ local function reserve(number)
 		alive = 0, kills = 0, lastKill = os.clock(), emptySince = os.clock(), startedAt = os.clock(),
 	}
 	active[number] = floor
+	folder:SetAttribute("Section", 1)
 	setStage(floor, "hunt")
 	Goals.choose(number, folder)
 	return floor
@@ -328,18 +280,19 @@ local function build(floor)
 	Structure.onBreak(floor.seal, function()
 		local place = floor.seal.Position
 		floor.seal:Destroy()
-		floor.lid:Destroy()
+		openSection(floor, BOSS)
 		setStage(floor, "boss")
 		spawnBoss(floor)
-		Broadcast.area(number, "sealBroken", number, floor.origin + vec(0, 12, SEAL_Z))
+		Broadcast.area(number, "sealBroken", number, place)
 	end)
+	floor.lastKill = os.clock()
 	floor.ready = true
 end
 
 local function takeDown(floor)
 	active[floor.number] = nil
-	if floor.lid then
-		floor.lid:Destroy()
+	for _, wall in if floor.kit then floor.kit.barriers else {} do
+		wall:Destroy()
 	end
 	for _, mob in table.clone(Mobs.all) do
 		if mob.area == floor.number then
@@ -351,6 +304,9 @@ local function takeDown(floor)
 		Buildings.remove(building)
 	end
 	floor.folder:Destroy()
+	if floor.onGone then
+		floor.onGone()
+	end
 end
 
 -- Travel --------------------------------------------------------------------
@@ -421,8 +377,11 @@ function Tower.skipWaves(number)
 	local floor = active[number]
 	if floor and floor.ready and floor.stage == "hunt" then
 		floor.kills = floor.info.kills
+		for section = floor.section + 1, SECTIONS do
+			openSection(floor, section)
+		end
 		floor.folder:SetAttribute("Kills", floor.kills)
-		setStage(floor, "seal")
+		readySeal(floor)
 		floor.seal:SetAttribute("Armor", 0)
 		floor.seal:SetAttribute("HitPoints", 1)
 	end
