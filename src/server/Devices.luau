@@ -143,4 +143,37 @@ function kinds.Crane(device)
 	end
 end
 
+-- A lane of fire in front of the engine.
+function kinds.Jet(device)
+	local info = Gadgets.Jet
+	pulseWhileOn(device, info, function()
+		local function isInside(offset)
+			return offset.Z < 4 and offset.Z > -info.long and math.abs(offset.X) < info.wide / 2 + 1 and math.abs(offset.Y) < info.wide / 2 + 3
+		end
+		local look = device.frame.LookVector
+		eachMob(device, isInside, function(mob)
+			hit(device.floor, mob, info.power, (look + UP * 0.2) * info.knock, device.by, { heavy = true, piercing = true })
+		end)
+		eachPlayer(device, isInside, function(target)
+			hurtPlayer(target, info.hurts * 3, (look + UP * 0.4) * info.knock)
+		end)
+	end)
+end
+
+-- Metal that is poured out over a round patch of ground.
+function kinds.Pour(device)
+	local info, radius = Gadgets.Pour, device.part:GetAttribute("Radius")
+	pulseWhileOn(device, info, function()
+		local function isInside(offset)
+			return (offset * FLAT).Magnitude < radius + 1.5 and offset.Y > -4 and offset.Y < 12
+		end
+		eachMob(device, isInside, function(mob)
+			hit(device.floor, mob, info.power, nil, device.by, { heavy = true, piercing = true })
+		end)
+		eachPlayer(device, isInside, function(target)
+			hurtPlayer(target, info.hurts * 2, (awayFrom(target.root.Position, device.frame.Position) + UP * 0.7) * 34)
+		end)
+	end)
+end
+
 return Devices
