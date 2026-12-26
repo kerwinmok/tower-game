@@ -284,6 +284,22 @@ local function spawnMob(floor)
 	end
 end
 
+-- Enemies nobody will meet again make room for new ones, so a section never runs dry.
+local function recycle(floor)
+	local isQuiet = os.clock() - floor.lastKill > QUIET
+	for mob in table.clone(floor.mobs) do
+		local reach = if mob.section ~= floor.section then LEFT_BEHIND elseif isQuiet then TOO_FAR else math.huge
+		if mob.state == "idle" and nearestTo(floor, mob.root.Position) > reach then
+			Mobs.remove(mob)
+			floor.alive -= 1
+			floor.mobs[mob] = nil
+		end
+	end
+	if isQuiet then
+		floor.lastKill = os.clock()
+	end
+end
+
 local function reserve(number)
 	local info = Floors.list[number]
 	local folder = Instance.new("Folder")
@@ -523,7 +539,8 @@ function Tower.start(lobby)
 	local function tend(number, floor)
 		if #playersOn(number) > 0 then
 			floor.emptySince = nil
-			if floor.alive < floor.info.alive and (floor.stage == "hunt" or floor.alive < 4) then
+			recycle(floor)
+			if floor.alive < wanted(floor) then
 				spawnMob(floor)
 			end
 		elseif not floor.emptySince then
