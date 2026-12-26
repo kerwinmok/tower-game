@@ -57,6 +57,7 @@ local MobFx = require(Client.MobFx)
 local Mood = require(Client.Mood)
 local Music = require(Client.Music)
 local Nameplates = require(Client.Nameplates)
+local Pool = require(Client.Pool)
 local Quality = require(Client.Quality)
 local RingRig = require(Client.RingRig)
 local Rings = require(Client.Rings)
@@ -131,6 +132,7 @@ end
 Music.start()
 task.spawn(Lobby.start)
 task.spawn(GadgetFx.start)
+task.spawn(Pool.fill)
 
 -- Controls -----------------------------------------------------------------------
 
