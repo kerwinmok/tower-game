@@ -225,4 +225,53 @@ local function buildLandingBay(floor, kit)
 	Devices.console(floor, kit, { vent }, at(-86, 0, 40) * turn(0, -90), "Open the bay to the wind", "Bay controls")
 end
 
+local function buildCargoHold(floor, kit)
+	-- The crane: two rails under the roof. Its trolley and load are drawn by every screen.
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(172, 3, 2.4), at(12, 78, -30 + side * 8), HAZARD, METAL)
+		for index = -2, 2 do
+			kit.trim("block", vec(1.4, 40, 1.4), at(12 + index * 40, 98, -30 + side * 8), kit.darker, METAL)
+		end
+	end
+	local crane = Devices.add(floor, kit, "Crane", at(-48, 52, -30), { Rail = vec(122, 0, 0), Every = 9, Shift = 0 })
+	Devices.console(floor, kit, { crane }, at(18, 0, 33) * turn(0, 180), "Drop the container", "Crane")
+	kit.trim("block", vec(166, 0.08, 1), at(12, 0.1, -30), HAZARD, CONCRETE)
+	kit.catwalk(vec(-70, 18, -91), vec(94, 18, -91), 11)
+	Devices.pad(floor, kit, vec(90, 0, -66), vec(84, 18.4, -90), 27)
+	Devices.pad(floor, kit, vec(-62, 0, 14), vec(12, 0.4, -14), 30)
+	for _, x in { -52, 14, 74 } do
+		kit.perch(2, x, 18, -91)
+	end
+	for _, spot in { { -24, -8 }, { 26, -54 }, { 30, -50 }, { 70, -10 }, { -56, -58 }, { 20, 14 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+end
+
+-- The engine on its stand, with a wall at the other end of the lane that turns its fire up.
+local function engine(kit)
+	local hull, dark = rgb(150, 158, 166), rgb(44, 50, 58)
+	local stand = at(162, 11, -80) * turn(0, 180) -- it points along -Z
+	kit.solid(vec(16, 16, 28), stand, hull).Transparency = 1
+	kit.trim("rod", vec(26, 19, 19), stand * turn(0, 90), hull)
+	kit.trim("rod", vec(9, 21, 21), stand * at(0, 0, 8) * turn(0, 90), dark)
+	kit.trim("rod", vec(5, 20.4, 20.4), stand * at(0, 0, -8) * turn(0, 90), rgb(150, 92, 58))
+	kit.trim("rod", vec(3, 16, 16), stand * at(0, 0, -13) * turn(0, 90), dark)
+	for index = 0, 5 do
+		kit.trim("rod", vec(24, 2, 2), stand * CFrame.Angles(0, 0, index * math.pi / 3) * at(0, 10.2, 2) * turn(0, 90), dark, METAL)
+	end
+	for side = -1, 1, 2 do
+		for _, z in { -8, 8 } do
+			kit.solid(vec(3, 12, 3), stand * at(side * 9, -6, z), dark, METAL)
+		end
+	end
+	kit.trim("block", vec(17, 0.1, 116), at(162, 0.1, -8), rgb(40, 42, 46), CONCRETE) -- scorched ground
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(1, 0.12, 116), at(162 + side * 9, 0.12, -8), HAZARD, CONCRETE)
+	end
+	kit.solid(vec(30, 22, 4), at(162, 8, 58) * turn(-28), kit.darker, METAL)
+	for index = -2, 2 do
+		kit.trim("block", vec(1.6, 22, 5.6), at(162 + index * 6.4, 8, 58) * turn(-28), kit.dark, METAL)
+	end
+end
+
 return Hangar
