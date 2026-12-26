@@ -176,4 +176,51 @@ function kinds.Pour(device)
 	end)
 end
 
+-- Drags an enemy along for a while. They walk off a single shove right away.
+local function drag(mob, velocity, seconds)
+	if mob.root:FindFirstChild("Wind") then
+		return
+	end
+	local force = Instance.new("LinearVelocity")
+	force.Name = "Wind"
+	force.Attachment0 = mob.root:FindFirstChildWhichIsA("Attachment") or Instance.new("Attachment", mob.root)
+	force.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	force.PrimaryTangentAxis, force.SecondaryTangentAxis = Vector3.xAxis, Vector3.zAxis
+	force.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
+	force.ForceLimitsEnabled = false
+	force.Parent = mob.root
+	Debris:AddItem(force, seconds)
+end
+
+-- The bay is opened to the wind, which drags everything light with it.
+function kinds.Vent(device)
+	local info, half = Gadgets.Vent, device.part:GetAttribute("Size") / 2
+	pulseWhileOn(device, info, function(time)
+		eachMob(device, function(offset)
+			return math.abs(offset.X) < half.X and math.abs(offset.Y) < half.Y and math.abs(offset.Z) < half.Z
+		end, function(mob)
+			if not mob.boss and not mob.kind.steady then
+				mob.blownBy = device.by
+				mob.options.stays = nil
+				Mobs.stagger(mob, 0.5)
+				drag(mob, device.frame.LookVector * info.speed, info.lasts - time)
+			end
+		end)
+	end)
+end
+
+-- The open side of a hangar: enemies that go over it are gone, unless they are bosses.
+function kinds.Edge(device)
+	eachMob(device, function(offset)
+		return offset.Z < 0
+	end, function(mob)
+		if mob.boss then
+			Mobs.bringHome(mob)
+			return
+		end
+		local by = mob.blownBy or rivalOf(mob)
+		Mobs.hurt(mob, mob.humanoid.MaxHealth * 3, device.frame.LookVector * 60 + UP * 8, if by and by.Parent then by else nil, { isBurn = true })
+	end)
+end
+
 return Devices
