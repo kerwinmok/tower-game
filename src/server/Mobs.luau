@@ -45,7 +45,7 @@ local THINK = 0.08
 local CREDIT_TIME = 25 -- seconds an attack counts towards sharing the reward
 local CREDIT_SHARE = 0.1 -- of its health someone must have taken off
 local LIMP_FOR = 2.6 -- seconds a beaten enemy lies there
-local PATHS_PER_SECOND = 4 -- for all enemies together
+local PATHS_PER_SECOND = 8 -- for all enemies together
 local ORB_CHANCE = 0.16
 local FINISH_BELOW, FINISH_BONUS = 0.3, 1.4 -- the Executioner gloves
 local HARVEST = 10 -- energy from the Soul Harvest hat
@@ -58,6 +58,10 @@ local MENDS = 4 -- seconds after the last hit that a training dummy is whole aga
 
 local STAGGER, HEAVY_STAGGER = 0.38, 0.8 -- seconds a hit interrupts an enemy for
 local HELD = 0.45 -- how much of a push still moves a stunned enemy, so it stays in reach
+
+local NOTICE_RISE, CHASE_RISE = 22, 46 -- studs above or below it that still count as the same level
+local DROP = 9 -- studs an enemy will step down
+local SHUNS = { CrackedLava = math.huge } -- what paths never lead over
 
 local FLAT = Vector3.new(1, 0, 1)
 
@@ -253,6 +257,29 @@ end
 
 local function isStunned(mob)
 	return mob.stunnedUntil ~= nil and os.clock() < mob.stunnedUntil
+end
+
+-- Whether an enemy can stand at a point next to it. Only floors have edges to fall off.
+local standable
+
+local function isGround(mob, position)
+	if mob.area == 0 then
+		return true
+	end
+	if not standable then
+		standable = RaycastParams.new()
+		standable.FilterType = Enum.RaycastFilterType.Include
+		standable.FilterDescendantsInstances = { Workspace.Map }
+		standable.RespectCanCollide = true
+	end
+	local hit = Workspace:Raycast(position, Vector3.yAxis * -(3 * mob.scale + DROP), standable)
+	return hit ~= nil and hit.Material ~= Enum.Material.CrackedLava
+end
+
+-- The same, for the way it is about to walk.
+local function canStep(mob, way)
+	local flat = way * FLAT
+	return flat.Magnitude < 0.05 or isGround(mob, mob.root.Position + flat.Unit * (2.5 + 1.5 * mob.scale))
 end
 
 -- Interrupts whatever an enemy is doing. A shorter stagger never ends a longer one.
@@ -594,7 +621,7 @@ local function followPath(mob, goal)
 	pathTokens -= 1
 	mob.pathing = true
 	task.spawn(function()
-		local path = PathfindingService:CreatePath({ AgentRadius = 2 * mob.scale, AgentHeight = 5 * mob.scale, AgentCanJump = true })
+		local path = PathfindingService:CreatePath({ AgentRadius = 2 * mob.scale, AgentHeight = 5 * mob.scale, AgentCanJump = true, Costs = SHUNS })
 		local ok = pcall(path.ComputeAsync, path, mob.root.Position, goal)
 		mob.waypoints = if ok and path.Status == Enum.PathStatus.Success then path:GetWaypoints() else nil
 		mob.waypoint = 2
@@ -619,6 +646,11 @@ local function moveTowards(mob, goal, dt)
 			return
 		end
 		mob.waypoints = nil
+	end
+	if not canStep(mob, goal - position) then
+		mob.humanoid:MoveTo(position) -- it would fall: look for a way round
+		followPath(mob, goal)
+		return
 	end
 	mob.humanoid:MoveTo(goal)
 
@@ -657,7 +689,10 @@ function think.idle(mob, now)
 	elseif now > mob.nextWander and not mob.options.stays then
 		mob.nextWander = now + random:NextNumber(3, 7)
 		mob.humanoid.WalkSpeed = mob.kind.walk * 0.45
-		mob.humanoid:MoveTo(mob.home + Vector3.new(random:NextNumber(-12, 12), 0, random:NextNumber(-12, 12)))
+		local spot = mob.home + Vector3.new(random:NextNumber(-12, 12), 0, random:NextNumber(-12, 12))
+		if isGround(mob, spot + Vector3.yAxis * 3) and canStep(mob, spot - mob.root.Position) then
+			mob.humanoid:MoveTo(spot)
+		end
 	end
 end
 
@@ -707,13 +742,19 @@ function think.chase(mob, now, dt)
 		face(mob, root.Position)
 	elseif distance > (if keeps then keeps * 1.9 else mob.kind.attacks[1].range * mob.grow * 0.75) then
 		moveTowards(mob, root.Position, dt)
-	elseif keeps and distance < keeps then
+	elseif keeps and distance < keeps and canStep(mob, -offset) then
 		mob.humanoid:MoveTo(mob.root.Position - (offset * FLAT).Unit * 8) -- backs away
 	else
 		-- Close enough: shuffle sideways instead of standing still.
 		mob.side = mob.side or (if random:NextNumber() < 0.5 then -1 else 1)
 		mob.humanoid.WalkSpeed = mob.kind.walk * 0.4
-		mob.humanoid:MoveTo(mob.root.Position + offset.Unit:Cross(Vector3.yAxis) * mob.side * 5)
+		local way = offset.Unit:Cross(Vector3.yAxis) * mob.side
+		if canStep(mob, way) then
+			mob.humanoid:MoveTo(mob.root.Position + way * 5)
+		else
+			mob.side = -mob.side
+			mob.humanoid:MoveTo(mob.root.Position)
+		end
 	end
 end
 
@@ -738,7 +779,7 @@ function think.windup(mob, now)
 end
 
 function think.lunge(mob, now)
-	local velocity = mob.lungeDirection * mob.attack.lunge
+	local velocity = if canStep(mob, mob.lungeDirection) then mob.lungeDirection * mob.attack.lunge else Vector3.zero
 	mob.root.AssemblyLinearVelocity = Vector3.new(velocity.X, mob.root.AssemblyLinearVelocity.Y, velocity.Z)
 	if now >= mob.untilTime or #caught(mob) > 0 then
 		mob.root.AssemblyLinearVelocity *= 0.2
