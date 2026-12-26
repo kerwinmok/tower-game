@@ -21,6 +21,7 @@ local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local Sprawl = require(ReplicatedStorage.Shared.Sprawl)
 local Broadcast = require(script.Parent.Broadcast)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
@@ -80,8 +81,9 @@ local pathTokens = PATHS_PER_SECOND
 
 --[[
 	options: onDeath(mob, players), leash (false for bosses), stays (keeps its post, for the
-	ones up on catwalks), facing (which way it looks at first), and for a boss made
-	from a normal enemy: title, size and toughness.
+	ones up on catwalks), facing (which way it looks at first), notice (from how far it sees
+	someone), loot (the floor whose gear it may drop, if not the one it is on), and for a boss
+	made from a normal enemy: title, size and toughness.
 	Returns nil if its body could not be made.
 ]]
 function Mobs.spawn(typeName, level, position, options)
@@ -677,6 +679,22 @@ end
 
 local think = {}
 
+-- As good as new, for one of the bosses out in the Sprawl that everyone ran away from.
+local function restore(mob)
+	mob.attackers, mob.summoned = {}, nil
+	mob.humanoid.Health = mob.humanoid.MaxHealth
+	if mob.kind.plates then
+		mob.plates = mob.humanoid.MaxHealth * mob.kind.plates.health
+		mob.model:SetAttribute("Plates", 1)
+		MobBodies.showPieces(mob.model, "Plate", true)
+	end
+	if mob.kind.shield then
+		mob.shield = mob.humanoid.MaxHealth * mob.kind.shield.health
+		mob.model:SetAttribute("Shield", 1)
+		MobBodies.showPieces(mob.model, "Shield", true)
+	end
+end
+
 -- All a training dummy ever does is put itself back together.
 local function mend(mob, now)
 	if not mob.mendAt or now < mob.mendAt then
@@ -693,7 +711,7 @@ end
 
 function think.idle(mob, now)
 	local nearest, distance = nearestPlayer(mob)
-	if nearest and distance < (if mob.boss then 140 elseif mob.kind.keeps then FAR_NOTICE else NOTICE) then
+	if nearest and distance < (mob.options.notice or if mob.boss then 140 elseif mob.kind.keeps then FAR_NOTICE else NOTICE) then
 		mob.target = nearest
 		mob.state = "chase"
 	elseif now > mob.nextWander and not mob.options.stays then
@@ -714,7 +732,7 @@ local function summonHelp(mob)
 	for step = 1, 4 do
 		local angle = step / 4 * math.pi * 2
 		local spot = mob.root.Position * FLAT + Vector3.new(math.cos(angle) * 14, mob.home.Y, math.sin(angle) * 14)
-		local helper = Mobs.spawn(mob.kind.summons, mob.level - 1, spot, { leash = false })
+		local helper = Mobs.spawn(mob.kind.summons, mob.level - 1, spot, { leash = false, loot = mob.options.loot })
 		if helper then
 			helper.target = mob.target
 			helper.state = "chase"
@@ -732,6 +750,9 @@ function think.chase(mob, now, dt)
 	if not root or isSafe or isAway or (root.Position - mob.root.Position).Magnitude > 150 or (mob.options.leash ~= false and fromHome > GIVE_UP) then
 		mob.target = nil
 		mob.state = "idle"
+		if mob.options.rests then
+			restore(mob)
+		end
 		return
 	end
 	if mob.kind.summons and not mob.summoned and mob.humanoid.Health < mob.humanoid.MaxHealth * 0.5 then
