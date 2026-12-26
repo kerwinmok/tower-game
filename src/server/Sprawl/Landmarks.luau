@@ -129,4 +129,25 @@ local function buildCourt(folder)
 	trim(folder, "rod", vec(0.3, 7, 7), at(back + vec(0, 8.2, -14)) * UPRIGHT, gold, NEON)
 end
 
+local function buildBeacons(folder, beacons)
+	for index, beacon in beacons do
+		local foot = beacon.at + vec(0, 0.4, 0)
+		local color = Sprawl.zones[beacon.zone].color
+		local model = Instance.new("Model")
+		model.Name = "Beacon" .. index
+		solid(model, "octo", vec(8, 1.6, 8), at(foot + vec(0, 0.3, 0)), rgb(70, 74, 84), METAL)
+		solid(model, "octo", vec(5, 1.4, 5), at(foot + vec(0, 1.7, 0)) * turn(0, 45, 0), rgb(98, 104, 114), METAL)
+		solid(model, "taper", vec(2.2, 9, 2.2), at(foot + vec(0, 6.4, 0)) * turn(180, 0, 0), rgb(70, 74, 84), METAL)
+		local lamp = trim(model, "octo", vec(1.5, 2.6, 1.5), at(foot + vec(0, 12.2, 0)), color:Lerp(Color3.new(), 0.3), NEON)
+		lamp.Name = "Lamp"
+		model.Parent = folder
+	end
+end
+
+function Landmarks.build(folder, layout)
+	buildWreck(folder, layout.wreck)
+	buildCourt(folder)
+	buildBeacons(folder, layout.beacons)
+end
+
 return Landmarks
