@@ -19,6 +19,8 @@ local DEFAULTS = {
 	claimWait = 5,
 }
 
+local REFUSED = "if API access is not enabled" -- in Studio, and trying again will not change that
+
 local function copy(value)
 	if type(value) ~= "table" then
 		return value
@@ -43,6 +45,8 @@ local function fillIn(data, template)
 	return data
 end
 
+ProfileStore.fillIn = fillIn
+
 function ProfileStore.new(store, serverId, template, options)
 	local self = setmetatable({ store = store, serverId = serverId, template = template }, ProfileStore)
 	for name, default in DEFAULTS do
@@ -60,7 +64,9 @@ function ProfileStore:update(key, change)
 			return true, result
 		end
 		problem = result
-		if attempt < self.attempts then
+		if string.find(tostring(result), REFUSED, 1, true) then
+			break
+		elseif attempt < self.attempts then
 			task.wait(self.retryWait * 2 ^ (attempt - 1))
 		end
 	end
@@ -129,6 +135,21 @@ function ProfileStore:save(profile, isLast)
 	end
 	profile.saving = false
 	return ok and isMine
+end
+
+-- Claims a record that was let go of, for someone who was about to leave and did not. Only
+-- works while no other server has it.
+function ProfileStore:reclaim(profile)
+	local ok, record = self:update(profile.key, function(old)
+		old = old or {}
+		if old.server and old.server ~= self.serverId then
+			return nil
+		end
+		old.server = self.serverId
+		return old, { profile.userId }
+	end)
+	profile.canSave = ok and record ~= nil
+	return profile.canSave
 end
 
 return ProfileStore
