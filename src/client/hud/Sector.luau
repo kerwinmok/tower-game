@@ -1,7 +1,8 @@
 --[[
-	Where the player is and what there is to do: the floor, how far its waves have come, and
-	below them the Seal and the boss. The kills a floor asks for are split into three waves.
-	A boss that is near gets a bar of its own at the top of the screen.
+	Where the player is and what there is to do: the floor and the section of it that is open,
+	how far along its three sections are, and after them the Seal and the boss. A mark in the
+	world points to what was opened last until the player has been there. A boss that is near
+	gets a bar of its own at the top of the screen.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -17,7 +18,7 @@ local Data = require(Client.Data)
 local Ui = require(Client.Ui)
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-local WIDTH, WAVES = 340, 3
+local WIDTH, SECTIONS = 340, 3
 local BOSS_NEAR = 260
 local ARRIVED = 46 -- studs from what the mark points to at which it goes away
 local MIDDLE, OVAL = Vector2.new(0.5, 0.5), Vector2.new(0.4, 0.33) -- shares of the screen the mark stays within
@@ -42,8 +43,8 @@ function Sector.build(gui, column)
 	wave = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(150, 16), TextSize = 14, TextXAlignment = RIGHT }, plate)
 	place = label({ Position = UDim2.fromOffset(18, 27), Size = UDim2.new(1, -30, 0, 24), Font = Ui.HEAD, TextSize = 18, TextXAlignment = LEFT }, plate)
 	local x = 18
-	for index = 1, WAVES + 2 do
-		local wide = if index <= WAVES then 70 else 32
+	for index = 1, SECTIONS + 2 do
+		local wide = if index <= SECTIONS then 70 else 32
 		local back = Ui.frame({ Position = UDim2.fromOffset(x, 60), Size = UDim2.fromOffset(wide, 5), BackgroundColor3 = Ui.GREY }, plate)
 		steps[index] = { back = back, fill = Ui.frame({ Size = UDim2.fromScale(0, 1) }, back) }
 		x += wide + 5
@@ -135,21 +136,25 @@ local function updateFloor(area, info)
 	local folder = Workspace.Map:FindFirstChild("Floor" .. area)
 	local stage = folder and folder:GetAttribute("Stage") or "hunt"
 	local kills, needed = folder and folder:GetAttribute("Kills") or 0, folder and folder:GetAttribute("Needed") or 1
-	local reached, share = STAGES[stage] or 0, math.clamp(kills / needed, 0, 1)
-	showPlate(info.glow, "FLOOR " .. area, info.name, true)
+	local reached = STAGES[stage] or 0
+	local section = folder and folder:GetAttribute("Section") or 1
+	local from, to = firstOf(section, needed), firstOf(section + 1, needed)
+	showPlate(info.glow, "FLOOR " .. area, info.sections[if reached < 2 then math.min(section, SECTIONS) else SECTIONS + 1], true)
+	updateMark(folder and folder:GetAttribute("Way"), if reached == 0 then info.glow else Ui.GOLD)
 	for index, step in steps do
-		local fill = if index <= WAVES then (if reached > 0 then 1 else math.clamp(share * WAVES - index + 1, 0, 1)) elseif reached > index - WAVES then 1 else 0
-		local isNow = index > WAVES and reached == index - WAVES
+		local first = firstOf(index, needed)
+		local fill = if index > SECTIONS then (if reached > index - SECTIONS then 1 else 0) elseif reached > 0 then 1 else math.clamp((kills - first) / (firstOf(index + 1, needed) - first), 0, 1)
+		local isNow = index > SECTIONS and reached == index - SECTIONS
 		set(step.fill, "Size", UDim2.fromScale(fill, 1))
 		set(step.fill, "BackgroundColor3", info.glow)
 		set(step.back, "BackgroundColor3", if isNow then Ui.GOLD else Ui.GREY)
 	end
-	set(wave, "Text", if stage == "hunt" then string.format("WAVE %d / %d", math.min(share * WAVES // 1 + 1, WAVES), WAVES) elseif stage == "seal" then "THE SEAL" elseif stage == "boss" then "BOSS" else "CLEARED")
+	set(wave, "Text", if stage == "hunt" then string.upper(info.name) elseif stage == "seal" then "THE SEAL" elseif stage == "boss" then "BOSS" else "CLEARED")
 	set(wave, "TextColor3", if stage == "hunt" then info.glow else Ui.GOLD)
-	set(objective, "Text", if stage == "hunt" then string.format("Beat enemies to weaken the Seal  %d / %d", kills, needed)
+	set(objective, "Text", if stage == "hunt" then string.format(if section < SECTIONS then "Beat enemies to open the way  %d / %d" else "Beat enemies to weaken the Seal  %d / %d", kills - from, to - from)
 		elseif stage == "boss" then "Beat the boss"
 		elseif stage == "clear" then "Take the golden doorway"
-		elseif Data.wallPower() > Levels.power(info.sealLevel) * 0.95 then "Break the glowing Seal at the far wall"
+		elseif Data.wallPower() > Levels.power(info.sealLevel) * 0.95 then "Break the glowing Seal"
 		else "The Seal is tough. Use heavy attacks, or come back stronger")
 	local wanted, most = folder and folder:GetAttribute("Goal"), folder and folder:GetAttribute("GoalNeeded")
 	local done = player:GetAttribute("Goal") or 0
