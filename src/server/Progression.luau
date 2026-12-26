@@ -12,9 +12,11 @@ local Bastion = require(ReplicatedStorage.Shared.Bastion)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
+local Enchants = require(ReplicatedStorage.Shared.Enchants)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
+local Sprawl = require(ReplicatedStorage.Shared.Sprawl)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Broadcast = require(script.Parent.Broadcast)
 local Profile = require(script.Parent.Profile)
@@ -304,6 +306,16 @@ local function setLevel(player, data, level, xp)
 	refresh(player, true)
 end
 
+-- The best that an item can get. Each set has other enchants, so all of them are in the bag.
+local function finest(set, slot, id)
+	local enchant = Enchants.slots[slot][set % #Enchants.slots[slot] + 1]
+	return {
+		id = id, set = set, slot = slot, rarity = #Gear.RARITIES, level = Gear.MOST_LEVEL,
+		subs = { { "critChance", 1 }, { "critDamage", 1 }, { "cooldown", 1 } },
+		enchant = { enchant.id, Enchants.MOST },
+	}
+end
+
 -- For testing in Studio: swaps the player's progress for a ready-made one.
 function Progression.become(player, stage, mastery)
 	local data = Profile.get(player)
@@ -311,6 +323,14 @@ function Progression.become(player, stage, mastery)
 		return
 	end
 	data.points = Stats.none()
+	if stage.everything then
+		for name in data.points do
+			data.points[name] = Stats.MOST
+		end
+		for _, zone in Sprawl.zones do
+			data.beacons[zone.id] = 1
+		end
+	end
 	data.shards = stage.shards
 	data.owned = table.clone(Catalog.FREE)
 	for id in Catalog.list do
@@ -331,7 +351,16 @@ function Progression.become(player, stage, mastery)
 	end
 	data.dash = if stage.element or stage.everything then "Element" else Dashes.START
 	data.bag, data.worn = {}, {}
-	if stage.set then
+	if stage.everything then
+		for set in Gear.SETS do
+			for _, slot in Gear.SLOTS do
+				table.insert(data.bag, finest(set, slot, #data.bag + 1))
+				if set == stage.set then
+					data.worn[slot] = #data.bag
+				end
+			end
+		end
+	elseif stage.set then
 		local random = Random.new()
 		for index, slot in Gear.SLOTS do
 			local item = Gear.roll(stage.set, true, false, random)

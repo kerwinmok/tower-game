@@ -74,7 +74,7 @@ return function(frame)
 	return {
 		refresh = function()
 			local level, points, stats = Data.level(), Data.points, Data.stats()
-			local left = Stats.left(level, points)
+			local left = math.max(Stats.left(level, points), 0) -- a test player can have more than their level gives
 			heading.Text = if left == 1 then "1 POINT TO SPEND" else left .. " POINTS TO SPEND"
 			for name, row in shown do
 				row.bar.Size = UDim2.fromScale(points[name] / Stats.MOST, 1)

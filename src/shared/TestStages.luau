@@ -1,6 +1,7 @@
 -- Ready-made players for trying things out in Studio, reached with [ and ].
 -- The published game never uses these. element is the rank of everything that
 -- belongs to the element they were born with, floor the highest floor that is open.
+-- everything also fills every stat, lights every beacon and puts the best of all gear in the bag.
 
 return {
 	{ name = "New player", level = 1, mastery = 1, shards = 0, owned = {} },
@@ -13,5 +14,5 @@ return {
 		name = "Ready for Floor 3", level = 13, mastery = 7, shards = 6000, floor = 3, set = 2, rarity = 3, element = 4,
 		owned = { SwiftRun = 1, Evade = 2, Burst = 2, Long = 1, Run = 4, Slam = 3, Katana = 3, Severing = 2, Fists = 3, ThousandCuts = 1 },
 	},
-	{ name = "Everything", level = 20, mastery = 10, shards = 50000, floor = 4, set = 3, rarity = 5, rolls = 5, everything = true, owned = {} },
+	{ name = "Everything", level = 20, mastery = 10, shards = 999999, floor = 4, set = 3, rarity = 5, rolls = 99, everything = true, owned = {} },
 }
