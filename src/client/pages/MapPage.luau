@@ -125,4 +125,100 @@ return function(frame)
 		Zone.way = { name = "Your mark", at = Vector3.new(REACH - spot.Y * REACH * 2, 2, FROM + spot.X * (Sprawl.TO - FROM)) }
 		refresh()
 	end)
+
+	-- Below the map: the Bastion and the four districts, each with its way there.
+	local tiles = {}
+	local wide = (WIDTH - GAP * #Sprawl.zones) / (#Sprawl.zones + 1)
+	for number = 0, #Sprawl.zones do
+		local zone = Sprawl.zones[number]
+		local tile, line = Ui.plate({ Name = "Tile" .. number, Position = UDim2.fromOffset(16 + number * (wide + GAP), TOP + HEIGHT + 12), Size = UDim2.fromOffset(wide, TILE) }, 14, frame)
+		Ui.label({ Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -20, 0, 18), Font = Ui.HEAD, TextSize = 13, TextColor3 = if zone then zone.color else Ui.BLUE, TextXAlignment = LEFT, Text = string.upper(if zone then zone.name else "The Bastion") }, tile)
+		Ui.label({ Position = UDim2.fromOffset(14, 27), Size = UDim2.new(1, -20, 0, 16), Font = Ui.TEXT, TextSize = 14, TextColor3 = Ui.SOFT, TextXAlignment = LEFT, Text = if zone then string.format("Enemies level %d to %d", zone.level[1], zone.level[2]) else "Shops, and nobody can fight" }, tile)
+		local go = Ui.button({ Name = "Go", Position = UDim2.fromOffset(12, 50), Size = UDim2.new(1, -34, 0, 28), TextSize = 15 }, tile)
+		go.Activated:Connect(function()
+			if number == 0 or Data.beacons[zone.id] then
+				Ui.closeAll()
+				Data.ask("beacon", number)
+			else
+				for _, beacon in (Sprawl.layout() or { beacons = {} }).beacons do
+					if beacon.zone == number then
+						Zone.way = { name = zone.name .. " beacon", at = beacon.at }
+					end
+				end
+				refresh()
+			end
+		end)
+		tiles[number] = { go = go, line = line }
+	end
+	local row = Ui.frame({ Position = UDim2.fromOffset(16, TOP + HEIGHT + TILE + 20), Size = UDim2.fromOffset(WIDTH, 28), BackgroundTransparency = 1 }, frame)
+	Ui.list(row, 8, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center })
+	Ui.label({ Size = UDim2.new(0, 96, 1, 0), Font = Ui.TEXT, TextSize = 15, TextColor3 = Ui.SOFT, TextXAlignment = LEFT, Text = "Lead me to" }, row)
+	local guides = {}
+	for index, place in PLACES do
+		local button = Ui.button({ Name = place.name, LayoutOrder = index, Size = UDim2.fromOffset(124, 28), TextSize = 14, Text = place.name }, row)
+		button.Activated:Connect(function()
+			Zone.way = if Zone.way and Zone.way.name == place.name then nil else { name = place.name, at = place.at }
+			refresh()
+		end)
+		guides[place.name] = button
+	end
+
+	local function updateDots()
+		local isOut = (me:GetAttribute("Area") or 0) == 0
+		local position = Zone.position()
+		you.Visible = isOut and position ~= nil
+		if you.Visible then
+			you.Position = toMap(position)
+			local look = workspace.CurrentCamera.CFrame.LookVector
+			you.Rotation = math.deg(math.atan2(look.Z, look.X))
+		end
+		for _, player in Players:GetPlayers() do
+			local root = player ~= me and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if player ~= me then
+				others[player] = others[player] or dot(10, Ui.BLUE, 8)
+				others[player].Visible = root ~= nil and (player:GetAttribute("Area") or 0) == 0
+				if root then
+					others[player].Position = toMap(root.Position)
+					others[player].BackgroundColor3 = if Duel.isRival(player) then Ui.RED else Ui.BLUE
+				end
+			end
+		end
+		for player, mark in others do
+			if not player.Parent then
+				mark:Destroy()
+				others[player] = nil
+			end
+		end
+		way.Visible = Zone.way ~= nil
+		if Zone.way then
+			way.Position = toMap(Zone.way.at)
+		end
+	end
+	RunService.Heartbeat:Connect(function()
+		if frame.Visible and Ui.isMenuOpen() then
+			updateDots()
+		end
+	end)
+
+	function refresh()
+		drawCity()
+		updateDots()
+		local isOut = (me:GetAttribute("Area") or 0) == 0
+		hint.Text = if isOut then "The city is built anew on every server. Click the map to be led there." else "You are inside the Spire"
+		for number, tile in tiles do
+			local zone = Sprawl.zones[number]
+			local isLit = number == 0 or Data.beacons[zone.id] ~= nil
+			tile.go.Text = if not isOut then "Not from here" elseif isLit then "Travel" else "Find its beacon"
+			tile.go.BackgroundColor3 = if isLit and isOut then Ui.BUY else Ui.RAISED
+			tile.go.TextTransparency = if isOut then 0 else 0.45
+			tile.line(if isLit then (if zone then zone.color else Ui.BLUE):Lerp(Ui.GREY, 0.5) else Ui.GREY)
+			if beacons[number] then
+				beacons[number].mark.BackgroundColor3 = if isLit then zone.color else Ui.GREY
+			end
+		end
+		for name, button in guides do
+			button.BackgroundColor3 = if Zone.way and Zone.way.name == name then Ui.USED else Ui.RAISED
+		end
+	end
+	return { refresh = refresh }
 end
