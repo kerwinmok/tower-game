@@ -276,7 +276,7 @@ local function isGround(mob, position)
 	if not standable then
 		standable = RaycastParams.new()
 		standable.FilterType = Enum.RaycastFilterType.Include
-		standable.FilterDescendantsInstances = { Workspace.Map }
+		standable.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 		standable.RespectCanCollide = true
 	end
 	local hit = Workspace:Raycast(position, Vector3.yAxis * -(3 * mob.scale + DROP), standable)

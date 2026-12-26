@@ -28,7 +28,7 @@ local Slam = {}
 local function isLanding(root)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris }
 	params.RespectCanCollide = true
 	return Workspace:Spherecast(root.Position, 1, vec(0, -4.5, 0), params) ~= nil
 end

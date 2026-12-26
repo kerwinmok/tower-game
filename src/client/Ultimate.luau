@@ -58,7 +58,7 @@ local mine -- our own ultimate's action, while it lasts
 
 local function mapParams(params)
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	params.RespectCanCollide = true
 	return params
 end

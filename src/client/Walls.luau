@@ -14,7 +14,7 @@ local BODY = Vector3.new(3.4, 4.4, 0)
 local Walls = {}
 
 local function folders()
-	return { Workspace.Map, Workspace.Debris }
+	return { Workspace.Map, Workspace.Terrain, Workspace.Debris }
 end
 
 local function breaks(part, damage)

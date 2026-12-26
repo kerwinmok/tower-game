@@ -24,7 +24,7 @@ local nextId = 0
 local function groundBelow(position)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	params.RespectCanCollide = true
 	local hit = Workspace:Raycast(position + Vector3.yAxis * 2, -Vector3.yAxis * FALLS, params)
 	return if hit and hit.Normal.Y > 0.6 then hit.Position else nil

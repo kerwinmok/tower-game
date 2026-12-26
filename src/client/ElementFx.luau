@@ -277,7 +277,7 @@ function weaves.Rock(weave) -- a boulder that tears up the ground, as far as the
 	local from, info = weave.root.Position, ROCK.weave
 	local walls = RaycastParams.new()
 	walls.FilterType = Enum.RaycastFilterType.Include
-	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris }
+	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris }
 	local wall = Workspace:Raycast(from, way * info.reach, walls)
 	local reach = if wall then math.max(wall.Distance, 4) else info.reach
 	local met = {}
@@ -393,7 +393,7 @@ local function fly(cast, shot, direction)
 	local item = balls:take()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris, Workspace.Mobs }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Mobs }
 	local start = cast.root.Position + cast.origin - cast.startedAt
 	local side = direction:Cross(UP)
 	local hand = (if side.Magnitude > 0.05 then side.Unit else Vector3.xAxis) * (if cast.isLeft then -1.1 else 1.1) - UP * 0.7

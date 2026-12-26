@@ -285,7 +285,7 @@ end
 
 function Cinema.start()
 	walls.FilterType = Enum.RaycastFilterType.Include
-	walls.FilterDescendantsInstances = { Workspace.Map }
+	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	walls.RespectCanCollide = true
 	local gui = create("ScreenGui", { Name = "Cinema", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 8 }, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	for edge = 0, 1 do

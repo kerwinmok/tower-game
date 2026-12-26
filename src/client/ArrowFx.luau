@@ -141,7 +141,7 @@ local function fly(shot)
 	local item = take(element, spec.isHeavy)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris, Workspace.Mobs }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Mobs }
 	local position, velocity, left = shot.origin, shot.direction * spec.speed, spec.reach
 	local offset = shot.muzzle - shot.origin
 	local gone, last, handle = 0, os.clock(), nil
@@ -275,7 +275,7 @@ function ArrowFx.rain(element, change, centre, seed, more, isMine)
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	for _, drop in Rain.drops(seed, change, across, more) do
 		local seconds = 0.2
 		task.delay(tuning.startsAt + drop.at - seconds, function()

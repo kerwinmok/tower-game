@@ -24,7 +24,7 @@ end
 function Line.castAtWalls(origin, reach)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris }
 	return Workspace:Raycast(origin, reach, params)
 end
 

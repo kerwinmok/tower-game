@@ -34,7 +34,7 @@ end
 local function mapRay(origin, reach)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map }
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	return Workspace:Raycast(origin, reach, params)
 end
 

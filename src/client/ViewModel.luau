@@ -481,7 +481,7 @@ end
 
 function ViewModel.start()
 	walls.FilterType = Enum.RaycastFilterType.Include
-	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris }
+	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris }
 	walls.RespectCanCollide = true
 	for _, name in Sword.LOOKS do
 		player:GetAttributeChangedSignal(name):Connect(function()

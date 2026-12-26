@@ -148,7 +148,7 @@ end
 
 function View.start()
 	targets.FilterType = Enum.RaycastFilterType.Include
-	targets.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris, Workspace.Mobs }
+	targets.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Mobs }
 	ActionState.onReset(function()
 		reasons = { down = if player.Character and ActionState.isDown() then true else nil }
 		apply()

@@ -14,7 +14,7 @@ local function wallParams()
 	if not walls then
 		walls = RaycastParams.new()
 		walls.FilterType = Enum.RaycastFilterType.Include
-		walls.FilterDescendantsInstances = { Workspace.Map }
+		walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 		walls.RespectCanCollide = true
 	end
 	return walls

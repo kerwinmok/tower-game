@@ -44,7 +44,7 @@ end)
 -- How far a line gets before a wall.
 local function reachOf(from, direction, most)
 	walls.FilterType = Enum.RaycastFilterType.Include
-	walls.FilterDescendantsInstances = { Workspace.Map }
+	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	local hit = Workspace:Raycast(from, direction * most, walls)
 	return if hit then hit.Distance else most
 end

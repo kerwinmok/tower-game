@@ -36,7 +36,7 @@ end
 
 -- Breaks whatever wall is within reach.
 local function strikeWall(use, origin, reach, damage, splash, skill)
-	local hit = Workspace:Raycast(origin, reach, raycast({ Workspace.Map, Workspace.Debris }))
+	local hit = Workspace:Raycast(origin, reach, raycast({ Workspace.Map, Workspace.Terrain, Workspace.Debris }))
 	if hit then
 		Structure.strike(hit.Instance, hit.Position, reach.Unit, Damage.toBuilding(use.player, "Fists", damage, skill), splash, use.player, "Element")
 	end
@@ -84,7 +84,7 @@ Abilities.define("Weave", {
 		if tuning.width then
 			-- Along the ground, up to the first wall. That gets the end of it.
 			direction = if (direction * FLAT).Magnitude > 0.05 then (direction * FLAT).Unit else use.root.CFrame.LookVector
-			local wall = Workspace:Raycast(use.root.Position, direction * reach, raycast({ Workspace.Map, Workspace.Debris }))
+			local wall = Workspace:Raycast(use.root.Position, direction * reach, raycast({ Workspace.Map, Workspace.Terrain, Workspace.Debris }))
 			reach = if wall then wall.Distance + 1 else reach
 			targets = onLine(use.root.Position, direction * reach, tuning.width)
 			Progression.plate(player)
@@ -145,7 +145,7 @@ end
 -- One ball, from the hand until it touches something.
 local function fly(use, shot, direction)
 	local tuning, player = use.tuning, use.player
-	local params = raycast({ Workspace.Map, Workspace.Debris, Workspace.Mobs })
+	local params = raycast({ Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Mobs })
 	local position, left = use.root.Position + (use.origin - use.startedAt), tuning.range
 	local hit
 	if #Mobs.near(position + direction * 2, 2) > 0 then
