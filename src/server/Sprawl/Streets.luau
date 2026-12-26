@@ -1,0 +1,108 @@
+--[[
+	The ground of the Sprawl: its streets, the wall around it, the roads overhead and
+	whatever people left behind. Where the lots are comes from shared/Sprawl; what lies
+	around on them is decided here.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Sprawl = require(ReplicatedStorage.Shared.Sprawl)
+local Buildings = require(script.Parent.Parent.Buildings)
+local Fixtures = require(script.Parent.Parent.Fixtures)
+local FloorKit = require(script.Parent.Parent.FloorKit)
+
+local vec, rgb, at = Vector3.new, Color3.fromRGB, CFrame.new
+local METAL, CONCRETE, NEON, PLATE = Enum.Material.Metal, Enum.Material.Concrete, Enum.Material.Neon, Enum.Material.DiamondPlate
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2)
+local THICK, TALL = 6, 34 -- the wall of the old city
+local SKY = 280 -- how high the unseen walls are
+local KERB = 0.4
+local ROAD = 14 -- how wide a road overhead is
+local RAMP = 76 -- how long the way up to it is
+local COURT = 62 -- half the width of the court at the far end
+
+local WALLS = { rgb(150, 140, 126), rgb(116, 104, 98), rgb(96, 86, 84), rgb(200, 202, 206) }
+local PAVED = { rgb(150, 146, 140), rgb(116, 110, 106), rgb(92, 86, 84), rgb(186, 188, 190) }
+local LAMPS = { rgb(222, 176, 112), rgb(214, 126, 70), rgb(150, 66, 42), rgb(190, 180, 152) }
+
+local Streets = {}
+
+local function spin(degrees)
+	return CFrame.Angles(0, math.rad(degrees), 0)
+end
+
+-- What stands around ----------------------------------------------------------------------
+
+local props = {}
+
+function props.crates(kit, frame, random)
+	for index = 1, random:NextInteger(2, 4) do
+		local size = random:NextNumber(3, 5.4)
+		local spot = frame * at((index - 2) * 5, size / 2, random:NextNumber(-2, 2)) * spin(random:NextInteger(-20, 20))
+		kit.solid(vec(size, size, size), spot, kit.info.crate, METAL)
+		kit.trim("block", vec(size + 0.3, 0.5, size + 0.3), spot * at(0, size * 0.36, 0), kit.darker, METAL)
+		kit.trim("block", vec(size + 0.3, 0.5, size + 0.3), spot * at(0, -size * 0.36, 0), kit.darker, METAL)
+	end
+end
+
+-- A transport that has not gone anywhere for years.
+function props.car(kit, frame, random)
+	local paint = kit.info.paints[random:NextInteger(1, #kit.info.paints)]
+	local body = frame * at(0, 1.9, 0) * CFrame.Angles(0, 0, math.rad(random:NextInteger(-3, 3)))
+	kit.solid(vec(6.4, 2.2, 13), body, paint, METAL)
+	kit.trim("wedge", vec(6.2, 1.7, 4), body * at(0, 1.9, -3.4), rgb(46, 54, 62), Enum.Material.Glass)
+	kit.solid(vec(6.2, 1.8, 5.6), body * at(0, 1.9, 1.3), paint:Lerp(Color3.new(), 0.2), METAL)
+	kit.trim("block", vec(6.8, 0.8, 13.4), body * at(0, -0.9, 0), kit.darker, METAL)
+	for side = -1, 1, 2 do
+		for along = -1, 1, 2 do
+			kit.trim("octo", vec(2.6, 0.9, 2.6), body * at(side * 3.2, -1, along * 4.4) * UPRIGHT, rgb(40, 42, 46), METAL)
+		end
+	end
+	kit.trim("block", vec(5, 0.4, 0.3), body * at(0, 0.3, 6.5), rgb(150, 56, 44), NEON)
+end
+
+function props.barrier(kit, frame, random)
+	for index = 0, random:NextInteger(1, 3) do
+		local spot = frame * at(index * 7.6 - 7, 0, random:NextNumber(-0.7, 0.7)) * spin(random:NextInteger(-9, 9))
+		kit.solid(vec(7, 3.4, 1.3), spot * at(0, 1.7, 0), kit.info.wall, CONCRETE)
+		kit.solid(vec(7, 1.1, 2.6), spot * at(0, 0.55, 0), kit.info.wall, CONCRETE)
+		kit.trim("block", vec(7.05, 0.7, 1.4), spot * at(0, 2.7, 0), kit.info.lamp:Lerp(kit.darker, 0.35), METAL)
+	end
+end
+
+function props.stall(kit, frame, random)
+	local cloth = ({ rgb(136, 66, 50), rgb(72, 98, 92), rgb(166, 126, 66) })[random:NextInteger(1, 3)]
+	kit.solid(vec(9, 3.2, 3), frame * at(0, 1.6, 0), rgb(120, 92, 68), Enum.Material.WoodPlanks)
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(0.4, 8, 0.4), frame * at(side * 4.6, 4, -2.4), kit.darker, METAL)
+		kit.trim("block", vec(0.4, 6.6, 0.4), frame * at(side * 4.6, 3.3, 2.8), kit.darker, METAL)
+	end
+	kit.trim("block", vec(10.4, 0.3, 6.6), frame * at(0, 7.4, 0.2) * CFrame.Angles(math.rad(14), 0, 0), cloth, Enum.Material.Fabric)
+	for index = -1, 1 do
+		kit.trim("block", vec(2, 1.2, 1.8), frame * at(index * 2.8, 3.8, 0), cloth:Lerp(rgb(214, 190, 150), 0.3 + index * 0.2), Enum.Material.Fabric)
+	end
+end
+
+function props.tank(kit, frame, random)
+	local across = random:NextNumber(8, 11)
+	local tank = kit.solid(vec(12, across, across), frame * at(0, 6, 0) * UPRIGHT, kit.info.paints[random:NextInteger(1, #kit.info.paints)], METAL)
+	tank.Shape = Enum.PartType.Cylinder
+	for _, y in { 1, 6, 11 } do
+		kit.trim("rod", vec(0.8, across + 0.7, across + 0.7), frame * at(0, y, 0) * UPRIGHT, kit.darker, METAL)
+	end
+	kit.trim("block", vec(1.4, 13, 0.5), frame * at(0, 6.5, across / 2 + 0.3), kit.darker, PLATE)
+	kit.trim("rod", vec(14, 1.8, 1.8), frame * at(across / 2 + 5, 2, 0), kit.dark, METAL)
+end
+
+function props.rubble(kit, frame, random)
+	for _ = 1, random:NextInteger(4, 6) do
+		local size = vec(random:NextNumber(3, 8), random:NextNumber(1.4, 4), random:NextNumber(3, 7))
+		local spot = frame * at(random:NextNumber(-7, 7), size.Y * 0.3, random:NextNumber(-7, 7)) * CFrame.Angles(random:NextNumber(-0.5, 0.5), random:NextNumber(0, 6), random:NextNumber(-0.4, 0.4))
+		kit.solid(size, spot, kit.info.wall:Lerp(kit.darker, random:NextNumber(0, 0.6)), CONCRETE)
+	end
+	for _ = 1, 3 do
+		kit.trim("block", vec(0.35, random:NextNumber(5, 9), 0.35), frame * at(random:NextNumber(-5, 5), 2.6, random:NextNumber(-5, 5)) * CFrame.Angles(random:NextNumber(-0.7, 0.7), 0, random:NextNumber(-0.7, 0.7)), rgb(102, 66, 48), Enum.Material.CorrodedMetal)
+	end
+end
+
+return Streets
