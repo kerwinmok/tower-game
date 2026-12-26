@@ -191,6 +191,124 @@ local function layOut(seed)
 		local angle = index / 5 * math.pi * 2 + near(-0.3, 0.3)
 		table.insert(plan.arenaTrees, spot(arena.X + math.cos(angle) * 57, 0, arena.Y + math.sin(angle) * 57))
 	end
+
+	-- How far a place is from the path.
+	local function toPath(x, z)
+		local nearest = math.huge
+		for index = 1, #points - 1 do
+			nearest = math.min(nearest, toSegment(x, z, points[index], points[index + 1]))
+		end
+		return nearest + noise(x / 11, z / 11, seed % 97) * 3
+	end
+
+	-- How far the rock reaches here: 0 is none, and 1 is the top of a ridge. And how open
+	-- the ground is: 0 on paths and in clearings.
+	local function rockAt(x, z)
+		local rock = 0
+		for _, ridge in ridges do
+			local along, off = if ridge.alongZ then z else x, (if ridge.alongZ then x else z) - ridge.line
+			if along > ridge.from - 12 and along < ridge.to + 12 then
+				local open = if ridge.pass then smooth((math.abs(along - ridge.pass) - PASS / 2 - 1) / 7) else 1
+				off += noise(along / 24, ridge.line, seed % 89) * 6 * open
+				rock = math.max(rock, smooth((17 - math.abs(off)) / 9) * open)
+			end
+		end
+		return rock
+	end
+	local function rimAt(x, z)
+		local edge = HALF - math.max(math.abs(x), math.abs(z)) + noise(x / 26, z / 26, seed % 83) * 7
+		-- Room for the two doorways, with the rock right behind them.
+		local aside = math.abs(x - (if z < 0 then startX else exitX)) - 11
+		return smooth((22 - edge) / 13) * smooth(math.max(aside, math.abs(z) - DOOR - 3) / 7)
+	end
+	local function openAt(x, z)
+		local open = smooth((toPath(x, z) - PATH) / 14)
+		for _, flat in flats do
+			if open <= 0 then
+				break
+			end
+			open = math.min(open, smooth((math.sqrt((flat[1] - x) ^ 2 + (flat[2] - z) ^ 2) - flat[3]) / 14))
+		end
+		return open
+	end
+	local function height(x, z)
+		local bumps = (noise(x / 58, z / 58, seed % 101) + 0.5) * 11 + noise(x / 19, z / 19, seed % 71) * 2.4
+		local ground = math.max(bumps, 0) * openAt(x, z)
+		local rough = noise(x / 15, z / 15, seed % 67) * 7
+		return math.max(ground, rockAt(x, z) * (RIDGE + rough), rimAt(x, z) * (RIM + rough))
+	end
+
+	function plan.ground(x, z)
+		return height(back(x, z))
+	end
+	function plan.look(x, z) -- how high, how rocky, how open, and how close to the path
+		x, z = back(x, z)
+		return height(x, z), math.max(rockAt(x, z), rimAt(x, z)), openAt(x, z), toPath(x, z)
+	end
+	-- The unseen walls along the ridges, so nobody climbs over into the next section.
+	plan.fences = {}
+	for _, ridge in ridges do
+		local pieces = if ridge.pass then { { ridge.from, ridge.pass - PASS / 2 - 4 }, { ridge.pass + PASS / 2 + 4, ridge.to } } else { { ridge.from, ridge.to } }
+		for _, piece in pieces do
+			local middle, long = (piece[1] + piece[2]) / 2, piece[2] - piece[1]
+			table.insert(plan.fences, { at = if ridge.alongZ then frame(ridge.line, middle, 0, 1) else frame(middle, ridge.line, 1, 0), long = long })
+		end
+	end
+	plan.random, plan.seed = random, seed
+	return plan
+end
+
+-- The ground ----------------------------------------------------------------------------
+
+local function writeGround(floor, plan, pause)
+	local terrain, origin = Workspace.Terrain, floor.origin
+	for material, color in COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
+	local fromX, fromZ = math.floor((origin.X - HALF - 4) / CELL) * CELL, math.floor((origin.Z - HALF - 4) / CELL) * CELL
+	local count = math.ceil((HALF * 2 + 12) / CELL)
+	local bottom = math.floor((origin.Y - DEEP) / CELL) * CELL
+	local layers = math.ceil((origin.Y + RIM + 12 - bottom) / CELL)
+	local AIR = Enum.Material.Air
+	for startX = 0, count - 1, CHUNK do
+		for startZ = 0, count - 1, CHUNK do
+			local wide, deep = math.min(CHUNK, count - startX), math.min(CHUNK, count - startZ)
+			local materials, occupancies = table.create(wide), table.create(wide)
+			for x = 1, wide do
+				local slabM, slabO = table.create(layers), table.create(layers)
+				for layer = 1, layers do
+					slabM[layer], slabO[layer] = table.create(deep, AIR), table.create(deep, 0)
+				end
+				for z = 1, deep do
+					local worldX, worldZ = fromX + (startX + x - 0.5) * CELL, fromZ + (startZ + z - 0.5) * CELL
+					local high, rock, open, away = plan.look(worldX - origin.X, worldZ - origin.Z)
+					local patch = noise(worldX / 24, worldZ / 24, 7.7)
+					local material = if rock > 0.3
+						then (if patch > 0.1 then Enum.Material.Rock else Enum.Material.Slate)
+						elseif away < PATH then (if patch > 0.2 then Enum.Material.Ground else Enum.Material.Mud)
+						elseif patch > 0.3 then Enum.Material.Ground
+						elseif open < 0.4 and patch < -0.1 then Enum.Material.Grass
+						else Enum.Material.LeafyGrass
+					local top = origin.Y + high - bottom
+					for layer = 1, layers do
+						local full = math.clamp(top / CELL - (layer - 1), 0, 1)
+						if full <= 0 then
+							break
+						end
+						slabM[layer][z], slabO[layer][z] = material, full
+					end
+				end
+				materials[x], occupancies[x] = slabM, slabO
+			end
+			local corner = vec(fromX + startX * CELL, bottom, fromZ + startZ * CELL)
+			terrain:WriteVoxels(Region3.new(corner, corner + vec(wide, layers, deep) * CELL), CELL, materials, occupancies)
+			pause()
+		end
+	end
+	return function() -- takes it all away again
+		local size = vec(count, layers, count) * CELL
+		terrain:FillBlock(at(vec(fromX, bottom, fromZ) + size / 2), size, AIR)
+	end
 end
 
 return Forest
