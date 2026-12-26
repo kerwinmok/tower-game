@@ -182,7 +182,7 @@ function Keybinds.start(buttons)
 		end
 		Keybinds.actions[info.key] = action
 	end
-	for name, key in { LevelDown = Enum.KeyCode.LeftBracket, LevelUp = Enum.KeyCode.RightBracket } do
+	for name, key in { LevelDown = Enum.KeyCode.LeftBracket, LevelUp = Enum.KeyCode.RightBracket, NextElement = Enum.KeyCode.X } do
 		local action = create("InputAction", { Name = name }, context)
 		create("InputBinding", { KeyCode = key }, action)
 		Keybinds.actions[name] = action

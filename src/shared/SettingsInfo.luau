@@ -47,10 +47,10 @@ SettingsInfo.keys = {
 	{ key = "NextDash", title = "Change dash", defaults = { "Z", "DPadLeft" } },
 	{ key = "Run", title = "Blitz Run", defaults = { "LeftShift", "ButtonL2" } },
 	{ key = "Element", title = "Element move", defaults = { "C", "ButtonL3" } },
-	{ key = "NextElement", title = "Change element", defaults = { "X", "Unknown" } }, -- no gamepad button is left for this one, the rings or the view
 	{ key = "Skill1", title = "Skill 1", defaults = { "E", "ButtonB" } },
 	{ key = "Skill2", title = "Skill 2", defaults = { "R", "ButtonY" } },
 	{ key = "Ultimate", title = "Ultimate", defaults = { "T", "ButtonR3" } },
+	{ key = "PvP", title = "Fight players on or off", defaults = { "P", "Unknown" } }, -- no gamepad button is left for this one, the rings or the view
 	{ key = "View", title = "Change view", defaults = { "V", "Unknown" } },
 	{ key = "Menu", title = "Menu", defaults = { "M", "DPadDown" } },
 }

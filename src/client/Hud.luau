@@ -35,6 +35,7 @@ local AbilityBar = require(script.Parent.hud.AbilityBar)
 local Messages = require(script.Parent.hud.Messages)
 local Prompt = require(script.Parent.hud.Prompt)
 local Sector = require(script.Parent.hud.Sector)
+local Duel = require(script.Parent.hud.Duel)
 local Squad = require(script.Parent.hud.Squad)
 local Vitals = require(script.Parent.hud.Vitals)
 
@@ -84,6 +85,7 @@ local function arrange()
 	Vitals.frame.Position = if isTouch then UDim2.fromOffset(24, top) else UDim2.new(0, 24, 1, -22)
 	Squad.frame.Parent = if isTouch then gui else column
 	Squad.frame.Position = UDim2.fromOffset(24, top + 104)
+	Duel.frame.Parent = if isTouch then Squad.frame else column
 	Sector.arrange(isTouch, 16)
 	AbilityBar.arrange(scale)
 end
@@ -101,6 +103,7 @@ function Hud.build()
 	Ui.list(column, 6)
 	Sector.build(gui, column)
 	Squad.build(column)
+	Duel.build(column, Hud.buttons)
 	Vitals.build(gui)
 	AbilityBar.build(gui, Hud.buttons)
 	combo = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 230, 0.5, -20), Size = UDim2.fromOffset(200, 32), Font = Ui.HEAD, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.6 }, gui)
@@ -260,6 +263,7 @@ function Hud.start()
 		while true do
 			Sector.update()
 			Squad.update()
+			Duel.update()
 			task.wait(SLOWLY)
 		end
 	end)

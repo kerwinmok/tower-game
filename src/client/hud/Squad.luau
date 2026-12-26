@@ -10,6 +10,7 @@ local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Icons = require(Client.Icons)
 local Settings = require(Client.Settings)
 local Ui = require(Client.Ui)
+local Duel = require(script.Parent.Duel)
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local WIDTH, MOST = 236, 6
@@ -53,7 +54,7 @@ local function show(row, player)
 	local isDown = share <= 0
 	set(row.strip, "BackgroundColor3", color)
 	set(row.name, "Text", player.DisplayName)
-	set(row.name, "TextColor3", if isDown then Ui.SOFT else Ui.WHITE)
+	set(row.name, "TextColor3", if isDown then Ui.SOFT elseif Duel.isRival(player) then Ui.RED else Ui.WHITE)
 	local area = player:GetAttribute("Area") or 0
 	set(row.about, "Text", if isDown then "DOWN" elseif area == (me:GetAttribute("Area") or 0) then "LV " .. (player:GetAttribute("Level") or 1) elseif area == 0 then "CITY" else "FLOOR " .. area)
 	set(row.about, "TextColor3", if isDown then Ui.RED else Ui.SOFT)
