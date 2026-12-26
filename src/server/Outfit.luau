@@ -23,10 +23,10 @@ end
 
 local function putOn(folder, body, item, elementName)
 	for _, piece in GearModel.list(item) do
-		local part = Limbs.mount(body, piece.limb) and GearModel.make(piece, item, elementName)
+		local limb, onLimb = Limbs.find(body, piece.limb, item.slot)
+		local part = limb and GearModel.make(piece, item, elementName)
 		if part then
-			local limb, offset = Limbs.fit(part, body, piece, item.slot)
-			fix(part, limb, offset, MOVING[piece.kind])
+			fix(part, limb, onLimb * CFrame.new(piece.at), MOVING[piece.kind])
 			part.Parent = folder
 		end
 	end
@@ -68,7 +68,7 @@ end
 -- Puts whatever the player wears on this body.
 function Outfit.dress(player, body)
 	local data = Profile.get(player)
-	if not data or not body or not Limbs.mount(body, "Torso") then
+	if not data or not body or not Limbs.find(body, "Torso") then
 		return
 	end
 	local items = {}

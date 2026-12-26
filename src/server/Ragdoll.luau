@@ -1,6 +1,5 @@
 --[[
-	Makes a body go limp and stand up again. Those of players come with loose joints next to
-	the stiff ones, so there it is enough to let go of the stiff ones. Enemies get theirs here.
+	Makes an R6 body go limp and stand up again.
 
 	Bodies are reused after a knock-out. Giving a player a new one makes their
 	game freeze for up to a third of a second, and new enemies have to be sent to
@@ -41,13 +40,7 @@ end
 
 function Ragdoll.set(model, limp)
 	for _, item in model:GetDescendants() do
-		if item:IsA("AnimationConstraint") and item.Name ~= "Root" then
-			item.Enabled = not limp
-			local part = item.Attachment1 and item.Attachment1.Parent
-			if part and part.Name ~= "Head" then
-				part.CanCollide = limp
-			end
-		elseif item:IsA("Motor6D") and item.Name ~= "RootJoint" and item.Name ~= Ragdoll.GEAR_JOINT then
+		if item:IsA("Motor6D") and item.Name ~= "RootJoint" and item.Name ~= Ragdoll.GEAR_JOINT then
 			item.Enabled = not limp
 			if item.Part1 and item.Part1.Name ~= "Head" then
 				item.Part1.CanCollide = limp
