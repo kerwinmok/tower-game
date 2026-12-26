@@ -482,4 +482,52 @@ kinds.Hoops = {
 	end,
 }
 
+-- Keeping them up to date --------------------------------------------------------------------
+
+local function remove(part)
+	local item = items[part]
+	items[part] = nil
+	if item and item.folder then
+		item.folder:Destroy()
+	end
+end
+
+local function add(part)
+	if part:IsDescendantOf(Workspace) and not items[part] then
+		items[part] = { area = Floors.areaAt(part.Position), kind = kinds[part.Name], name = part.Name }
+	end
+end
+
+local function show(item, part)
+	local floor = Floors.list[item.area]
+	item.glow = if floor then floor.glow else Ui.BLUE
+	item.folder = create("Folder", { Name = part.Name }, folder)
+	item.holder = create("Part", { Name = "Holder", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one, CFrame = part.CFrame }, item.folder)
+	if item.kind.make then
+		item.kind.make(item, part)
+	end
+end
+
+local function step(dt)
+	local area, now, eye = player:GetAttribute("Area") or 0, clock(), Workspace.CurrentCamera.CFrame.Position
+	for part, item in items do
+		if not item.kind then
+			continue
+		elseif item.area ~= area then
+			if item.folder then -- it is on a floor the player has left
+				item.folder:Destroy()
+				items[part] = { area = item.area, kind = item.kind, name = item.name }
+			end
+			continue
+		end
+		if not item.folder then
+			show(item, part)
+		end
+		item.away = (part.Position - eye).Magnitude
+		if item.away < SEEN or item.name == "Vent" or item.name == "Lava" then
+			item.kind.step(item, part, now, dt)
+		end
+	end
+end
+
 return GadgetFx
