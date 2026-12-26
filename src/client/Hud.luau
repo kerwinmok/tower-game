@@ -223,7 +223,7 @@ local function onBlocked(reason, name)
 	local text = BLOCKED[reason]
 	if reason == "locked" then
 		local item = Catalog.list[if Skills[name] then Skills[name].unlock else name]
-		text = "Buy " .. item.name .. " in the armory first"
+		text = if item.found then item.name .. ": " .. item.found else "Buy " .. item.name .. " in the armory first"
 	elseif reason == "energy" then
 		Vitals.shortOfEnergy()
 	end

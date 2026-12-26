@@ -26,7 +26,7 @@ end
 
 local function isInUse(id)
 	local element = Catalog.list[id].element
-	return Data.dash == choiceOf(id) and (not element or Data.element == element)
+	return Dashes.idOf(Data.dash, Data.element, Data.owned) == id and (not element or Data.element == element)
 end
 
 function UpgradeRow.build(id, index, parent)
@@ -67,7 +67,8 @@ function UpgradeRow.missing(id)
 	end
 	local item, step = Catalog.list[id], Catalog.nextStep(Data.owned, id)
 	local problem = Catalog.problem(Data.owned, id, Data.mastery(item.track), Data.shards())
-	return if problem == "after" then "Needs " .. Catalog.list[item.after].name
+	return if problem == "found" then item.found
+		elseif problem == "after" then "Needs " .. Catalog.list[item.after].name
 		elseif problem == "mastery" then string.format("Needs mastery %d", step.mastery)
 		else Ui.number(step.price) .. " Shards"
 end
@@ -107,10 +108,11 @@ function UpgradeRow.refresh(shown)
 	local canBuy = problem == nil
 	shown.price.Visible = problem == nil or problem == "shards"
 	shown.buy.Text = if problem == "max" then "Complete"
+		elseif problem == "found" then item.found
 		elseif problem == "after" then "Needs " .. Catalog.list[item.after].name
 		elseif problem == "mastery" then "Needs mastery " .. step.mastery
 		else "    " .. Ui.number(step.price)
-	shown.buy.TextSize = if problem == "after" or problem == "mastery" then 15 else 18
+	shown.buy.TextSize = if problem == "found" then 12 elseif problem == "after" or problem == "mastery" then 15 else 18
 	shown.buy.BackgroundColor3 = if canBuy then (if step.evolves then Color3.fromRGB(122, 94, 36) else Ui.BUY) else Ui.RAISED
 	shown.buy.TextTransparency = if canBuy then 0 else 0.45
 	shown.buy.AutoButtonColor = canBuy

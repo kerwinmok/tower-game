@@ -18,7 +18,8 @@ Catalog.EVOLVED = RANKS + 1
 Catalog.LEAST_ULTIMATE = 45 -- seconds; nothing may bring an ultimate below this
 
 --[[
-	base is what ranks are priced from, for things everyone starts with. steps
+	base is what ranks are priced from, for things everyone starts with. found says where
+	something comes from that cannot be bought; only its ranks can. steps
 	replaces the usual ranks with a list of { price, mastery, about }.
 ]]
 Catalog.list = {
@@ -54,7 +55,7 @@ Catalog.list = {
 
 	-- Elements. The first of each comes with its move; the dash is bought.
 	Light = {
-		track = "Element", element = "Light", name = "Light", price = 2500, mastery = 3, about = "Quick hits that land one after another.",
+		track = "Element", element = "Light", name = "Light", found = "Roll to get it", price = 2500, mastery = 3, about = "Quick hits that land one after another.",
 		ranks = "+4% damage with Light", evolved = { "Radiance", "Critical hits come more often and deal 35% more" },
 	},
 	LightMove = {
@@ -66,7 +67,7 @@ Catalog.list = {
 		ranks = "-5% energy, -4% cooldown", evolved = { "Twin Flash", "Two dashes before the cooldown" },
 	},
 	Fire = {
-		track = "Element", element = "Fire", name = "Fire", price = 2500, mastery = 3, about = "Longer reach, and everything you hit burns.",
+		track = "Element", element = "Fire", name = "Fire", found = "Roll to get it", price = 2500, mastery = 3, about = "Longer reach, and everything you hit burns.",
 		ranks = "+4% damage with Fire", evolved = { "Inferno", "Burning hurts half as much again" },
 	},
 	FireMove = {
@@ -78,7 +79,7 @@ Catalog.list = {
 		ranks = "-5% energy, -4% cooldown", evolved = { "Phoenix Dash", "Ends in an explosion" },
 	},
 	Rock = {
-		track = "Element", element = "Rock", name = "Rock", price = 2500, mastery = 3, about = "Slow, crushing hits that shatter shields, armor and walls.",
+		track = "Element", element = "Rock", name = "Rock", found = "Roll to get it", price = 2500, mastery = 3, about = "Slow, crushing hits that shatter shields, armor and walls.",
 		ranks = "+4% damage with Rock", evolved = { "Bedrock", "+25 more defense" },
 	},
 	RockMove = {
@@ -126,7 +127,7 @@ Catalog.list = {
 
 	-- Rings: the legendary weapon, with a set of moves of its own
 	Rings = {
-		track = "Rings", legendary = true, name = "Six Vows", price = 12000, mastery = 1, after = "Slam",
+		track = "Rings", legendary = true, name = "Six Vows", found = "Kept by the Ringwarden", price = 12000, mastery = 1,
 		about = "Legendary. Six iron rings that go straight through walls. Slow to throw, and nothing hits harder. Jump again in mid-air to kick off them.",
 		ranks = "+6% ring damage", evolved = { "Unbroken Vows", "Heavy ring hits knock over even the tallest buildings in the city" },
 	},
@@ -214,6 +215,8 @@ function Catalog.problem(owned, id, masteryLevel, shards)
 	local after = Catalog.list[id].after
 	if not step then
 		return "max"
+	elseif step.rank == 1 and Catalog.list[id].found then
+		return "found"
 	elseif after and Catalog.rank(owned, after) == 0 then
 		return "after"
 	elseif masteryLevel < step.mastery then
