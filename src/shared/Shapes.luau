@@ -6,6 +6,8 @@
 		taper   the same, but narrower at the bottom
 		spike   a splinter of rock standing along Y, that comes to a point away from the middle
 		stone   a rough boulder with flat faces all around
+		cone    a pyramid along Y with its edges cut off, as for a fir tree
+		slant   the lower half of an octo that was cut through at an angle
 ]]
 
 local GeometryService = game:GetService("GeometryService")
@@ -24,9 +26,14 @@ local STONE = {
 	{ turn = vec(14, -33, 61), size = vec(0.94, 1.03, 0.98) },
 	{ turn = vec(63, 71, -18), size = vec(1.02, 0.95, 1) },
 }
+local CONE = math.atan2(0.47, 1) -- how far the sides of a cone lean in
+local CUT = math.rad(26) -- the angle a slant is cut at
 local AWAY = CFrame.new(0, -400, 0)
 
-local Shapes = {}
+local Shapes = {
+	CUT = CUT,
+	SLANT = 0.5 + math.tan(CUT) / 2, -- how high a slant is, for one that is 1 stud wide
+}
 
 local made = {}
 local isMaking = false
@@ -74,6 +81,15 @@ local function make()
 		local turn = CFrame.Angles(math.rad(info.turn.X), math.rad(info.turn.Y), math.rad(info.turn.Z))
 		stone = GeometryService:IntersectAsync(stone, { block(info.size * BASE, turn) }, OPTIONS)[1]
 	end
+	local sides = {}
+	for side = 0, 3 do
+		sides[side + 1] = block(vec(BASE * 3, BASE * 5, BASE), CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, -BASE / 2, BASE / 2) * CFrame.Angles(-CONE, 0, 0) * CFrame.new(0, 0, BASE / 2))
+	end
+	local cone = GeometryService:SubtractAsync(octo, sides, OPTIONS)[1]
+	-- Slopes down along its LookVector.
+	local slant = GeometryService:SubtractAsync(octo, { block(Vector3.one * BASE * 4, CFrame.Angles(-CUT, 0, 0) * CFrame.new(0, BASE * 2, 0)) }, OPTIONS)[1]
+	finish("cone", cone)
+	finish("slant", slant)
 	finish("stone", stone)
 	finish("octo", octo)
 	finish("taper", taper)
