@@ -18,8 +18,10 @@ local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Slicer = require(script.Parent.Slicer)
 local Structure = require(script.Parent.Structure)
+local Grove = require(script.Parent.Grove)
 
 local FLAT = Vector3.new(1, 0, 1)
+local MOST_TREES = 24 -- that one of them brings down
 
 local Ultimates = {}
 
@@ -90,6 +92,7 @@ function Ultimates.ThousandCuts(player, origin, direction)
 	for _, burst in bursts do
 		Safe.call("Burst", burst)
 	end
+	Grove.flatten(player, centre, tuning.Radius, MOST_TREES)
 	if not isStillHere(player, area) then
 		return
 	end
@@ -120,6 +123,7 @@ function Ultimates.WorldEnder(player, origin, direction)
 	end
 
 	local started = os.clock()
+	Grove.cut(player, origin, ahead, tuning.Range * 0.7, tuning.HalfAngle, math.huge, MOST_TREES * 2)
 	local targets = byDistance(origin, function(_, offset)
 		return inPath(offset)
 	end)
