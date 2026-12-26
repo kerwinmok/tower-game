@@ -296,4 +296,45 @@ function kinds.Lava(device)
 	end)
 end
 
+-- Setting them up -----------------------------------------------------------------------
+
+--[[
+	Puts a device on a floor. place is measured like everything in the kit, and attributes
+	are what its screen side and its step need to know. Returns the device.
+]]
+function Devices.add(floor, kit, kind, place, attributes)
+	local part = Instance.new("Part")
+	part.Name, part.Size, part.CFrame, part.Transparency = kind, Vector3.one, at(kit.origin) * place, 1
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	for name, value in attributes or {} do
+		part:SetAttribute(name, value)
+	end
+	CollectionService:AddTag(part, Gadgets.TAG)
+	part.Parent = floor.folder
+	local device = { kind = kind, part = part, frame = part.CFrame, floor = floor }
+	table.insert(floor.devices, device)
+	return device
+end
+
+-- What says on screen how long something still needs, and the prompt that starts it.
+local function onPrompt(part, action, object, waits, act)
+	local prompt
+	prompt = Fixtures.prompt(part, action, object, function(player)
+		if not prompt.Enabled or not Characters.rootOf(player) then
+			return
+		end
+		prompt.Enabled = false
+		part:SetAttribute("ReadyAt", clock() + waits)
+		task.delay(waits, function()
+			prompt.Enabled = true
+		end)
+		act(player)
+	end)
+	return prompt
+end
+
+--[[
+	A desk with a lever that switches devices on. They all have to be of the same kind.
+]]
+
 return Devices
