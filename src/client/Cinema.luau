@@ -61,6 +61,8 @@ local isQuiet = false
 local wasPlaying = false
 local listeners = {}
 local walls = RaycastParams.new()
+local rubble = OverlapParams.new()
+local cleared = {} -- [piece of rubble] = how see-through it was
 local bars, hint = {}, nil
 
 local EASES = {
@@ -208,6 +210,7 @@ local function film(shot, now)
 	if show.shot ~= shot then
 		show.shot = shot
 		show.turn = if shot.seesThrough then 0 else bestTurn(shot)
+		clearRubble()
 	end
 	local at, subject, aim = place(shot, progress)
 	at = turned(at, subject, show.turn)
@@ -221,6 +224,9 @@ local function film(shot, now)
 	end
 	if not show.quiet then
 		Bodies.clearView(at, subject)
+		if not shot.seesThrough then
+			clearRubble(at, subject)
+		end
 	end
 	local roll = if calm then 0 else mix(shot.roll, progress, 0)
 	local cframe = CFrame.lookAt(at, aim) * CFrame.Angles(0, 0, math.rad(roll))
@@ -249,6 +255,7 @@ local function tell()
 		wasPlaying = isPlaying
 		if not isPlaying then
 			Bodies.clearView()
+			clearRubble()
 		end
 		for _, fn in listeners do
 			task.spawn(fn, isPlaying)
@@ -354,6 +361,8 @@ function Cinema.start()
 	walls.FilterType = Enum.RaycastFilterType.Include
 	walls.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain }
 	walls.RespectCanCollide = true
+	rubble.FilterType = Enum.RaycastFilterType.Include
+	rubble.FilterDescendantsInstances = { Workspace:WaitForChild("Debris") }
 	local gui = create("ScreenGui", { Name = "Cinema", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 8 }, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	for edge = 0, 1 do
 		bars[edge + 1] = create("Frame", {
