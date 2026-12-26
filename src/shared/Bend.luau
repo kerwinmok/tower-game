@@ -103,4 +103,69 @@ function Bend.new(model)
 	return self
 end
 
+-- Puts the parts of one limb between three points.
+function Bend:lay(info, start, middle, finish, right, tipTurn)
+	local by, frames = self.by, self.frames
+	local upper, lower = bone(start, middle, right), bone(middle, finish, right)
+	-- The upper bone's joint is at its inner edge; its middle line is what was worked out.
+	frames[info.upper] = upper + start - upper:VectorToWorldSpace(vec(0, by[info.upper].c1.Position.Y, 0))
+	frames[info.lower] = lower + middle - lower:VectorToWorldSpace(by[info.lower].c1.Position)
+	local tip = tipTurn(lower)
+	frames[info.tip] = tip + finish - tip:VectorToWorldSpace(by[info.tip].c1.Position)
+end
+
+--[[
+	Where every part is, seen from the root. torso and limbs are as R6Animator works them out:
+	how the chest and each limb are moved from where they rest. bends says how far each arm
+	folds by itself, as a share of its length. Returns { [part name] = frame }.
+]]
+function Bend:solve(torso, limbs, bends)
+	local by, frames, scale = self.by, self.frames, self.scale
+	local waist = torso * (self.chest + self.waist)
+	local hips = CFrame.identity:Lerp(torso.Rotation, HIPS)
+	local lower = hips + waist - hips:VectorToWorldSpace(by.UpperTorso.c0.Position)
+	frames.LowerTorso = lower
+	frames.UpperTorso = torso * CFrame.new(self.chest)
+	frames.Head = frames.UpperTorso * by.Head.c0 * limbs.head * by.Head.c1:Inverse()
+
+	for _, info in ARMS do
+		local frame = limbs[info.limb]
+		local pivot, middle = CFrame.new(vec(info.side, 0.5, 0) * scale), CFrame.new(vec(info.side * 0.5, -0.5, 0) * scale)
+		local limb = torso * pivot * frame * middle
+		local start = (torso * pivot * frame.Rotation * middle) * vec(0, self.shoulder, 0)
+		local hand = limb * vec(0, self.shoulder - self.arm[1] - self.arm[2], 0)
+		hand = between(hand, start, bends[info.limb] or 0)
+		local a, b, c = fold(start, hand, self.arm[1], self.arm[2], -limb.LookVector)
+		self:lay(info, a, b, c, limb.RightVector, function(lowerArm)
+			return lowerArm:Lerp(limb.Rotation, WRIST)
+		end)
+	end
+
+	for _, info in LEGS do
+		local limb = torso * CFrame.new(vec(info.side, -1, 0) * scale) * limbs[info.limb] * CFrame.new(vec(-info.side * 0.5, -1, 0) * scale)
+		local look = limb.LookVector * vec(1, 0, 1)
+		local level = if look.Magnitude > 0.2 then CFrame.lookAlong(Vector3.zero, look) else limb.Rotation
+		local foot = limb.Rotation:Lerp(level, FLAT_FOOT)
+		local sole = limb * vec(0, -scale, 0) + vec(0, self.lift, 0)
+		local start = lower * vec(by[info.upper].c0.Position.X, by[info.upper].c0.Position.Y, 0)
+		local a, b, c = fold(start, sole + foot.UpVector * self.ankle, self.leg[1], self.leg[2], limb.LookVector)
+		self:lay(info, a, b, c, limb.RightVector, function()
+			return foot
+		end)
+	end
+	return frames
+end
+
+-- Moves the body itself.
+function Bend:apply(torso, limbs, bends)
+	local frames = self:solve(torso, limbs, bends)
+	for _, entry in self.joints do
+		local to = frames[entry.to]
+		local from = if entry.from == "HumanoidRootPart" then CFrame.identity else frames[entry.from]
+		if to and from then
+			entry.joint.Transform = entry.before * from:ToObjectSpace(to) * entry.c1
+		end
+	end
+end
+
 return Bend
