@@ -129,5 +129,99 @@ end
 	A blade going through the trees ahead: every one within reach and angle takes this many
 	plain punches, up to most of them, nearest first. Returns how many came down.
 ]]
+function Grove.cut(player, origin, direction, reach, angle, damage, most)
+	local found = {}
+	local ahead = direction * FLAT
+	if not folder or ahead.Magnitude < 0.05 then
+		return 0
+	end
+	ahead = ahead.Unit
+	each(origin, reach, function(tree, offset)
+		local height = origin.Y - tree.foot.Y
+		if not tree.isDown and math.abs(height) < 22 and (offset.Magnitude < 4 or offset.Unit:Dot(ahead) > math.cos(math.rad(angle))) then
+			table.insert(found, { tree = tree, away = offset.Magnitude, offset = offset })
+		end
+	end)
+	table.sort(found, function(a, b)
+		return a.away < b.away
+	end)
+	local count = 0
+	for index = 1, math.min(#found, most) do
+		local tree, offset = found[index].tree, found[index].offset
+		tree.wear += damage
+		if tree.wear >= tree.trunk:GetAttribute("HitPoints") then
+			count += 1
+			-- They fall outwards, so that a wide cut opens like a door.
+			local way = ahead + (if offset.Magnitude > 1 then offset.Unit else ahead) * 0.8
+			local height = math.max(origin.Y - 0.6, tree.foot.Y + LOW)
+			task.delay(found[index].away / 260, Safe.call, "Cut tree", Grove.fell, tree, player, way, height)
+		else
+			Broadcast.at(tree.foot.Position, "chop", tree.trunk, origin, tree.wear / tree.trunk:GetAttribute("HitPoints"))
+		end
+	end
+	return count
+end
+
+-- Everything around a point falls away from it.
+function Grove.flatten(player, centre, reach, most)
+	if not folder then
+		return
+	end
+	local count = 0
+	each(centre, reach, function(tree, offset)
+		if not tree.isDown and count < most and math.abs(centre.Y - tree.foot.Y) < 30 then
+			count += 1
+			task.delay(offset.Magnitude / 200, Safe.call, "Blown tree", Grove.fell, tree, player, offset, tree.foot.Y + 2.4)
+		end
+	end)
+end
+
+local function isAlone(tree)
+	for _, player in Players:GetPlayers() do
+		local root = Characters.rootOf(player)
+		if root and (root.Position - tree.foot.Position).Magnitude < BACK_AWAY then
+			return false
+		end
+	end
+	return true
+end
+
+-- Plants a list of trees: { kind, scale, leaves, level, foot }. Everything about them goes
+-- away again with the folder they stand in.
+function Grove.plant(parent, trees, pause)
+	local mine = Instance.new("Folder")
+	mine.Name = "Trees"
+	mine.Parent = parent
+	folder = mine
+	table.clear(cells)
+	table.clear(fallen)
+	mine.Destroying:Once(function()
+		if folder == mine then
+			folder = nil
+			table.clear(cells)
+			table.clear(fallen)
+		end
+	end)
+	for index, tree in trees do
+		stand(tree)
+		local key = keyOf(tree.foot.X, tree.foot.Z)
+		cells[key] = cells[key] or {}
+		table.insert(cells[key], tree)
+		if index % 40 == 0 then
+			pause()
+		end
+	end
+end
+
+Safe.loop("Trees", 3, function()
+	for index = #fallen, 1, -1 do
+		local tree = fallen[index]
+		if folder and os.clock() - tree.fellAt > BACK_AFTER and isAlone(tree) then
+			table.remove(fallen, index)
+			tree.model:Destroy()
+			stand(tree)
+		end
+	end
+end)
 
 return Grove
