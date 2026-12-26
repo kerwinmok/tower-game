@@ -179,6 +179,18 @@ local SOUNDS = {
 	glass = { { ids = { 9120369181 }, volume = 0.5, speed = 1.6 } },
 	burst = { { ids = { 9117406165 }, volume = 0.6, speed = 1.1 }, { ids = { 9125402735 }, volume = 0.6, speed = 1.3 } },
 
+	-- The machines on the floors of the Spire
+	press = { { ids = { 9125402735 }, volume = 1, speed = 0.7 }, { ids = { 9113449377 }, volume = 0.7, speed = 0.5 }, { ids = { 9114361856 }, volume = 0.5, speed = 1 } },
+	gate = { { ids = { 9125648149 }, volume = 0.6, speed = 0.5 }, { ids = { 9113449377 }, volume = 0.6, speed = 0.45, after = 0.1 }, { ids = { 9125402735 }, volume = 0.8, speed = 0.6, after = 2.1 } },
+	engineStart = { { ids = { 9119747269 }, volume = 0.9, speed = 0.45 }, { ids = { 9125648149 }, volume = 0.6, speed = 0.55 } },
+	engineFire = { { ids = { 9117983605 }, volume = 1.2, speed = 0.55 }, { ids = { 9120709477 }, volume = 1, speed = 0.6 }, { ids = { 9114361856 }, volume = 0.9, speed = 0.8 }, { ids = { 9114463219 }, volume = 0.9, speed = 0.6, after = 0.2 } },
+	vent = { { ids = { 9120709477 }, volume = 1.1, speed = 0.45 }, { ids = { 9126046512 }, volume = 0.8, speed = 0.5, after = 0.5 } },
+	pour = { { ids = { 9119747269 }, volume = 0.6, speed = 0.5 }, { ids = { 9117987278 }, volume = 1, speed = 0.6, after = 0.9 }, { ids = { 9114463219 }, volume = 0.8, speed = 0.7, after = 1.1 } },
+	pulseWarn = { { ids = { 9119747269 }, volume = 0.9, speed = 0.6 }, { ids = { 9117406165 }, volume = 0.6, speed = 0.7, after = 0.3 } },
+	pulse = { { ids = { 9114464178 }, volume = 0.9, speed = 0.6 }, { ids = { 9125402735 }, volume = 1, speed = 0.6 }, { ids = { 9120709477 }, volume = 0.8, speed = 0.7 } },
+	zap = { { ids = { 9114464178 }, volume = 0.9, speed = 1.5 }, { ids = { 9116279339 }, volume = 0.6, speed = 2 }, { ids = { 9125402735 }, volume = 0.6, speed = 1.6 } },
+	lift = { { ids = { 9125648149 }, volume = 0.45, speed = 1 }, { ids = { 9119747269 }, volume = 0.4, speed = 1.1 } },
+
 	-- Menus
 	bought = { { ids = { 9117406326 }, volume = 0.5, speed = 1.5 }, { ids = { 9113449377 }, volume = 0.35, speed = 1.9 } },
 	button = { { ids = { 9113449585, 9113449377 }, volume = 0.13, speed = 2.6 } },
