@@ -274,4 +274,71 @@ local function engine(kit)
 	end
 end
 
+local function buildEngineShop(floor, kit)
+	engine(kit)
+	local jet = Devices.add(floor, kit, "Jet", CFrame.lookAlong(vec(162, 10, -66), vec(0, 0, 1)))
+	Devices.console(floor, kit, { jet }, at(122, 0, -84), "Fire the test engine", "Engine")
+	kit.catwalk(vec(205, 18, -84), vec(205, 18, 90), 11)
+	Devices.pad(floor, kit, vec(182, 0, 78), vec(204, 18.4, 66), 27)
+	for _, z in { -40, 14, 72 } do
+		kit.perch(3, 205, 18, z)
+	end
+	-- Engines that wait for their turn, hanging from the roof.
+	for index, z in { 92, 128, 164 } do
+		local hook = at(152, 34 + index * 2, z)
+		kit.trim("rod", vec(20, 13, 13), hook, rgb(150, 158, 166))
+		kit.trim("rod", vec(6, 14.4, 14.4), hook * at(-5, 0, 0), if index == 2 then rgb(150, 92, 58) else kit.dark)
+		kit.trim("rod", vec(1, 10, 10), hook * at(10, 0, 0), rgb(30, 34, 40))
+		for side = -1, 1, 2 do
+			kit.trim("block", vec(0.5, HIGH - 40, 0.5), hook * at(side * 7, (HIGH - 28) / 2, 0), kit.darker, METAL)
+		end
+	end
+	for _, spot in { { 118, 38 }, { 122, 42 }, { 184, 44 }, { 146, 142 }, { 116, 114 }, { 176, 194 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+	local vent = Devices.add(floor, kit, "Vent", CFrame.lookAlong(vec(158, 26, 90), vec(0, 0, 1)), { Size = vec(112, 60, 256) })
+	Devices.console(floor, kit, { vent }, at(110, 0, 182) * turn(0, 90), "Open the bay to the wind", "Bay controls")
+end
+
+local function buildLaunchPad(floor, kit)
+	for _, radius in { 22, 48, 66 } do
+		kit.ring(12, 132, radius, if radius == 48 then HAZARD else nil)
+	end
+	kit.drum(12, 0.06, 132, 40, 0.1, rgb(46, 48, 52), CONCRETE)
+	for side = -1, 1, 2 do
+		for _, z in { 74, 192 } do -- the towers that hold a ship, with lamps on top
+			local x = 12 + side * 66
+			kit.pillar(x, z, 7, 34)
+			kit.trim("block", vec(16, 3, 4), at(x - side * 9, 30, z), kit.darker, METAL)
+			kit.light(vec(x - side * 14, 27, z), 60, 1.5, rgb(255, 236, 206))
+			Devices.drum(floor, kit, x - side * 12, z)
+		end
+	end
+	Devices.pad(floor, kit, vec(-54, 0, 132), vec(12, 0.4, 132), 42)
+	Devices.pad(floor, kit, vec(12, 0, 204), vec(12, 0.4, 84), 42)
+end
+
+function Hangar.build(floor, kit, pause, when)
+	buildShell(kit)
+	pause()
+	buildMouth(kit)
+	Devices.add(floor, kit, "Edge", CFrame.lookAlong(vec(0, 0, LIP + 2), vec(0, 0, 1)))
+	buildDividers(kit, when)
+	pause()
+	buildLandingBay(floor, kit)
+	pause()
+	buildCargoHold(floor, kit)
+	pause()
+	buildEngineShop(floor, kit)
+	pause()
+	buildLaunchPad(floor, kit)
+	for _, spot in { { -146, -50 }, { -146, 40 }, { -30, -40 }, { 56, -40 }, { 158, -40 }, { 158, 60 } } do -- the sun does not get this far
+		kit.lamp(vec(spot[1], 50, spot[2]), 60, 2.6, WHITE)
+	end
+	Hangar.shutter.Parent = nil -- the doors in the front of the Spire open
+	floor.onGone = function()
+		Hangar.shutter.Parent = Hangar.front
+	end
+end
+
 return Hangar
