@@ -13,6 +13,7 @@ local Frames = require(script.Parent.Frames)
 local Glow = require(script.Parent.Glow)
 local Pool = require(script.Parent.Pool)
 local Quality = require(script.Parent.Quality)
+local Sight = require(script.Parent.Sight)
 local create = require(script.Parent.Create)
 
 local rgb = Color3.fromRGB
@@ -185,7 +186,7 @@ local function feed(burner, dt)
 			burner.velocity = burner.velocity:Lerp((position - burner.last) / dt, math.min(dt * 14, 1))
 		end
 		burner.last = position
-		if part.LocalTransparencyModifier > 0.9 then
+		if part.LocalTransparencyModifier > 0.9 or not Sight.sees(part.Position, part.Size.Magnitude + burner.long[2] * 2) then
 			return
 		end
 	end
@@ -225,6 +226,9 @@ local function finish(index)
 end
 
 local function draw(tongue, now)
+	if not Sight.sees(tongue.spot and tongue.burner.part.Position or tongue.position, tongue.long * 2 + 4) then
+		return
+	end
 	local life = (now - tongue.began) / tongue.seconds
 	local burner = tongue.burner
 	local position, trailing = tongue.position + tongue.drift * (now - tongue.began), Vector3.zero

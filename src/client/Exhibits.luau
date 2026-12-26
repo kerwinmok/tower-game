@@ -16,6 +16,7 @@ local BowRig = require(script.Parent.BowRig)
 local Data = require(script.Parent.Data)
 local Glow = require(script.Parent.Glow)
 local RingRig = require(script.Parent.RingRig)
+local Sight = require(script.Parent.Sight)
 local Sword = require(script.Parent.Sword)
 local Ui = require(script.Parent.Ui)
 local UpgradeRow = require(script.Parent.pages.UpgradeRow)
@@ -23,6 +24,7 @@ local create = require(script.Parent.Create)
 
 local vec = Vector3.new
 local NEAR = 130 -- studs from which they turn
+local REACH = 5 -- studs from the middle of a stand to the end of what turns on it
 local HEIGHT = 3.3 -- of the middle of each one above its stand
 local TURN = 0.5 -- radians a second
 local BIG = { Fists = 2, Katana = 1.45, Rings = 1.45, Bow = 1.35 } -- times their real size
@@ -79,14 +81,17 @@ local function turn()
 		return
 	end
 	local now = os.clock()
-	local frames, turned = table.create(#parts), {}
+	local seen, frames, turned = {}, {}, {}
 	for name, position in Bastion.STANDS do
-		turned[name] = CFrame.new(position + vec(0, HEIGHT + 0.12 * math.sin(now * 1.4 + position.X), 0)) * CFrame.Angles(0, now * TURN + position.X, 0)
+		turned[name] = Sight.sees(position + vec(0, HEIGHT, 0), REACH) and CFrame.new(position + vec(0, HEIGHT + 0.12 * math.sin(now * 1.4 + position.X), 0)) * CFrame.Angles(0, now * TURN + position.X, 0)
 	end
 	for index, stand in stands do
-		frames[index] = turned[stand] * places[index]
+		if turned[stand] then
+			table.insert(seen, parts[index])
+			table.insert(frames, turned[stand] * places[index])
+		end
 	end
-	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	Workspace:BulkMoveTo(seen, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 function Exhibits.start()

@@ -21,6 +21,7 @@ local Glow = require(script.Parent.Glow)
 local LightFx = require(script.Parent.LightFx)
 local Quality = require(script.Parent.Quality)
 local Sfx = require(script.Parent.Sfx)
+local Sight = require(script.Parent.Sight)
 local Throw = require(script.Parent.Throw)
 local Ui = require(script.Parent.Ui)
 local Tongues = require(script.Parent.Tongues)
@@ -29,6 +30,7 @@ local create = require(script.Parent.Create)
 local vec, rgb = Vector3.new, Color3.fromRGB
 local EMBER, SMOKE = "rbxasset://textures/particles/SquareParticle.png", "rbxasset://textures/particles/smoke_main.dds"
 local SEEN = 190 -- studs from which any of this is worth moving
+local FLOATS = 5 -- studs around itself in which something floats
 local PAD_WAIT = 0.6 -- seconds after landing before a pad works again
 local HAMMER, STRIKES = 2.6, 0.56 -- seconds between swings, and into one before it lands
 local FORGET = 4 -- seconds without a hit before the dummies count from nothing again
@@ -226,7 +228,9 @@ local function move()
 	end
 	local now = os.clock()
 	for _, mover in movers do
-		mover.part.CFrame = mover.frame(now)
+		if Sight.sees(mover.part.Position, FLOATS) then
+			mover.part.CFrame = mover.frame(now)
+		end
 	end
 	return true
 end
