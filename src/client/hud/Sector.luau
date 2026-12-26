@@ -19,6 +19,8 @@ local Ui = require(Client.Ui)
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local WIDTH, WAVES = 340, 3
 local BOSS_NEAR = 260
+local ARRIVED = 46 -- studs from what the mark points to at which it goes away
+local MIDDLE, OVAL = Vector2.new(0.5, 0.5), Vector2.new(0.4, 0.33) -- shares of the screen the mark stays within
 local STAGES = { hunt = 0, seal = 1, boss = 2, clear = 3 }
 local CITY, BASTION = Color3.fromRGB(214, 202, 190), Color3.fromRGB(150, 210, 255)
 local label, set = Ui.label, Ui.set
@@ -30,6 +32,8 @@ local Sector = {}
 local plate, line, strip, number, wave, place, objective, goal
 local steps = {} -- the waves, then the Seal, then the boss
 local bossFrame, bossName, bossLevel, bossBar, bossGuard, bossGuardBack
+local mark, markText, markIcon, markAt
+local hasArrived, lastWay = false, nil
 
 function Sector.build(gui, column)
 	plate, line = Ui.plate({ Name = "Sector", Size = UDim2.fromOffset(WIDTH, 78) }, 18, column)
@@ -49,6 +53,11 @@ function Sector.build(gui, column)
 	end
 	plate.LayoutOrder = 1
 	objective, goal = line2(2, 15, Ui.WHITE), line2(3, 14, Ui.GOLD)
+
+	mark = Ui.frame({ Name = "WayMark", AnchorPoint = Vector2.new(0.5, 0.3), Size = UDim2.fromOffset(90, 54), BackgroundTransparency = 1, Visible = false }, gui)
+	markIcon = Ui.frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.fromOffset(15, 15), Rotation = 45, BackgroundTransparency = 0.1 }, mark)
+	Ui.stroke(markIcon, Ui.PANEL)
+	markText = label({ Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 18), Font = Ui.HEAVY, TextSize = 15, TextStrokeTransparency = 0.4 }, mark)
 
 	bossFrame = Ui.frame({ Name = "Boss", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(600, 46), BackgroundTransparency = 1, Visible = false }, gui)
 	bossName = label({ Size = UDim2.new(1, -80, 0, 22), Font = Ui.HEAD, TextSize = 16, TextXAlignment = LEFT, TextStrokeTransparency = 0.5 }, bossFrame)
@@ -81,6 +90,45 @@ local function showPlate(color, title, name, isFloor)
 	for _, step in steps do
 		set(step.back, "Visible", isFloor)
 	end
+end
+
+-- The first kill that counts for a section, out of all that a floor asks for.
+local function firstOf(section, needed)
+	return math.ceil((section - 1) * needed / SECTIONS)
+end
+
+local function updateMark(way, color)
+	if way ~= lastWay then
+		lastWay, hasArrived = way, false
+	end
+	local away = if way then (way - Workspace.CurrentCamera.CFrame.Position).Magnitude else 0
+	hasArrived = hasArrived or away < ARRIVED
+	set(mark, "Visible", way ~= nil and not hasArrived)
+	if mark.Visible then
+		markAt = way + Vector3.yAxis * 10
+		set(markIcon, "BackgroundColor3", color)
+		set(markText, "Text", string.format("%d m", away * 0.28 // 5 * 5))
+	end
+end
+
+-- Moves the mark every frame. What is out of sight is shown on an oval around the crosshair,
+-- on the side to turn to.
+function Sector.step()
+	if not mark.Visible or not markAt then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local spot = camera:WorldToViewportPoint(markAt)
+	local off = Vector2.new(spot.X, spot.Y) / camera.ViewportSize - MIDDLE
+	local isBehind = spot.Z < 0
+	if isBehind then
+		off = -off
+	end
+	local out = (off / OVAL).Magnitude
+	if out > 1 or (isBehind and out > 0) then
+		off /= out
+	end
+	mark.Position = UDim2.fromScale(MIDDLE.X + off.X, MIDDLE.Y + off.Y)
 end
 
 local function updateFloor(area, info)
@@ -137,6 +185,7 @@ function Sector.update()
 		local isSafe = Bastion.contains(Workspace.CurrentCamera.CFrame.Position)
 		showPlate(if isSafe then BASTION else CITY, if isSafe then "SAFE GROUND" else "OPEN DISTRICT", if isSafe then "The Bastion" else "The City", false)
 		set(wave, "Text", "")
+		updateMark(nil)
 		set(objective, "Text", if isSafe then "Get ready, then walk up to the gate of the Spire" else "Smash and fight for Shards, then enter the Spire")
 		set(goal, "Text", "")
 	end

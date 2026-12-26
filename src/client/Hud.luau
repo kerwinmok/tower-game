@@ -159,6 +159,7 @@ local function refreshCombo()
 end
 
 local function update(dt)
+	Sector.step()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local held = character and character:GetAttribute("Weapon") or "Fists"
