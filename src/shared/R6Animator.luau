@@ -1,5 +1,7 @@
 --[[
-	Moves one R6 body. Runs on each player's machine, for every body it can see.
+	Moves one body. Runs on each player's machine, for every body it can see. Everything is
+	worked out for six limbs. Enemies have just those; players also have elbows and knees,
+	and there Bend turns the six into fifteen.
 
 	Nothing here plays back fixed motion. Running, standing and actions only set
 	targets, and every limb chases its target on a spring. That is what makes the
@@ -10,6 +12,7 @@
 	That stands in for the elbows, knees and shoulders that R6 does not have.
 ]]
 
+local Bend = require(script.Parent.Bend)
 local R6Poses = require(script.Parent.R6Poses)
 
 local LIMBS = {
@@ -47,6 +50,9 @@ local ACTION_SPEED = 2.4 -- limbs react this much faster during an action
 local STEP = 1 / 120
 local BLEND_OUT = 0.16
 local RUN_SPEED = 22 -- the speed the run is drawn for
+-- How far elbows fold by themselves, as a share of the arm's length: at rest, in a fighting
+-- stance, at a full run, in the air, and during an action.
+local FOLDS = { rest = 0.035, guard = 0.15, run = 0.24, air = 0.09, action = 0.05 }
 
 local vec = Vector3.new
 
@@ -55,13 +61,14 @@ R6Animator.__index = R6Animator
 
 function R6Animator.new(model)
 	local limbs = {}
+	local bend = Bend.new(model)
 	for name, info in LIMBS do
 		local parent = model:FindFirstChild(info.parent)
 		local joint = parent and parent:FindFirstChild(info.joint)
-		if not joint then
+		if not bend and not joint then
 			return nil
 		end
-		local axes = joint.C0.Rotation
+		local axes = if bend then CFrame.identity else joint.C0.Rotation
 		limbs[name] = {
 			joint = joint,
 			axes = axes,
@@ -78,6 +85,8 @@ function R6Animator.new(model)
 		model = model,
 		root = model.HumanoidRootPart,
 		limbs = limbs,
+		bend = bend, -- for a body with elbows and knees
+		bends = { rightArm = 0, leftArm = 0 },
 		scale = model:GetScale(),
 		phase = math.random() * 6,
 		clock = math.random() * 10,
@@ -217,6 +226,32 @@ function R6Animator.placed(pose, rootFrame)
 	return placed
 end
 
+-- The same for a body with elbows and knees, in a pose from R6Poses. Also has its mounts.
+function R6Animator.placedOn(model, pose, rootFrame)
+	local bend = Bend.new(model)
+	if not bend then
+		return R6Animator.placed(pose, rootFrame)
+	end
+	local limbs = {}
+	for name in LIMBS do
+		local state = pose[name]
+		limbs[name] = if state
+			then CFrame.new(state.offset) * CFrame.fromEulerAnglesYXZ(math.rad(state.angles.X), math.rad(state.angles.Y), math.rad(state.angles.Z))
+			else CFrame.identity
+	end
+	local placed = {}
+	for name, frame in bend:solve(limbs.torso, limbs, { rightArm = FOLDS.guard, leftArm = FOLDS.guard }) do
+		placed[name] = rootFrame * frame
+	end
+	for _, item in model:GetChildren() do
+		local weld = string.sub(item.Name, -6) == " Mount" and item:FindFirstChildOfClass("Weld")
+		if weld and placed[weld.Part0.Name] then
+			placed[item.Name] = placed[weld.Part0.Name] * weld.C0
+		end
+	end
+	return placed
+end
+
 -- Works out which way the body is moving, turning and speeding up.
 function R6Animator:readMotion(dt, flat, speed)
 	if speed > 1.5 then
@@ -338,6 +373,7 @@ function R6Animator:movement(dt)
 	local wantsGuard = if self.firstPerson or self.isArmed or os.clock() < self.guardUntil then 1 else 0
 	self.guard += (wantsGuard - self.guard) * math.min(dt * 8, 1)
 	local held = self.guard * (1 - blitz) * (if self.isArmed then 1 else 1 - 0.4 * math.min(pace, 1))
+	self.fold = math.max(FOLDS.rest + breath * 0.008 * still, FOLDS.guard * held, FOLDS.run * pace * walk * (1 - blitz), FOLDS.air * self.air)
 	for limb, stance in R6Poses.stances[self.stance] or {} do
 		local target = targets[limb]
 		if limb == "torso" or limb == "head" then
@@ -422,6 +458,7 @@ function R6Animator:applyAction(targets, dt)
 		end
 		targets[limb] = blend(targets[limb], wanted, share)
 	end
+	self.fold += ((if action.exact then 0 else FOLDS.action) - self.fold) * weight
 	local before = from.loose or 0
 	self.loose = (before + ((to.loose or 0) - before) * progress) * weight
 	return true
@@ -494,19 +531,24 @@ function R6Animator:step(dt)
 		return CFrame.new(limb.offset * scale)
 			* CFrame.fromEulerAnglesYXZ(math.rad(limb.angles.X), math.rad(limb.angles.Y), math.rad(limb.angles.Z))
 	end
+	local bend, bent = self.bend, {}
 	local function set(limb, frame)
-		limb.joint.Transform = limb.inverse * frame * limb.axes
+		if not bend then
+			limb.joint.Transform = limb.inverse * frame * limb.axes
+		end
 	end
 
 	local limbs, frames = self.limbs, self.frames
 	local torso = frameOf(limbs.torso)
 	frames.torso = torso
 	set(limbs.torso, torso)
+	bent.torso = torso
 	local torsoWorld = self.root.CFrame * torso
 	for _, name in { "head", "rightArm", "leftArm" } do
 		local frame = frameOf(limbs[name])
 		frames[name] = frame + self:hanging(name, frame, torsoWorld, dt, acting)
 		set(limbs[name], frames[name])
+		bent[name] = frames[name]
 	end
 	-- Legs ignore most of the torso's twist and dip, so the feet stay planted.
 	local undo = torso.Rotation:Inverse()
@@ -515,7 +557,14 @@ function R6Animator:step(dt)
 		local wanted = frameOf(limbs[name])
 		local free = undo * (CFrame.new(-torso.Position) * wanted)
 		local frame = wanted:Lerp(free, planted)
-		set(limbs[name], frame + self:hanging(name, frame, torsoWorld, dt, acting) * (1 - 0.75 * planted))
+		bent[name] = frame + self:hanging(name, frame, torsoWorld, dt, acting) * (1 - 0.75 * planted)
+		set(limbs[name], bent[name])
+	end
+	if bend then
+		for name, fold in self.bends do
+			self.bends[name] = fold + (self.fold - fold) * math.min(dt * 16, 1)
+		end
+		bend:apply(torso, bent, self.bends)
 	end
 end
 
