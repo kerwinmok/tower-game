@@ -8,6 +8,8 @@
 		strip   the colour of a line of light under each band
 		shut    sides with panels instead of glass (2 right, 3 back, 4 left)
 		roof    what stands on top: "Vents", "Mast", "Stack" or "Tank"
+		mullions   posts between the panes of a wide window
+		balcony    a ledge with a railing in front of every other floor
 	A style with its own build function (cargo, racks) skips all that.
 
 	Each floor is four chunks (one per wall, each with a corner column). A crash breaks a
@@ -94,6 +96,46 @@ BuildingStyles.styles = {
 		glass = rgb(104, 126, 122), strip = rgb(206, 128, 58), ribs = 2, awning = rgb(122, 58, 46), sign = rgb(214, 132, 62), roof = "Tank",
 	},
 
+	-- The Sprawl, where everything is bigger
+	Tenement = {
+		width = 46, depth = 42, wall = rgb(166, 146, 124), wallMaterial = Enum.Material.Limestone, trim = rgb(86, 78, 74), trimMaterial = CONCRETE,
+		glass = rgb(104, 118, 126), strip = rgb(138, 98, 54), ribs = 6, mullions = 3, balcony = true, roof = "Vents", shades = { rgb(178, 128, 98), rgb(148, 146, 138), rgb(190, 168, 132) },
+	},
+	Market = {
+		width = 50, depth = 40, wall = rgb(156, 122, 96), wallMaterial = Enum.Material.Plaster, trim = rgb(78, 70, 66), trimMaterial = METAL,
+		glass = rgb(116, 128, 118), strip = rgb(142, 88, 40), ribs = 4, mullions = 4, awning = rgb(126, 62, 48), sign = rgb(164, 98, 46), roof = "Tank", shades = { rgb(128, 134, 118), rgb(172, 144, 104), rgb(118, 122, 134) },
+	},
+	Works = {
+		width = 48, depth = 44, wall = rgb(112, 88, 76), wallMaterial = METAL, trim = rgb(60, 56, 56), trimMaterial = METAL,
+		glass = rgb(222, 146, 82), strip = rgb(150, 76, 32), ribs = 5, mullions = 4, shut = { [2] = true, [4] = true }, roof = "Stack", shades = { rgb(96, 92, 92), rgb(126, 96, 72), rgb(88, 78, 78) },
+	},
+	Silo = {
+		width = 42, depth = 40, wall = rgb(126, 116, 108), wallMaterial = CONCRETE, trim = rgb(70, 66, 66), trimMaterial = METAL,
+		glass = rgb(150, 126, 100), strip = rgb(140, 88, 44), ribs = 3, mullions = 2, shut = { [3] = true }, roof = "Tank", shades = { rgb(142, 122, 100), rgb(104, 104, 108), rgb(116, 98, 88) },
+	},
+	Depot = {
+		width = 48, depth = 30, build = buildCargo, shift = 0, trim = rgb(62, 60, 64), strip = rgb(146, 90, 44),
+		paints = { rgb(126, 82, 60), rgb(98, 104, 112), rgb(142, 122, 88) },
+	},
+	Husk = {
+		width = 46, depth = 42, wall = rgb(92, 82, 78), wallMaterial = CONCRETE, trim = rgb(52, 48, 50), trimMaterial = METAL,
+		glass = rgb(50, 46, 48), strip = rgb(58, 34, 28), ribs = 4, mullions = 2, shut = { [4] = true }, roof = "Torn", shades = { rgb(78, 74, 76), rgb(104, 88, 78), rgb(68, 62, 64) },
+	},
+	Citadel = {
+		width = 46, depth = 46, wall = rgb(214, 216, 218), wallMaterial = Enum.Material.Marble, trim = rgb(122, 128, 138), trimMaterial = METAL,
+		glass = rgb(96, 122, 142), strip = rgb(138, 124, 92), ribs = 5, mullions = 4, roof = "Mast", shades = { rgb(198, 202, 208), rgb(224, 216, 202), rgb(186, 194, 204) },
+	},
+	Gallery = {
+		width = 50, depth = 44, wall = rgb(202, 198, 190), wallMaterial = Enum.Material.Limestone, trim = rgb(150, 134, 104), trimMaterial = METAL,
+		glass = rgb(118, 138, 146), strip = rgb(138, 122, 88), ribs = 5, mullions = 3, balcony = true, roof = "Vents", shades = { rgb(214, 214, 214), rgb(188, 184, 180), rgb(210, 200, 184) },
+	},
+
+	-- Floor 4, the forest: what is left of the gardeners' houses
+	Overgrown = {
+		width = 26, depth = 24, wall = rgb(118, 124, 108), wallMaterial = CONCRETE, trim = rgb(74, 82, 66), trimMaterial = METAL,
+		glass = rgb(96, 128, 112), strip = rgb(86, 104, 66), ribs = 3, mullions = 2, shut = { [3] = true }, roof = "Torn", shades = { rgb(104, 118, 92), rgb(134, 130, 112) },
+	},
+
 	-- Floor 1, the hangar
 	Cargo = {
 		width = 26, depth = 14, build = buildCargo, shift = 0, trim = rgb(58, 64, 74), strip = rgb(170, 214, 255),
@@ -127,6 +169,22 @@ BuildingStyles.styles = {
 
 for name, style in BuildingStyles.styles do
 	style.name = name
+end
+
+-- A style with another colour of wall, out of the few it has. shade 1 is its usual one.
+local shaded = {}
+
+function BuildingStyles.shaded(style, shade)
+	local color = style.shades and style.shades[shade - 1]
+	if not color then
+		return style
+	end
+	local key = style.name .. shade
+	if not shaded[key] then
+		shaded[key] = table.clone(style)
+		shaded[key].wall = color
+	end
+	return shaded[key]
 end
 
 function BuildingStyles.size(style, floors)
