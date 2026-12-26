@@ -102,6 +102,7 @@ if RunService:IsStudio() then
 		local stage = TestStages[index]
 		if stage then
 			Progression.become(player, stage, Mastery.total(stage.mastery))
+			Progression.openFloor(player, stage.floor or 1)
 			player:SetAttribute("TestStage", index)
 			Wallet.setUp(player)
 			Training.setUp(player)
