@@ -120,4 +120,59 @@ local function buildCore(floor, kit)
 	Devices.add(floor, kit, "Hoops", at(0, 14, 0), { Count = 6, Radius = 29, Gap = 34 })
 end
 
+-- The levels ----------------------------------------------------------------------------
+
+-- One side of an eight-sided ring, between two distances from its middle.
+local function ringSide(kit, side, inner, outer)
+	local wide, deep = outer * SIDE, outer - inner
+	-- Neighbours overlap at the inner edge, so every other one lies a hair lower.
+	local frame = turn(0, side * 45) * at(0, -(side % 2) * 0.05, -(inner + outer) / 2)
+	kit.solid(vec(wide, 5, deep), frame * at(0, -2.5, 0), kit.info.ground, kit.info.skin.ground)
+	kit.trim("block", vec(wide + 0.6, 2, 1.8), frame * at(0, -1.02, -deep / 2), kit.darker, METAL)
+	kit.glow(vec(wide, 0.4, 0.3), frame * at(0, -2.6, -deep / 2 - 0.1))
+	kit.glow(vec(inner * SIDE, 0.4, 0.3), frame * at(0, -2.6, deep / 2 + 0.1))
+	kit.trim("block", vec(8, 4, deep + 60), frame * at(0, -6.6, -28), kit.dark, METAL) -- what carries it
+	kit.trim("block", vec(deep * 0.7, 0.1, 3), frame * at(0, 0.05, 0) * turn(0, 90), kit.darker, PLATE)
+	for post = -2, 2 do
+		kit.trim("block", vec(0.5, 3.4, 0.5), frame * at(post * wide / 4.4, 1.7, -deep / 2 + 1), kit.darker, METAL)
+	end
+	kit.trim("block", vec(wide, 0.35, 0.35), frame * at(0, 3.4, -deep / 2 + 1), kit.darker, METAL)
+end
+
+local function buildCoolantFloor(floor, kit, when)
+	for index = 0, 3 do -- basins between the lanes to the core
+		local spot = round(index * 90 + 45, 104)
+		kit.drum(spot.X, 0.5, spot.Z, 42, 1, kit.dark, METAL, true)
+		local water = kit.drum(spot.X, 0.62, spot.Z, 38, 1, rgb(70, 206, 196), GLASS)
+		water.Transparency = 0.25
+		kit.drum(spot.X, 6, spot.Z, 7, 12, kit.darker, METAL, true)
+		kit.drum(spot.X, 12.2, spot.Z, 8, 0.8, kit.glowColor, NEON)
+		kit.light(spot + vec(0, 5, 0), 30, 0.8)
+		kit.lamp(spot + vec(0, 60, 0), 60, 2, rgb(236, 246, 246))
+	end
+	for index = 0, 7 do -- pipes from the walls
+		local angle = index * 45
+		if index % 2 == 0 then
+			kit.conduit({ round(angle, 24, 0.1), round(angle, 150, 0.1) }, 0.7)
+		end
+	end
+	for _, radius in { 56, 112, 168 } do
+		kit.ring(0, 0, radius)
+	end
+	for index = 0, 2 do
+		local spot = round(index * 120 + 90, 62)
+		Devices.pylon(floor, kit, spot.X, spot.Z)
+	end
+	Devices.add(floor, kit, "Pulse", at(0, 0.1, 0), { Inner = 24, Outer = 176 })
+	for _, angle in { 20, 160, 200, 340 } do -- posts for marksmen
+		local spot = round(angle, 186)
+		kit.drum(spot.X, 9, spot.Z, 11, 18, kit.dark, METAL, true)
+		kit.drum(spot.X, 17.4, spot.Z, 12, 0.8, kit.glowColor, NEON)
+		kit.perch(1, spot.X, 18, spot.Z)
+	end
+	for side = -1, 1, 2 do
+		when(2, Devices.lift(floor, kit, vec(side * 165, 0, 0), RING.y, vec(side * 134, RING.y, 0)))
+	end
+end
+
 return Reactor
