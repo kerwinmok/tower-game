@@ -108,6 +108,9 @@ end
 -- Straight through whatever is in the way, if the dash is strong enough for it.
 local function smash(root, name, dash, direction)
 	local breaks = dash.breaks
+	if not breaks then
+		return
+	end
 	local damage, reach = Data.wallPower("Fists", name) * breaks.damage, dash.distance + 3
 	local walls, far = Walls.through(root.Position + Dashes.HEIGHTS[1], direction, reach, damage, breaks.walls)
 	if not walls[1] or not walls[1].breaks then
@@ -137,8 +140,9 @@ local function runDash(body, root, humanoid, name, direction, side)
 	end
 	local way = root.CFrame:VectorToObjectSpace(direction)
 	local size = dash.distance / 14
-	CameraFx.punchZoom(if side == "Back" then -5 else 6 + 3 * size)
-	CameraFx.kick(way.Z * 1.6, 0, -way.X * (3 + size))
+	local push = if name == Dashes.START then 0.4 else 1 -- the plain one is a hop, not a launch
+	CameraFx.punchZoom((if side == "Back" then -5 else 6 + 3 * size) * push)
+	CameraFx.kick(way.Z * 1.6 * push, 0, -way.X * (3 + size) * push)
 	Sfx.play("dash", 0.6 + 0.12 * size, 1.15 - 0.08 * size)
 	if Sfx.has("dash" .. name) then
 		Sfx.play("dash" .. name, 0.9)
@@ -163,9 +167,9 @@ local function runDash(body, root, humanoid, name, direction, side)
 	end
 end
 
--- Which dash that is: the chosen one, or the one of the element in use.
+-- Which dash that is: the chosen one, the one of the element in use, or the plain one.
 function Dash.id()
-	return Dashes.idOf(Data.dash, Data.element)
+	return Dashes.idOf(Data.dash, Data.element, Data.owned)
 end
 
 -- The dash in use, evolved if it has been.
@@ -234,7 +238,7 @@ function Dash.next()
 	local at = table.find(Dashes.ORDER, Data.dash) or 1
 	for step = 1, #Dashes.ORDER - 1 do
 		local name = Dashes.ORDER[(at + step - 1) % #Dashes.ORDER + 1]
-		if name == "Element" or Data.has(name) then
+		if Data.has(if name == "Element" then Data.element .. "Dash" else name) then
 			Data.set("dash", name)
 			Data.ask("dash", name)
 			return Catalog.nameOf(Data.owned, Dash.id())
