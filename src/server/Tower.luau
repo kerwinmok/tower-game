@@ -65,7 +65,8 @@ local function buildSeal(floor)
 	local kit, info = floor.kit, floor.info
 	local place, wide, high = floor.plan.seal.place, floor.plan.seal.wide, floor.plan.seal.high
 	local middle = place * CFrame.new(0, high / 2, 0)
-	local seal = newPart("Seal", vec(wide, high, 4), CFrame.new(floor.origin) * middle, info.glow, NEON, floor.folder)
+	local glow = info.glow:Lerp(Color3.new(), 0.45) -- people stand with their faces in it
+	local seal = newPart("Seal", vec(wide, high, 4), CFrame.new(floor.origin) * middle, glow, NEON, floor.folder)
 	seal.Transparency, seal.CastShadow = 0.72, false
 	seal:SetAttribute("HitPoints", Levels.power(info.sealLevel) * 14)
 	seal:SetAttribute("Armor", UNREADY)
@@ -79,11 +80,11 @@ local function buildSeal(floor)
 	for side = -1, 1, 2 do
 		add(vec(wide, 1.6, 5.6), CFrame.new(0, side * high / 3, 0), kit.dark)
 	end
-	for size, look in { [11] = { kit.dark, PAINT, 6 }, [8.6] = { info.glow, NEON, 6.3 }, [7.4] = { kit.darker, PAINT, 6.6 } } do
+	for size, look in { [11] = { kit.dark, PAINT, 6 }, [8.6] = { glow, NEON, 6.3 }, [7.4] = { kit.darker, PAINT, 6.6 } } do
 		add(vec(size, size, look[3]), CFrame.Angles(0, 0, math.pi / 4), look[1], look[2])
 	end
-	add(vec(1.6, 1.6, 7), CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.pi / 4), info.glow, NEON) -- a keyhole
-	add(vec(0.8, 2.6, 7), CFrame.new(0, -0.9, 0), info.glow, NEON)
+	add(vec(1.6, 1.6, 7), CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.pi / 4), glow, NEON) -- a keyhole
+	add(vec(0.8, 2.6, 7), CFrame.new(0, -0.9, 0), glow, NEON)
 	for _, piece in pieces do
 		piece.Parent = seal
 	end
