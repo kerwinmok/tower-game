@@ -36,9 +36,9 @@ function Line.strike(player, hit, direction, damage, splash, weapon, skill)
 end
 
 -- Enemies close to a line, between two distances along it, nearest first.
-local function onLine(origin, direction, from, to, width)
+local function onLine(player, origin, direction, from, to, width)
 	local found = {}
-	for _, near in Mobs.near(origin + direction * (from + to) / 2, (to - from) / 2 + width + 2) do
+	for _, near in Mobs.near(origin + direction * (from + to) / 2, (to - from) / 2 + width + 2, player) do
 		local offset = near.mob.root.Position - origin
 		local along = offset:Dot(direction)
 		if along > from and along < to and (offset - direction * along).Magnitude < width + near.mob.scale then
@@ -112,7 +112,7 @@ function Line.shoot(use, origin, direction, shot, felt)
 		local start = math.max(at, 0)
 		local hit = Line.castAtWalls(origin + direction * start, direction * (shot.reach - start))
 		local to = if hit then start + hit.Distance else shot.reach
-		for _, met in onLine(origin, direction, at, to + 1, shot.width) do
+		for _, met in onLine(player, origin, direction, at, to + 1, shot.width) do
 			if not struck[met.mob] then
 				struck[met.mob] = true
 				if not arrive(met.along) then

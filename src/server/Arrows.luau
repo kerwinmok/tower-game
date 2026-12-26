@@ -20,6 +20,7 @@ local Chain = require(script.Parent.Chain)
 local Damage = require(script.Parent.Damage)
 local Line = require(script.Parent.Line)
 local Mobs = require(script.Parent.Mobs)
+local Rivals = require(script.Parent.Rivals)
 local Vitals = require(script.Parent.Vitals)
 
 local FLAT = Vector3.new(1, 0, 1)
@@ -41,9 +42,10 @@ local function hurt(use, mob, direction, spec, origin, strength)
 	end
 end
 
--- An arrow reached something. hit is nil for one that only came down on open ground.
-function Arrows.land(use, position, direction, spec, hit)
-	local mob = hit and Mobs.of(hit.Instance)
+-- An arrow reached something: what a cast hit, or an enemy that is known already, or neither
+-- for one that only came down on open ground.
+function Arrows.land(use, position, direction, spec, hit, mob)
+	mob = mob or (hit and Mobs.of(hit.Instance))
 	if spec.bursts then
 		Blast(use.player, position, spec.bursts, {
 			damage = spec.damage * (spec.power or 1), falloff = 0.45, push = spec.knock, lift = (spec.lift or 0) + 8, weapon = "Bow", skill = spec.skill, track = TRACK, how = spec.how, isLight = not spec.isHeavy,
@@ -71,10 +73,10 @@ end
 local function fly(use, origin, direction, spec)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Debris, Workspace.Mobs }
-	local close = Mobs.near(origin + direction * 2, 1.5)[1]
+	params.FilterDescendantsInstances = { Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Mobs }
+	local close = Mobs.near(origin + direction * 2, 1.5, use.player)[1]
 	if close then -- a cast cannot see what it starts inside of
-		Arrows.land(use, origin + direction * 2, direction, spec, { Instance = close.mob.root })
+		Arrows.land(use, origin + direction * 2, direction, spec, nil, close.mob)
 		return
 	end
 	local position, velocity, left = origin, direction * spec.speed, spec.reach
@@ -83,6 +85,11 @@ local function fly(use, origin, direction, spec)
 		velocity -= Vector3.yAxis * (spec.drop or 0) * dt
 		local step = velocity * dt
 		local hit = Workspace:Spherecast(position, math.min(spec.width, 2) * 0.5, step, params)
+		local met, along = Rivals.onWay(use.player, position, if hit then step.Unit * hit.Distance else step, math.min(spec.width, 2) * 0.5)
+		if met then
+			Arrows.land(use, position + step.Unit * along, velocity.Unit, spec, nil, met)
+			return
+		end
 		if hit then
 			Arrows.land(use, position + step.Unit * hit.Distance, velocity.Unit, spec, hit)
 			return

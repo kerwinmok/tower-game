@@ -14,6 +14,7 @@ local Collapse = require(script.Parent.Collapse)
 local Damage = require(script.Parent.Damage)
 local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
+local Rivals = require(script.Parent.Rivals)
 local Structure = require(script.Parent.Structure)
 
 local BALL = 1.2 -- half the width of a fireball
@@ -43,9 +44,9 @@ local function strikeWall(use, origin, reach, damage, splash, skill)
 end
 
 -- Every enemy that stands on a line along the ground, nearest first, and how far along it.
-local function onLine(from, along, width)
+local function onLine(player, from, along, width)
 	local found = {}
-	for _, near in Mobs.near(from + along / 2, along.Magnitude / 2 + width) do
+	for _, near in Mobs.near(from + along / 2, along.Magnitude / 2 + width, player) do
 		local offset = near.mob.root.Position - from
 		local reached = math.clamp(offset:Dot(along) / math.max(along:Dot(along), 0.01), 0, 1)
 		if (offset - along * reached).Magnitude < width + near.mob.scale then
@@ -86,10 +87,10 @@ Abilities.define("Weave", {
 			direction = if (direction * FLAT).Magnitude > 0.05 then (direction * FLAT).Unit else use.root.CFrame.LookVector
 			local wall = Workspace:Raycast(use.root.Position, direction * reach, raycast({ Workspace.Map, Workspace.Terrain, Workspace.Debris }))
 			reach = if wall then wall.Distance + 1 else reach
-			targets = onLine(use.root.Position, direction * reach, tuning.width)
+			targets = onLine(use.player, use.root.Position, direction * reach, tuning.width)
 			Progression.plate(player)
 		else
-			for index, mob in Mobs.inFront(use.origin, direction, reach, tuning.angle) do
+			for index, mob in Mobs.inFront(use.origin, direction, reach, tuning.angle, player) do
 				targets[index] = { mob = mob, distance = 0 }
 			end
 		end
@@ -128,7 +129,7 @@ function moves.Light(use)
 		if not isUp(use) then
 			return
 		end
-		local targets = Mobs.inFront(use.root.Position + offset, direction, tuning.reach, 50)
+		local targets = Mobs.inFront(use.root.Position + offset, direction, tuning.reach, 50, player)
 		for index = 1, math.min(#targets, STRIKE_MOST) do
 			local amount, isCrit = Damage.toMob(player, use.weapon, tuning.damage * use.power, use.skill)
 			Mobs.hurt(targets[index], amount, direction * FLAT * 5, player, { crit = isCrit, track = "Element" })
@@ -148,12 +149,18 @@ local function fly(use, shot, direction)
 	local params = raycast({ Workspace.Map, Workspace.Terrain, Workspace.Debris, Workspace.Mobs })
 	local position, left = use.root.Position + (use.origin - use.startedAt), tuning.range
 	local hit
-	if #Mobs.near(position + direction * 2, 2) > 0 then
+	if #Mobs.near(position + direction * 2, 2, player) > 0 then
 		left = 0 -- a cast cannot see what it starts inside of
 	end
 	while left > 0 and not hit do
 		local step = math.min(tuning.speed * task.wait(), left)
 		hit = Workspace:Spherecast(position, BALL, direction * step, params)
+		local met, along = Rivals.onWay(player, position, direction * (if hit then hit.Distance else step), BALL)
+		if met then
+			position += direction * along
+			hit = nil
+			break
+		end
 		position += direction * (if hit then hit.Distance else step)
 		left -= step
 	end
@@ -227,7 +234,7 @@ local function burnTrail(use, from, to)
 	local trail = use.dash.trail
 	local along = to - from
 	for _ = 1, math.floor(trail.lasts / trail.every) do
-		for _, met in onLine(from, along, trail.width) do
+		for _, met in onLine(use.player, from, along, trail.width) do
 			Mobs.hurt(met.mob, (Damage.toMob(use.player, "Fists", trail.damage)), Vector3.zero, use.player, { isBurn = true, track = "Element" })
 		end
 		task.wait(trail.every)
