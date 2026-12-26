@@ -98,6 +98,11 @@ local function buildBody(player)
 end
 
 -- The root and humanoid of a player who is up and able to act.
+-- Seconds since anything last hurt them.
+function Characters.sinceHurt(player)
+	return os.clock() - (lastHurt[player] or -math.huge)
+end
+
 function Characters.rootOf(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -212,7 +217,7 @@ function Characters.heal(player, share)
 end
 
 -- Returns false if the player dodged it.
-function Characters.hurt(player, damage, knock)
+function Characters.hurt(player, damage, knock, by, isCrit)
 	local root, humanoid = Characters.rootOf(player)
 	if not root or (player:GetAttribute("Area") == 0 and Bastion.contains(root.Position)) then
 		return false
@@ -226,7 +231,7 @@ function Characters.hurt(player, damage, knock)
 	lastHurt[player] = os.clock()
 	Style.hurt(player)
 	Guard.expect(player, knock.Magnitude)
-	Broadcast.at(root.Position, "hurt", player.Character, damage, knock)
+	Broadcast.at(root.Position, "hurt", player.Character, damage, knock, isCrit, by)
 	if damage >= humanoid.Health and os.clock() > (windAt[player] or 0) and Progression.special(player, "Body") then
 		windAt[player] = os.clock() + WIND_EVERY
 		humanoid.Health = humanoid.MaxHealth * WIND_HEALTH

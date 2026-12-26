@@ -68,7 +68,7 @@ function BurnZones.start()
 				table.remove(zones, index)
 				continue
 			end
-			for _, near in Mobs.near(zone.position, zone.radius + 2) do
+			for _, near in Mobs.near(zone.position, zone.radius + 2, zone.player) do
 				local offset = near.mob.root.Position - zone.position
 				local isInside = (offset * FLAT).Magnitude < zone.radius + near.mob.scale and math.abs(offset.Y) < TALL * near.mob.scale
 				if isInside and (times[near.mob] or 0) < Zones.overlaps then

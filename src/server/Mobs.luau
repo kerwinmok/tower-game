@@ -32,6 +32,7 @@ local MobBodies = require(script.Parent.MobBodies)
 local Orbs = require(script.Parent.Orbs)
 local Progression = require(script.Parent.Progression)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Rivals = require(script.Parent.Rivals)
 local Safe = require(script.Parent.Safe)
 local Structure = require(script.Parent.Structure)
 local Style = require(script.Parent.Style)
@@ -158,8 +159,9 @@ function Mobs.of(part)
 	return model and byModel[model]
 end
 
--- Living enemies within reach in the same area, nearest first.
-function Mobs.near(position, reach)
+-- Living enemies within reach in the same area, nearest first. With a player, that includes
+-- the other players they can fight.
+function Mobs.near(position, reach, player)
 	local area = Floors.areaAt(position)
 	local found = {}
 	for _, mob in Mobs.all do
@@ -170,6 +172,9 @@ function Mobs.near(position, reach)
 			end
 		end
 	end
+	if player and area == 0 then
+		Rivals.near(position, reach, player, found)
+	end
 	table.sort(found, function(a, b)
 		return a.distance < b.distance
 	end)
@@ -177,9 +182,9 @@ function Mobs.near(position, reach)
 end
 
 -- Enemies in front of someone and not behind a wall, nearest first.
-function Mobs.inFront(origin, direction, reach, angle)
+function Mobs.inFront(origin, direction, reach, angle, player)
 	local found = {}
-	for _, near in Mobs.near(origin, reach) do
+	for _, near in Mobs.near(origin, reach, player) do
 		if Hits.isAhead(origin, direction, near.mob.root.Position, angle) and Hits.reaches(origin, near.mob.root, near.mob.scale) then
 			table.insert(found, near.mob)
 		end
@@ -404,7 +409,10 @@ end
 	origin and direction for anything that was aimed.
 ]]
 function Mobs.hurt(mob, damage, knock, player, how)
-	if mob.gone then
+	if mob.rival then
+		Rivals.hurt(mob, damage, knock, player, how)
+		return
+	elseif mob.gone then
 		return
 	end
 	how = how or {}

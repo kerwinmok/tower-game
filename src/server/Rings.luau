@@ -138,7 +138,7 @@ Abilities.define("BladeStrike", {
 			Guard.expect(player, move.lunge * 0.3)
 		end
 		Broadcast.at(use.root.Position, "bladeStrike", player, use.step, stats.pace, direction, reach)
-		local targets = Mobs.inFront(origin, direction, reach, move.angle)
+		local targets = Mobs.inFront(origin, direction, reach, move.angle, player)
 		for index = 1, math.min(#targets, move.most) do
 			local way = (targets[index].root.Position - use.root.Position) * FLAT
 			way = if way.Magnitude > 0.5 then way.Unit else (direction * FLAT).Unit
@@ -184,7 +184,7 @@ Abilities.define("RingOrbit", {
 			if not isGoing() then
 				break
 			end
-			for _, near in Mobs.near(root.Position, tuning.radius) do
+			for _, near in Mobs.near(root.Position, tuning.radius, player) do
 				local away = (near.mob.root.Position - root.Position) * FLAT
 				local amount, isCrit = Damage.toMob(player, "Rings", tuning.damage * use.power, "RingOrbit")
 				Mobs.hurt(near.mob, amount, if away.Magnitude > 0.5 then away.Unit * tuning.push else Vector3.zero, player, { crit = isCrit, track = "Rings" })

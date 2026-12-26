@@ -13,7 +13,7 @@ local FLAT = Vector3.new(1, 0, 1)
 	falloff is the share of the damage lost at the edge.
 ]]
 return function(player, position, radius, hit)
-	for _, near in Mobs.near(position, radius) do
+	for _, near in Mobs.near(position, radius, player) do
 		local away = (near.mob.root.Position - position) * FLAT
 		away = if away.Magnitude > 0.5 then away.Unit else Vector3.xAxis
 		local share = 1 - (hit.falloff or 0) * math.max(near.distance, 0) / radius

@@ -79,7 +79,7 @@ Abilities.define("Punch", {
 		local anim = if step == #Weapons.Fists.combo then Elements.of(Progression.element(player)).finisher else move.anim
 		Broadcast.at(use.root.Position, "punch", player, anim, stats.pace)
 		local push = (direction * FLAT + Vector3.yAxis * 0.1) * move.knock + Vector3.yAxis * (move.lift or 0)
-		local targets = Mobs.inFront(use.origin, direction, reach, 50)
+		local targets = Mobs.inFront(use.origin, direction, reach, 50, player)
 		for index = 1, math.min(#targets, 3) do
 			local amount, isCrit = Damage.toMob(player, "Fists", move.damage)
 			Mobs.hurt(targets[index], amount, push, player, { heavy = step == 0 or step == 4, crit = isCrit, track = "Fist" })
@@ -204,7 +204,7 @@ Abilities.define("Dash", {
 			return
 		end
 		if dash.shoves then
-			for _, near in Mobs.near(root.Position + use.direction * dash.distance / 2, dash.distance / 2 + 3) do
+			for _, near in Mobs.near(root.Position + use.direction * dash.distance / 2, dash.distance / 2 + 3, player) do
 				local mob = near.mob
 				local offset = (mob.root.Position - root.Position) * FLAT
 				local across = offset - use.direction * offset:Dot(use.direction)

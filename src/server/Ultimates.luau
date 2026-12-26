@@ -96,7 +96,7 @@ function Ultimates.ThousandCuts(player, origin, direction)
 	if not isStillHere(player, area) then
 		return
 	end
-	for _, near in Mobs.near(centre, tuning.Radius) do
+	for _, near in Mobs.near(centre, tuning.Radius, player) do
 		local away = (near.mob.root.Position - centre) * FLAT
 		away = if away.Magnitude > 0.5 then away.Unit else direction
 		local amount, isCrit = Damage.toMob(player, "Katana", tuning.Damage, "ThousandCuts")
@@ -150,7 +150,7 @@ function Ultimates.WorldEnder(player, origin, direction)
 	end
 
 	task.wait(math.max(tuning.ImpactAt - tuning.SwingAt - (os.clock() - started), 0))
-	for _, near in Mobs.near(origin, tuning.Range) do
+	for _, near in Mobs.near(origin, tuning.Range, player) do
 		if inPath((near.mob.root.Position - origin) * FLAT) then
 			local amount, isCrit = Damage.toMob(player, "Katana", tuning.Damage, "WorldEnder")
 			Mobs.hurt(near.mob, amount, ahead * 70, player, { heavy = true, crit = isCrit, track = "Katana" })
@@ -180,7 +180,8 @@ function Ultimates.RingFall(player, origin, direction)
 	local ground = mapRay(origin, -Vector3.yAxis * 60)
 	local centre = if ground then ground.Position else origin - Vector3.yAxis * 4.5
 	Collapse.shockwave(centre, tuning.Radius, tuning.PushSpeed)
-	for _, near in Mobs.near(centre, tuning.Radius) do
+	Grove.flatten(player, centre, tuning.Radius, MOST_TREES)
+	for _, near in Mobs.near(centre, tuning.Radius, player) do
 		local away = (near.mob.root.Position - centre) * FLAT
 		away = if away.Magnitude > 0.5 then away.Unit else direction * FLAT
 		local share = 1 - 0.4 * math.max(near.distance, 0) / tuning.Radius

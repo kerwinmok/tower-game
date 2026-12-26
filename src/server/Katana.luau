@@ -58,7 +58,7 @@ Abilities.define("Slash", {
 		Broadcast.at(use.root.Position, "slash", {
 			player = player, origin = origin, direction = direction, side = use.side, swing = use.number, pace = stats.pace, reach = reach,
 		})
-		local targets = Mobs.inFront(origin, direction, reach, 55)
+		local targets = Mobs.inFront(origin, direction, reach, 55, player)
 		for _, mob in targets do
 			local amount, isCrit = Damage.toMob(player, "Katana", Config.Damage * swing.power)
 			task.delay(impactAt, Mobs.hurt, mob, amount, direction * FLAT * swing.knock, player, { heavy = swing.isLast, crit = isCrit, track = "Katana" })
@@ -118,7 +118,7 @@ Abilities.define("WorldCut", {
 			return
 		end
 		local reach = move.reach * stats.reach
-		local targets = Mobs.inFront(origin, direction, reach, move.angle)
+		local targets = Mobs.inFront(origin, direction, reach, move.angle, player)
 		for index = 1, math.min(#targets, move.most) do
 			local mob = targets[index]
 			local away = (mob.root.Position - root.Position) * FLAT
