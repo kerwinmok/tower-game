@@ -51,21 +51,23 @@ local active = {} -- [number] = floor
 
 -- The gate in front of the boss: a sheet of light behind bars, with a lock in the middle.
 -- Whatever is on it goes away with it.
-local function buildSeal(floor, gap)
+local function buildSeal(floor)
 	local kit, info = floor.kit, floor.info
-	local seal = newPart("Seal", vec(gap, 24, 4), CFrame.new(floor.origin) * CFrame.new(0, 12, SEAL_Z), info.glow, NEON, floor.folder)
+	local place, wide, high = floor.plan.seal.place, floor.plan.seal.wide, floor.plan.seal.high
+	local middle = place * CFrame.new(0, high / 2, 0)
+	local seal = newPart("Seal", vec(wide, high, 4), CFrame.new(floor.origin) * middle, info.glow, NEON, floor.folder)
 	seal.Transparency, seal.CastShadow = 0.72, false
 	seal:SetAttribute("HitPoints", Levels.power(info.sealLevel) * 14)
 	seal:SetAttribute("Armor", UNREADY)
 	local pieces = {}
 	local function add(size, offset, color, material)
-		table.insert(pieces, kit.trim("block", size, CFrame.new(0, 12, SEAL_Z) * offset, color, material))
+		table.insert(pieces, kit.trim("block", size, middle * offset, color, material))
 	end
 	for bar = -3, 3 do
-		add(vec(1.1, 24, 5), CFrame.new(bar * gap / 7, 0, 0), kit.darker)
+		add(vec(1.1, high, 5), CFrame.new(bar * wide / 7, 0, 0), kit.darker)
 	end
-	for _, y in { -8, 8 } do
-		add(vec(gap, 1.6, 5.6), CFrame.new(0, y, 0), kit.dark)
+	for side = -1, 1, 2 do
+		add(vec(wide, 1.6, 5.6), CFrame.new(0, side * high / 3, 0), kit.dark)
 	end
 	for size, look in { [11] = { kit.dark, PAINT, 6 }, [8.6] = { info.glow, NEON, 6.3 }, [7.4] = { kit.darker, PAINT, 6.6 } } do
 		add(vec(size, size, look[3]), CFrame.Angles(0, 0, math.pi / 4), look[1], look[2])
@@ -176,7 +178,7 @@ end
 
 local function spawnBoss(floor)
 	local info = floor.info
-	floor.boss = Mobs.spawn(info.boss, info.bossLevel, floor.origin + ARENA, {
+	floor.boss = Mobs.spawn(info.boss, info.bossLevel, floor.origin + floor.plan.arena, {
 		leash = false,
 		title = info.bossTitle, -- set for a boss built from a normal enemy
 		size = info.bossSize,
@@ -324,6 +326,7 @@ local function build(floor)
 	end
 
 	Structure.onBreak(floor.seal, function()
+		local place = floor.seal.Position
 		floor.seal:Destroy()
 		floor.lid:Destroy()
 		setStage(floor, "boss")
