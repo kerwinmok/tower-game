@@ -78,6 +78,7 @@ local WorldFx = require(Client.WorldFx)
 local player = Players.LocalPlayer
 local rgb = Color3.fromRGB
 
+TravelScreen.arrive()
 Settings.start()
 Data.start()
 Frames.start()
@@ -434,7 +435,13 @@ local handlers = {
 	end,
 
 	-- Turns the view to face the way the body was put.
+	travel = function(area)
+		Ui.closeAll()
+		TravelScreen.leave(area)
+	end,
+	stayed = TravelScreen.hide,
 	arrived = function(look)
+		TravelScreen.hide()
 		local camera = Workspace.CurrentCamera
 		camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, look)
 	end,

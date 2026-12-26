@@ -17,7 +17,6 @@ local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Data = require(Client.Data)
-local Messages = require(Client.hud.Messages)
 local Ui = require(Client.Ui)
 local create = require(Client.Create)
 
@@ -87,7 +86,6 @@ return function(frame)
 		card.enter.Activated:Connect(function()
 			if number <= (me:GetAttribute("Highest") or 1) and canTravel() then
 				Ui.closeAll()
-				Messages.banner("FLOOR " .. number, info.name, info.glow)
 				Data.ask("travel", number)
 			end
 		end)
