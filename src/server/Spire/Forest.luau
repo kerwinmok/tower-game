@@ -128,6 +128,69 @@ local function layOut(seed)
 	end
 
 	local plan = { plots = {}, spots = { {}, {}, {}, {} }, landings = {}, lookouts = {}, coils = {}, drums = {}, passes = {} }
+
+	-- The path leads from pass to pass, by way of somewhere in the middle of each quarter.
+	local points = { Vector2.new(startX, -178) }
+	local ends = { Vector2.new(midX, pass[1]), Vector2.new(pass[2], midZ), Vector2.new(midX, pass[3]) }
+	local before = { Vector2.new(-1, 0), Vector2.new(0, -1), Vector2.new(1, 0) }
+	for section = 1, 3 do
+		local quarter = quarters[section]
+		table.insert(points, Vector2.new((quarter[1] + quarter[2]) / 2 + near(-34, 34), (quarter[3] + quarter[4]) / 2 + near(-34, 34)))
+		table.insert(points, ends[section] + before[section] * 26)
+		table.insert(points, ends[section] - before[section] * 26)
+	end
+	table.insert(points, arena)
+
+	-- What stands in the clearings.
+	for section = 1, 3 do
+		local quarter = quarters[section]
+		for _ = 1, random:NextInteger(2, 3) do
+			local x, z = clear(quarter, 21, 4)
+			if x then
+				local style = BuildingStyles.shaded(BuildingStyles.styles.Overgrown, random:NextInteger(1, 3))
+				table.insert(plan.plots, { style, random:NextInteger(1, 3), spot(x, 0, z), random:NextInteger(0, 3) * 90 })
+				table.insert(plan.drums, spot(x + 19, 0, z + near(-9, 9)))
+			end
+		end
+		for _ = 1, 2 do
+			local x, z = clear(quarter, 9, 5)
+			if x then
+				table.insert(plan.lookouts, { section = section, at = spot(x, 0, z), from = spot(x + near(-4, 4), 0, z - 20) })
+				table.insert(flats, { x, z - 20, 7 })
+			end
+		end
+		local x, z = clear(quarter, 9, 4)
+		if x then
+			table.insert(plan.coils, spot(x, 0, z))
+		end
+		for _ = 1, 9 do
+			x, z = clear(quarter, 7, 3)
+			if x then
+				table.insert(plan.spots[section], spot(x, 0, z))
+			end
+		end
+	end
+	for index = 1, 6 do
+		local angle = index / 6 * math.pi * 2
+		table.insert(plan.spots[4], spot(arena.X + math.cos(angle) * 42, 0, arena.Y + math.sin(angle) * 42))
+	end
+
+	plan.starts = {
+		frame(startX, -176, 0, 1),
+		frame(ends[1].X + 26, ends[1].Y, 1, 0),
+		frame(ends[2].X, ends[2].Y + 26, 0, 1),
+		frame(ends[3].X - 26, ends[3].Y, -1, 0),
+	}
+	plan.back = frame(startX, -DOOR, 0, -1)
+	plan.exit = frame(exitX, DOOR, 0, 1)
+	plan.arena = spot(arena.X, 0, arena.Y)
+	plan.passes = { frame(ends[1].X, ends[1].Y, 1, 0), frame(ends[2].X, ends[2].Y, 0, 1) }
+	plan.seal = { place = frame(ends[3].X, ends[3].Y, 1, 0), wide = PASS, high = 20 }
+	plan.arenaTrees = {}
+	for index = 1, 5 do
+		local angle = index / 5 * math.pi * 2 + near(-0.3, 0.3)
+		table.insert(plan.arenaTrees, spot(arena.X + math.cos(angle) * 57, 0, arena.Y + math.sin(angle) * 57))
+	end
 end
 
 return Forest
