@@ -32,6 +32,7 @@ local CameraFx = {
 }
 
 local clean, applied
+local held -- the way the player looked when a sequence took over the screen
 local trauma = 0
 local kick, kickVelocity = Vector3.zero, Vector3.zero
 local zoom, zoomVelocity = 0, 0
@@ -99,10 +100,23 @@ local function carried(view)
 	return (view.Rotation * CFrame.identity:Lerp(CameraFx.carry.Rotation, math.min(much, 1))) + view.Position + moved
 end
 
+-- The mouse does nothing one can see during a cutscene, so it must not turn the view
+-- either: the player would come back looking somewhere else.
+local function steady(camera)
+	local view = camera.CFrame
+	if not Cinema.isPlaying() then
+		held = nil
+		return view
+	end
+	held = held or view.Rotation
+	local focus = camera.Focus.Position
+	return held + focus - held.LookVector * (view.Position - focus).Magnitude
+end
+
 local function apply(dt)
 	dt = math.min(dt, 1 / 20)
 	local camera = Workspace.CurrentCamera
-	clean = camera.CFrame
+	clean = steady(camera)
 	clock += dt
 
 	local character = Players.LocalPlayer.Character
