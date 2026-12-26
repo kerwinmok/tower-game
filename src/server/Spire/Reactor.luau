@@ -1,0 +1,79 @@
+--[[
+	Floor 3: the Reactor Core. A climb up a round shaft with the core in its middle: from the
+	coolant floor at the bottom to a ring of servers, on to six platforms that hang in the air,
+	and up to the crown above it all.
+
+	Lifts of light lead up, and are switched on as the sections open. Whoever falls lands on
+	what is below, and can ride back up. See Hangar for what a plan has.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BuildingStyles = require(ReplicatedStorage.Shared.BuildingStyles)
+local Floors = require(ReplicatedStorage.Shared.Floors)
+local Devices = require(script.Parent.Parent.Devices)
+
+local styles = BuildingStyles.styles
+local at, vec, rgb = CFrame.new, Vector3.new, Color3.fromRGB
+local METAL, NEON, GLASS, PLATE = Enum.Material.Metal, Enum.Material.Neon, Enum.Material.Glass, Enum.Material.DiamondPlate
+
+local HALF, HIGH = Floors.SIZE / 2, 300
+local RING = { y = 70, inner = 70, outer = 150 } -- the server ring
+local DISC = { y = 140, away = 105, radius = 27 } -- the six platforms
+local CROWN = { y = 215, radius = 84 }
+local CORE = 16 -- radius
+local SIDE = 2 * math.tan(math.pi / 8) -- of an eight-sided ring, for each stud of its radius
+
+local function turn(x, y, z)
+	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+end
+
+local function facing(position, way)
+	return CFrame.lookAlong(position, way)
+end
+
+-- A spot so many degrees around the core, away studs from it.
+local function round(angle, away, y)
+	return vec(math.cos(math.rad(angle)) * away, y or 0, math.sin(math.rad(angle)) * away)
+end
+
+local function spotsAround(away, y, angles)
+	local spots = {}
+	for _, angle in angles do
+		table.insert(spots, round(angle, away, y))
+	end
+	return spots
+end
+
+local lower = spotsAround(74, 0, { 20, 66, 112, 158, 204, 250, 296, 342 })
+table.move(spotsAround(132, 0, { 45, 135, 225, 315 }), 1, 4, #lower + 1, lower)
+
+local Reactor = {
+	starts = {
+		facing(vec(0, 0, 186), vec(0, 0, -1)), facing(round(0, 128, RING.y), vec(-1, 0, 0.6)),
+		facing(round(0, DISC.away, DISC.y), vec(-1, 0, 0)), facing(vec(-60, CROWN.y, 0), vec(1, 0, 0)),
+	},
+	back = at(0, 0, 200) * turn(0, 180),
+	exit = at(62, CROWN.y, 0) * turn(0, -90),
+	arena = vec(34, CROWN.y, 0),
+	seal = { place = at(-135, DISC.y, 0) * turn(0, 90), wide = 20, high = 18 },
+	spots = {
+		lower,
+		spotsAround(110, RING.y, { 22, 67, 112, 157, 202, 247, 292, 337 }),
+		spotsAround(DISC.away, DISC.y, { 0, 60, 120, 180, 240, 300 }),
+		spotsAround(62, CROWN.y, { 20, 70, 110, 160, 200, 250, 290, 340 }),
+	},
+	plots = {},
+}
+
+for index = 0, 7 do
+	local angle = index * 45 + 22.5
+	table.insert(Reactor.plots, { if index % 2 == 0 then styles.Rack else styles.Archive, 2 + index % 2, round(angle, 166, 0), 90 - angle }) -- coolant floor
+	if index % 2 == 1 then
+		table.insert(Reactor.plots, { styles.Rack, 2, round(angle, 134, RING.y), 90 - angle }) -- server ring
+	else
+		table.insert(Reactor.plots, { styles.Rack, 1, round(angle, 88, RING.y), 90 - angle })
+	end
+end
+
+return Reactor
