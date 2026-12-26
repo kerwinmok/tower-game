@@ -51,4 +51,46 @@ function Gadgets.press(now, offset)
 	return 1 - (-left - press.stays) / press.rises, left
 end
 
+-- How far the wave from the core has come, or nil before it leaves; and seconds until it does.
+function Gadgets.pulse(now, inner, outer)
+	local pulse = Gadgets.Pulse
+	local time = now % pulse.every
+	local left = pulse.every - time
+	local radius = inner + time * pulse.speed
+	return if radius < outer then radius else nil, left, now // pulse.every
+end
+
+--[[
+	Where the hook of a crane is. Its part stands at one end of the rail with, as attributes:
+	Rail (the way to the other end), Every (seconds to get there), Shift (seconds it stood
+	still so far) and At (when it last let go, while it is busy with that).
+]]
+function Gadgets.trolley(part, now)
+	local time = (((part:GetAttribute("At") or now) - part:GetAttribute("Shift")) / part:GetAttribute("Every")) % 2
+	local share = if time < 1 then time else 2 - time
+	return part.Position + part:GetAttribute("Rail") * (share * share * (3 - 2 * share))
+end
+
+-- How far its load hangs down, from 0 to 1 on the ground, so many seconds after it let go.
+function Gadgets.load(time)
+	local crane = Gadgets.Crane
+	if time < crane.falls then
+		return (time / crane.falls) ^ 2
+	elseif time < crane.falls + crane.stays then
+		return 1
+	end
+	return math.clamp(1 - (time - crane.falls - crane.stays) / crane.rises, 0, 1)
+end
+
+--[[
+	How something gets thrown from pad.at to pad.to, pad.high studs up on the way: the speed
+	upwards, the speed along the ground, and how long the flight takes.
+]]
+function Gadgets.throw(pad, gravity)
+	local up = math.sqrt(2 * gravity * pad.high)
+	local drop = math.max(pad.high - (pad.to.Y - pad.at.Y), 0)
+	local seconds = up / gravity + math.sqrt(2 * drop / gravity)
+	return up, (pad.to - pad.at) * FLAT / seconds, seconds
+end
+
 return Gadgets
