@@ -4,6 +4,10 @@
 	level is what the enemies fight at, scale how tough the walls are, and
 	sealLevel the player level whose plain punch can just dent the Seal. reward (XP)
 	and shards are paid for the first clear, and a share of them after that.
+
+	Every floor is three sections and a boss, opened one after another by beating enemies:
+	sections has their names. height is how much room there is above the ground, and depth how
+	far below it a floor may go.
 ]]
 
 local rgb = Color3.fromRGB
@@ -12,7 +16,7 @@ local Material = Enum.Material
 local Floors = {}
 
 Floors.SIZE = 432 -- inside walls, in studs
-Floors.HEIGHT = 120
+Floors.DEPTH = 34 -- how far a floor may go below its ground
 Floors.SPACING = 395
 Floors.TOTAL = 10
 Floors.TOWER = Vector3.new(0, 0, -465) -- centre of the tower's base
@@ -36,8 +40,9 @@ function Floors.bounds(area)
 	if area == 0 then
 		return Vector3.new(-168, -4, -234), Vector3.new(168, 150, 133)
 	end
+	local info = Floors.list[area]
 	local origin, half = Floors.origin(area), Floors.SIZE / 2 - 1
-	return origin - Vector3.new(half, 4, half), origin + Vector3.new(half, Floors.HEIGHT, half)
+	return origin - Vector3.new(half, Floors.DEPTH, half), origin + Vector3.new(half, if info then info.height else 120, half)
 end
 
 -- The level of the enemies in an area.
@@ -62,8 +67,9 @@ Floors.cityMood = { -- the last hour of sun
 }
 
 Floors.list = {
-	{ -- cold steel under white daylight
-		name = "Hangar Bay", level = 3, scale = 1.4, kills = 10, alive = 9, sealLevel = 4,
+	{ -- steel in the low sun that falls in through the front
+		name = "Hangar Bay", height = 120, sections = { "Landing Bay", "Cargo Hold", "Engine Shop", "Launch Pad" },
+		about = "Open to the sky. Cranes, a test engine, and a long way down.", level = 3, scale = 1.4, kills = 12, alive = 8, sealLevel = 4,
 		mobs = { Squire = 5, Reaver = 2, Sentinel = 2 }, boss = "Bulwark", bossLevel = 6, bossTitle = "Orn, the Dock Warden", bossSize = 1.75, reward = 400, shards = 250,
 		ground = rgb(104, 112, 122), wall = rgb(98, 112, 130), glow = rgb(150, 210, 255),
 		skin = {
@@ -77,7 +83,8 @@ Floors.list = {
 		},
 	},
 	{ -- black iron lit by molten metal
-		name = "The Foundry", level = 7, scale = 2.6, kills = 14, alive = 11, sealLevel = 8,
+		name = "The Foundry", height = 130, sections = { "The Slag Yard", "The Rolling Mill", "The Casting Line", "The Crucible" },
+		about = "Islands in a lake of molten metal. Watch the presses.", level = 7, scale = 2.6, kills = 18, alive = 10, sealLevel = 8,
 		mobs = { Squire = 4, Reaver = 2.5, Sentinel = 2, Bulwark = 1.2 }, boss = "Vanguard", bossLevel = 10, bossTitle = "Varric, the Forgemaster", bossSize = 1.75, reward = 1200, shards = 650,
 		ground = rgb(108, 98, 92), wall = rgb(124, 100, 88), glow = rgb(255, 152, 70),
 		skin = {
@@ -91,7 +98,8 @@ Floors.list = {
 		},
 	},
 	{ -- white panels around a teal core
-		name = "Reactor Core", level = 11, scale = 4.2, kills = 18, alive = 12, sealLevel = 12,
+		name = "Reactor Core", height = 300, sections = { "Coolant Floor", "The Server Ring", "The High Platforms", "The Crown" },
+		about = "A climb up the core, on lifts of light. Jump over its pulse.", level = 11, scale = 4.2, kills = 24, alive = 12, sealLevel = 12,
 		mobs = { Squire = 3, Reaver = 2.5, Sentinel = 2, Bulwark = 1.5, Vanguard = 1.8 }, boss = "Regent", bossLevel = 14, reward = 3000, shards = 1400,
 		ground = rgb(148, 158, 162), wall = rgb(156, 170, 176), glow = rgb(104, 236, 214),
 		skin = {
