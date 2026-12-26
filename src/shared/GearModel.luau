@@ -51,6 +51,13 @@ local COVERS = {
 	Legs = { Kind.Pants, Kind.Shorts, Kind.DressSkirt, Kind.LeftShoe, Kind.RightShoe },
 }
 
+-- Under armor everyone wears a plain dark suit, because it leaves the joints open.
+local SUIT = rgb(26, 27, 31)
+local CLOTHES = {
+	Body = { class = "Shirt", picture = "ShirtTemplate", skin = { "TorsoColor3", "LeftArmColor3", "RightArmColor3" } },
+	Legs = { class = "Pants", picture = "PantsTemplate", skin = { "LeftLegColor3", "RightLegColor3" } },
+}
+
 local GearModel = {}
 
 GearModel.meshes = GearMeshes
@@ -186,8 +193,30 @@ function GearModel.display(item, isOne)
 	return model
 end
 
--- Hides the avatar's accessories that are under gear, and shows the others again.
+-- Changes a property for as long as isChanged, and puts what it was back after that.
+local function change(item, property, value, isChanged)
+	local before = item:GetAttribute("Own" .. property)
+	if isChanged and before == nil then
+		item:SetAttribute("Own" .. property, item[property])
+		item[property] = value
+	elseif not isChanged and before ~= nil then
+		item[property] = before
+		item:SetAttribute("Own" .. property, nil)
+	end
+end
+
+-- Hides the avatar's accessories and clothes that are under gear, and shows the others again.
 function GearModel.hideCovered(body, isWorn)
+	local colors = body:FindFirstChildOfClass("BodyColors")
+	for slot, info in CLOTHES do
+		local clothing = body:FindFirstChildOfClass(info.class)
+		if clothing then
+			change(clothing, info.picture, "", isWorn(slot))
+		end
+		for _, name in if colors then info.skin else {} do
+			change(colors, name, SUIT, isWorn(slot))
+		end
+	end
 	for _, accessory in body:GetChildren() do
 		local handle = accessory:IsA("Accessory") and accessory:FindFirstChild("Handle")
 		if handle then
