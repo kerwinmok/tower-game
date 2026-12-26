@@ -336,5 +336,62 @@ end
 --[[
 	A desk with a lever that switches devices on. They all have to be of the same kind.
 ]]
+function Devices.console(floor, kit, devices, place, action, object)
+	kit.solid(vec(4.4, 1, 3.2), place * at(0, 0.5, 0), kit.darker)
+	kit.solid(vec(2.8, 2.6, 1.8), place * at(0, 2.2, -0.2), kit.dark, METAL)
+	kit.trim("block", vec(4, 0.4, 2.6), place * at(0, 3.8, 0.1) * CFrame.Angles(math.rad(26), 0, 0), kit.darker, METAL)
+	local screen = kit.trim("block", vec(3.4, 0.16, 1.9), place * at(0, 4.06, 0.2) * CFrame.Angles(math.rad(26), 0, 0), rgb(134, 214, 150), NEON)
+	screen.Name = "Console" -- client/GadgetFx turns it red while it rests
+	CollectionService:AddTag(screen, Gadgets.TAG)
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(0.4, 4.6, 0.4), place * at(side * 2.1, 3, -0.9), kit.darker, METAL)
+	end
+	local info = Gadgets[devices[1].kind]
+	onPrompt(screen, action, object, info.waits, function(player)
+		for _, device in devices do
+			device.by, device.nextAt = player, 0
+			device.part:SetAttribute("At", clock())
+		end
+	end)
+end
+
+-- A drum of fuel. Any hit sets it off, and so does another drum going up next to it.
+function Devices.drum(floor, kit, x, z)
+	local info = Gadgets.Drum
+	local drum = kit.drum(x, 2.6, z, 4, 5.2, rgb(150, 62, 44), METAL, true)
+	drum.Name = "FuelDrum"
+	drum:SetAttribute("HitPoints", 1)
+	drum:SetAttribute("Armor", 0)
+	for _, y in { 0.5, 2.6, 4.7 } do
+		kit.drum(x, y, z, 4.3, 0.4, kit.darker, METAL).Parent = drum
+	end
+	kit.drum(x, 3.7, z, 4.12, 0.9, rgb(226, 178, 74), METAL).Parent = drum
+	local position, folder = drum.Position, drum.Parent
+
+	local function blowUp(player)
+		drum.Parent = nil
+		Broadcast.area(floor.number, "gadget", "blast", position, info.radius)
+		for _, near in Mobs.near(position, info.radius) do
+			hit(floor, near.mob, info.power * (1 - 0.5 * math.max(near.distance, 0) / info.radius), (awayFrom(near.mob.root.Position, position) + UP * 0.5) * info.knock, player)
+		end
+		task.delay(0.14, function() -- then what stands around it, with the next drum
+			if folder:IsDescendantOf(Workspace) then
+				Structure.strike(folder, position, UP, Levels.power(floor.info.level) * 7, info.radius * 0.75, if player and player.Parent then player else nil)
+			end
+		end)
+	end
+	local function arm()
+		Structure.onBreak(drum, function(player)
+			blowUp(player)
+			task.delay(info.again, function()
+				if folder:IsDescendantOf(Workspace) then
+					drum.Parent = folder
+					arm()
+				end
+			end)
+		end)
+	end
+	arm()
+end
 
 return Devices
