@@ -75,4 +75,82 @@ local function each(player)
 	return found
 end
 
+-- Adds the ones within reach to what Mobs.near found.
+function Rivals.near(position, reach, player, found)
+	for _, rival in each(player) do
+		local distance = (rival.root.Position - position).Magnitude - 1.2
+		if distance <= reach then
+			table.insert(found, { mob = rival.mob, distance = distance })
+		end
+	end
+end
+
+-- The first one that something flying this step runs into, and how far along it.
+function Rivals.onWay(player, from, step, width)
+	local best, bestAlong
+	local long = step.Magnitude
+	local direction = if long > 0 then step / long else Vector3.zAxis
+	for _, rival in each(player) do
+		local offset = rival.root.Position - from
+		local along = math.clamp(offset:Dot(direction), 0, long)
+		if (offset - direction * along).Magnitude < width + BODY and (not best or along < bestAlong) then
+			best, bestAlong = rival.mob, along
+		end
+	end
+	return best, bestAlong
+end
+
+--[[
+	damage is counted the way it is against enemies, so it is turned into a share of what a
+	player of that level can take. Against someone much weaker, one hit can be all of it.
+]]
+function Rivals.hurt(standIn, damage, knock, player, how)
+	local rival = standIn.rival
+	if not player or not Rivals.canFight(player, rival) then
+		return
+	end
+	how = how or {}
+	if how.isBurn then
+		knock = nil
+	else
+		damage *= 1 + Progression.stats(player).burn * BURNS
+		knock = (knock or Vector3.zero) * Progression.stats(player).knock * PUSH
+		knock = if knock.Magnitude > MOST_PUSH then knock.Unit * MOST_PUSH else knock
+	end
+	local level = Progression.level(rival)
+	local share = damage / (TOUGH * Levels.power(level))
+	foughtAt[player], foughtAt[rival] = os.clock(), os.clock()
+	if not Characters.hurt(rival, share * Levels.health(level), knock or Vector3.zero, player, how.crit) then
+		return
+	end
+	if not how.isBurn then
+		Goals.reach(player, "combo", Style.hit(player))
+	end
+	if not Characters.rootOf(rival) then
+		Style.knockOut(player)
+		Characters.heal(player, Progression.stats(player).leech)
+		Broadcast.to(player, "duel", rival.DisplayName, true)
+		Broadcast.to(rival, "duel", player.DisplayName, false)
+	end
+end
+
+-- Seconds since someone last fought another player.
+function Rivals.sinceFight(player)
+	return os.clock() - (foughtAt[player] or -math.huge)
+end
+
+function Rivals.set(player, isOn)
+	if isOn == (player:GetAttribute("PvP") == true) then
+		return
+	elseif not isOn and Rivals.sinceFight(player) < STAYS_ON then
+		Broadcast.to(player, "notice", string.format("You are in a fight. Try again in %d s", math.ceil(STAYS_ON - Rivals.sinceFight(player))))
+		return
+	end
+	player:SetAttribute("PvP", isOn == true)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	standIns[player], foughtAt[player] = nil, nil
+end)
+
 return Rivals
