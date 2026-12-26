@@ -18,6 +18,7 @@ local Combo = require(script.Parent.Combo)
 local Data = require(script.Parent.Data)
 local ElementFx = require(script.Parent.ElementFx)
 local Glow = require(script.Parent.Glow)
+local Recoil = require(script.Parent.Recoil)
 local RingRig = require(script.Parent.RingRig)
 local Rings = require(script.Parent.Rings)
 local Sfx = require(script.Parent.Sfx)
@@ -26,6 +27,7 @@ local View = require(script.Parent.View)
 
 local FLAT, UP = Vector3.new(1, 0, 1), Vector3.yAxis
 local CLOSE = 7 -- studs from an enemy that a cut steps up to
+local LUNGE, LUNGE_TIME = 13, 0.22 -- studs a full lunge goes, and how long that takes
 local FORMS_IN, FREE_IN = 0.42, 0.24 -- seconds to change form, and until they can strike
 
 local player = Players.LocalPlayer
@@ -77,11 +79,11 @@ local function strike(move, number, body, action, charge)
 	local target, distance = Combo.target(origin, direction, reach + 8, 40)
 	if isHeavy or (target and CameraFx.grounded) then
 		local way = if target then (target.Position - root.Position) * FLAT else direction * FLAT
-		local speed = if isHeavy then move.lunge * share else math.clamp((distance - CLOSE) * 6, 0, move.lunge)
-		if target and isHeavy then
-			speed = math.min(speed, math.max(distance - 4, 0) * 7)
-		end
-		if way.Magnitude > 0.1 then
+		local speed = if isHeavy then 0 else math.clamp((distance - CLOSE) * 6, 0, move.lunge)
+		if isHeavy then
+			local far = LUNGE * share
+			Recoil.lunge(root, way, if target then math.clamp(distance - 4, 0, far) else far, LUNGE_TIME / pace)
+		elseif way.Magnitude > 0.1 then
 			root.AssemblyLinearVelocity += way.Unit * speed
 		end
 	end

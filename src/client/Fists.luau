@@ -8,11 +8,10 @@ local Abilities = require(script.Parent.Abilities)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
-local Cinema = require(script.Parent.Cinema)
 local Combo = require(script.Parent.Combo)
 local Data = require(script.Parent.Data)
 local ElementFx = require(script.Parent.ElementFx)
-local Settings = require(script.Parent.Settings)
+local Recoil = require(script.Parent.Recoil)
 local Sfx = require(script.Parent.Sfx)
 local Striker = require(script.Parent.Striker)
 local View = require(script.Parent.View)
@@ -32,6 +31,7 @@ local KICKS = {
 
 local CLOSE = 5 -- studs from an enemy that a punch steps up to
 local STEP_REACH, STEP_ANGLE, STEP_SPEED = 13, 40, 36
+local LUNGE, LUNGE_TIME = 8, 0.17 -- studs a heavy punch carries you, and how long that takes
 
 local function connect(isHeavy, number)
 	local element = Elements.of(Data.element)
@@ -70,23 +70,19 @@ local function throw(move, number, body, action)
 	local kick = KICKS[animation]
 	CameraFx.kick(kick.X, kick.Y, kick.Z)
 
-	if isHeavy and Settings.get("cutscenes") then -- a glimpse from the side
-		Cinema.play({
-			{ start = 0, finish = 0.15, ease = "out", fov = { 72, 62 }, from = Vector3.new(7, 0.6, -1), lookAt = Vector3.new(0, 1, -5) },
-		}, body.root.CFrame, { quiet = true, weight = if View.firstPerson then 0.16 else 0.35, enter = 0.05 })
-	end
-
-	-- A step in, so punches carry weight: up to the enemy in view, or a small one.
+	-- A step in, so punches carry weight: up to the enemy in view, or a small one. A heavy
+	-- punch takes the whole body with it, and the view goes along (see Carry).
 	local root = body.root
-	if CameraFx.grounded then
-		local origin, look = View.aim(STEP_REACH)
-		local target, distance = Combo.target(origin, look, STEP_REACH, STEP_ANGLE)
-		if target and not isHeavy then
-			local way = ((target.Position - root.Position) * FLAT).Unit
-			root.AssemblyLinearVelocity += way * math.clamp((distance - CLOSE) * 5.5, 0, STEP_SPEED)
-		else
-			root.AssemblyLinearVelocity += root.CFrame.LookVector * (if isHeavy then 34 else 11)
-		end
+	local origin, look = View.aim(STEP_REACH)
+	local target, distance = Combo.target(origin, look, STEP_REACH, STEP_ANGLE)
+	if isHeavy then
+		local way = if target then target.Position - root.Position else look
+		Recoil.lunge(root, way, if target then math.clamp(distance - CLOSE, 0, LUNGE) else LUNGE, LUNGE_TIME / pace)
+	elseif CameraFx.grounded and target then
+		local way = ((target.Position - root.Position) * FLAT).Unit
+		root.AssemblyLinearVelocity += way * math.clamp((distance - CLOSE) * 5.5, 0, STEP_SPEED)
+	elseif CameraFx.grounded then
+		root.AssemblyLinearVelocity += root.CFrame.LookVector * 11
 	end
 	task.delay(move.hitAt / pace, function()
 		if action.alive then -- not dodged out of, or knocked out
