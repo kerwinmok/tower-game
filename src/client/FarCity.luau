@@ -107,4 +107,81 @@ local function drawBeyond(seed)
 	model.Parent = folder
 end
 
+-- The Spire can be seen from everywhere. This stands just inside the real one, which is not
+-- always there.
+local function drawSpire()
+	local model = Instance.new("Model")
+	model.Name = "Spire"
+	local wide = Floors.WIDTH - 12
+	local stone, dark = Color3.fromRGB(132, 138, 148), Color3.fromRGB(66, 72, 82)
+	for tier = 1, Floors.TOTAL do
+		local info = Floors.list[tier]
+		local middle = at(Floors.TOWER + vec(0, (tier - 0.5) * Floors.SPACING, 0))
+		if tier > 1 then -- the first one is open to the front
+			part(vec(wide, Floors.SPACING, wide), middle, stone:Lerp(dark, tier / 14), Enum.Material.Concrete, model)
+		end
+		part(vec(wide + 8, 12, wide + 8), middle * at(0, Floors.SPACING / 2 - 6, 0), dark, Enum.Material.Concrete, model)
+		if info and tier > 1 then
+			part(vec(wide + 4, 5, wide + 4), middle * at(0, Floors.SPACING * 0.05, 0), info.glow:Lerp(BLACK, 0.4), Enum.Material.Neon, model)
+		end
+	end
+	part(vec(58, 256, 58), at(Floors.TOWER + vec(0, Floors.TOTAL * Floors.SPACING + 128, 0)) * CFrame.Angles(0, math.pi / 4, 0), Color3.fromRGB(255, 226, 150), Enum.Material.Neon, model)
+	model.Parent = folder
+end
+
+-- Swaps the copies and the real ones.
+local function watch(copies)
+	local real = Workspace:WaitForChild("Map"):WaitForChild("Sprawl"):WaitForChild("Lots")
+	while true do
+		local now = os.clock()
+		for name, copy in copies do
+			local model = real:FindFirstChild(name)
+			local count = if model then #model:GetChildren() else 0
+			local isThere = count > 0 or (model and model:GetAttribute("Damaged"))
+			if not isThere then
+				copy.since = nil
+			else
+				copy.since = copy.since or now
+				-- Once it has gone it stays away, however little is left of the building.
+				isThere = copy.isAway or count >= (model:GetAttribute("Pieces") or 0) or now - copy.since > PATIENCE
+			end
+			if isThere ~= copy.isAway then
+				copy.isAway = isThere
+				copy.model.Parent = if isThere then nil else folder
+			end
+		end
+		task.wait(EVERY)
+	end
+end
+
+function FarCity.start()
+	if (Workspace:GetAttribute("Floor") or 0) ~= 0 then
+		return
+	end
+	task.spawn(function()
+		while not Workspace:GetAttribute("CitySeed") do
+			task.wait(0.2)
+		end
+		folder = Instance.new("Folder")
+		folder.Name = "FarCity"
+		folder.Parent = Workspace
+		local layout, copies = Sprawl.layout(), {}
+		local count = 0
+		for index, lot in layout.lots do
+			if lot.kind == "Building" then
+				local model = draw(lot, index)
+				model.Parent = folder
+				copies[model.Name] = { model = model, isAway = false }
+				count += 1
+				if count % PER_STEP == 0 then
+					task.wait()
+				end
+			end
+		end
+		drawSpire()
+		task.spawn(drawBeyond, layout.seed)
+		watch(copies)
+	end)
+end
+
 return FarCity
