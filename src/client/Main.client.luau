@@ -75,6 +75,7 @@ local View = require(Client.View)
 local ViewModel = require(Client.ViewModel)
 local Weave = require(Client.Weave)
 local WorldFx = require(Client.WorldFx)
+local Zone = require(Client.Zone)
 
 local player = Players.LocalPlayer
 local rgb = Color3.fromRGB
@@ -102,6 +103,7 @@ BowRig.start()
 ImpactFrames.start()
 Smear.start()
 Mood.start()
+Zone.start()
 Hud.build()
 Keybinds.start(Hud.buttons)
 Nameplates.start(player:WaitForChild("PlayerGui"))
