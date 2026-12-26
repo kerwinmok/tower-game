@@ -480,7 +480,8 @@ local function nearestPlayer(mob)
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("Area") == mob.area then
 			local root = Characters.rootOf(player)
-			if root and not (mob.area == 0 and Bastion.contains(root.Position)) then
+			local isLevel = root and (mob.kind.keeps ~= nil or math.abs(root.Position.Y - mob.root.Position.Y) < NOTICE_RISE)
+			if isLevel and not (mob.area == 0 and Bastion.contains(root.Position)) then
 				local distance = (root.Position - mob.root.Position).Magnitude
 				if distance < bestDistance then
 					best, bestDistance = player, distance
@@ -718,7 +719,8 @@ function think.chase(mob, now, dt)
 	local root = target and target.Parent and target:GetAttribute("Area") == mob.area and Characters.rootOf(target)
 	local fromHome = (mob.root.Position - mob.home).Magnitude
 	local isSafe = root and mob.area == 0 and Bastion.contains(root.Position)
-	if not root or isSafe or (root.Position - mob.root.Position).Magnitude > 150 or (mob.options.leash ~= false and fromHome > GIVE_UP) then
+	local isAway = root and mob.area ~= 0 and not mob.kind.keeps and math.abs(root.Position.Y - mob.root.Position.Y) > CHASE_RISE
+	if not root or isSafe or isAway or (root.Position - mob.root.Position).Magnitude > 150 or (mob.options.leash ~= false and fromHome > GIVE_UP) then
 		mob.target = nil
 		mob.state = "idle"
 		return
