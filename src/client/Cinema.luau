@@ -166,6 +166,39 @@ local function bestTurn(shot)
 	return best
 end
 
+-- Turns the camera back towards a subject that would leave the picture. Shots that look at
+-- something beyond it do that once a wall has made them come from another side.
+local function keepIn(at, subject, aim, fov)
+	local off, most = astray(at, subject, aim), fov * FRAME
+	if off <= most or off ~= off then
+		return aim
+	end
+	local toSubject, toAim = CFrame.lookAt(at, subject), CFrame.lookAt(at, aim)
+	return at + toSubject:Lerp(toAim, most / off).LookVector * 10
+end
+
+-- Falling rubble would fill the whole picture. What gets between the camera and the subject
+-- is out of sight until the next shot. Without places, brings everything back.
+local function clearRubble(from, to)
+	if not from then
+		for piece, was in cleared do
+			piece.LocalTransparencyModifier = was
+		end
+		table.clear(cleared)
+		return
+	end
+	local long = (to - from).Magnitude - 1.5
+	if long < 1 then
+		return
+	end
+	for _, piece in Workspace:GetPartBoundsInBox(CFrame.lookAt(from, to) * CFrame.new(0, 0, -long / 2), vec(LENS, LENS, long), rubble) do
+		if not cleared[piece] then
+			cleared[piece] = piece.LocalTransparencyModifier
+			piece.LocalTransparencyModifier = 1
+		end
+	end
+end
+
 local function film(shot, now)
 	local calm = GuiService.ReducedMotionEnabled
 	local progress = EASES[shot.ease or "both"](math.clamp((now - shot.start) / (shot.finish - shot.start), 0, 1))
@@ -178,11 +211,13 @@ local function film(shot, now)
 	end
 	local at, subject, aim = place(shot, progress)
 	at = turned(at, subject, show.turn)
+	local fov = mix(shot.fov, progress, 70)
 	if not shot.seesThrough then
 		local hit = Workspace:Raycast(subject, at - subject, walls)
 		if hit then
 			at = subject + (at - subject).Unit * math.max(hit.Distance - MARGIN, 0.8)
 		end
+		aim = keepIn(at, subject, aim, fov)
 	end
 	if not show.quiet then
 		Bodies.clearView(at, subject)
@@ -194,7 +229,7 @@ local function film(shot, now)
 		cframe *= CFrame.new(math.noise(beat, 1.7) * 0.16 * shot.shake, math.noise(beat, 9.2) * 0.16 * shot.shake, 0)
 			* CFrame.Angles(math.noise(beat, 21.4) * 0.05 * shot.shake, math.noise(beat, 33.8) * 0.05 * shot.shake, math.noise(beat, 47.1) * 0.07 * shot.shake)
 	end
-	return cframe, mix(shot.fov, progress, 70)
+	return cframe, fov
 end
 
 local function shotAt(now)
