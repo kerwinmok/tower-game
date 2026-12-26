@@ -15,6 +15,7 @@ end
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Enchants = require(ReplicatedStorage.Shared.Enchants)
+local Floors = require(ReplicatedStorage.Shared.Floors)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
@@ -43,6 +44,7 @@ local ElementFx = require(Client.ElementFx)
 local FireFx = require(Client.FireFx)
 local Fists = require(Client.Fists)
 local Frames = require(Client.Frames)
+local GadgetFx = require(Client.GadgetFx)
 local GearFx = require(Client.GearFx)
 local Glow = require(Client.Glow)
 local Hud = require(Client.Hud)
@@ -66,6 +68,7 @@ local Slash = require(Client.Slash)
 local Striker = require(Client.Striker)
 local Ui = require(Client.Ui)
 local Ultimate = require(Client.Ultimate)
+local Throw = require(Client.Throw)
 local View = require(Client.View)
 local ViewModel = require(Client.ViewModel)
 local Weave = require(Client.Weave)
@@ -124,6 +127,7 @@ for _, track in Mastery.ORDER do
 end
 Music.start()
 task.spawn(Lobby.start)
+task.spawn(GadgetFx.start)
 
 -- Controls -----------------------------------------------------------------------
 
@@ -415,6 +419,16 @@ local handlers = {
 	end,
 	orb = WorldFx.orb,
 	orbTaken = WorldFx.orbTaken,
+
+	-- The floors of the Spire
+	gadget = GadgetFx.seen,
+	thrown = Throw.back,
+	section = function(number, section)
+		local info = Floors.list[number]
+		Hud.banner(string.upper(info.sections[section]), "The way is open", info.glow)
+		Sfx.play("gate", 1)
+		CameraFx.shake(0.35)
+	end,
 
 	-- Turns the view to face the way the body was put.
 	arrived = function(look)
