@@ -394,4 +394,80 @@ function Devices.drum(floor, kit, x, z)
 	arm()
 end
 
+-- A coil that can be overloaded, and strikes everything around it.
+function Devices.pylon(floor, kit, x, z)
+	local info, glow = Gadgets.Pylon, kit.glowColor
+	kit.drum(x, 0.6, z, 9, 1.2, kit.darker, METAL, true)
+	kit.solid(vec(3, 9, 3), at(x, 5.6, z), kit.dark, METAL)
+	for step = 1, 3 do
+		kit.drum(x, 2.6 + step * 2.2, z, 6.4 - step, 0.7, glow, NEON)
+	end
+	local device = Devices.add(floor, kit, "Pylon", at(x, 12.4, z))
+	local desk = kit.holder(vec(x, 4, z))
+	onPrompt(desk, "Overload the coil", "Coil", info.again, function(player)
+		device.part:SetAttribute("ReadyAt", clock() + info.again)
+		local from, struck = device.frame.Position, {}
+		for _, near in Mobs.near(from - UP * 8, info.reach) do
+			if #struck < info.most then
+				table.insert(struck, near.mob.root.Position)
+				hit(floor, near.mob, info.power, (awayFrom(near.mob.root.Position, from) + UP * 0.2) * 20, player, { heavy = true, stun = info.stun })
+			end
+		end
+		Broadcast.area(floor.number, "gadget", "arc", from, struck)
+	end)
+end
+
+-- Throws whoever steps on it to another place. Their own screen does the throwing.
+function Devices.pad(floor, kit, from, to, high)
+	local steel = rgb(92, 99, 109)
+	local turn = CFrame.lookAt(Vector3.zero, (to - from) * FLAT).Rotation
+	kit.drum(from.X, from.Y + 0.15, from.Z, 10, 0.4, kit.darker, METAL)
+	kit.drum(from.X, from.Y + 0.24, from.Z, 8, 0.4, steel, Enum.Material.DiamondPlate)
+	for index = 0, 2 do -- arrows that point the way
+		for side = -1, 1, 2 do
+			kit.trim("block", vec(2.4, 0.1, 0.5), at(from) * turn * at(side * 0.9, 0.48, 1.5 - index * 1.4) * CFrame.Angles(0, side * math.rad(-32), 0), kit.glowColor, NEON)
+		end
+	end
+	Devices.add(floor, kit, "Pad", at(from), { To = kit.origin + to, High = high })
+end
+
+--[[
+	A shaft of light that carries players up by top studs, and then throws them to a spot.
+	Their own screen does that too. Returns what switches it on.
+]]
+function Devices.lift(floor, kit, from, top, to)
+	local radius = Gadgets.Lift.radius
+	kit.drum(from.X, from.Y + 0.1, from.Z, radius * 2 + 3, 0.5, kit.darker, METAL)
+	kit.drum(from.X, from.Y + 0.2, from.Z, radius * 2, 0.5, rgb(92, 99, 109), Enum.Material.DiamondPlate)
+	local device = Devices.add(floor, kit, "Lift", at(from), { Top = top, To = kit.origin + to, High = Gadgets.Lift.high })
+	return function()
+		device.part:SetAttribute("On", true)
+	end
+end
+
+-- A player says a pad is throwing them, or a lift that they are at the top of.
+function Devices.launched(player, part)
+	local root = Characters.rootOf(player)
+	if not root or typeof(part) ~= "Instance" or not part:IsA("BasePart") or not CollectionService:HasTag(part, Gadgets.TAG) then
+		return
+	end
+	local to, isLift = part:GetAttribute("To"), part.Name == "Lift"
+	if not to or isLift and not part:GetAttribute("On") then
+		return
+	end
+	local from = part.Position + UP * (if isLift then part:GetAttribute("Top") else 0)
+	if (root.Position - from).Magnitude < Gadgets.Pad.radius + 14 then
+		Guard.expect(player, part:GetAttribute("High") + (to - from).Magnitude)
+	end
+end
+
+function Devices.step(floor)
+	for _, device in floor.devices do
+		local step = kinds[device.kind]
+		if step then
+			Safe.call("Device " .. device.kind, step, device)
+		end
+	end
+end
+
 return Devices
