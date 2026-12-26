@@ -240,4 +240,47 @@ local function buildPlatforms(floor, kit, when)
 	when(4, Devices.lift(floor, high, vec(-154, 0, 0), CROWN.y - DISC.y, vec(-66, CROWN.y - DISC.y, 0)))
 end
 
+local function buildCrown(floor, kit)
+	local crown = kit.raised(CROWN.y)
+	local across = CROWN.radius * 2
+	crown.drum(0, -3, 0, across, 6, kit.info.ground, METAL, true)
+	crown.drum(0, -1.6, 0, across + 2, 2.4, kit.darker, METAL)
+	crown.drum(0, -4, 0, across + 1, 0.6, kit.glowColor, NEON)
+	crown.trim("taper", vec(96, 26, 96), at(0, -19, 0), kit.dark, METAL)
+	for _, radius in { 20, 44, 78 } do
+		crown.ring(0, 0, radius)
+	end
+	-- The end of the core sticks out in the middle
+	crown.drum(0, 1.4, 0, 22, 2.8, kit.dark, METAL, true)
+	crown.drum(0, 3, 0, 18, 0.8, kit.glowColor, NEON)
+	Devices.add(floor, crown, "Hoops", at(0, 26, 0), { Count = 3, Radius = 15, Gap = 13 })
+	Devices.add(floor, crown, "Pulse", at(0, 0.1, 0), { Inner = 12, Outer = CROWN.radius })
+	for index = 0, 7 do -- the points of the crown
+		local place = turn(0, index * 45 + 22.5) * at(0, 0, CROWN.radius - 5)
+		crown.solid(vec(9, 9, 6), place * at(0, 4.5, 0), kit.darker, METAL)
+		crown.trim("block", vec(6, 40, 3.4), place * at(0, 26, 2) * turn(8), kit.dark, METAL)
+		crown.trim("block", vec(1, 30, 0.5), place * at(0, 28, 0.6) * turn(8), kit.glowColor, NEON)
+	end
+	for _, angle in { 45, 135, 225, 315 } do
+		local spot = round(angle, 54)
+		Devices.pylon(floor, crown, spot.X, spot.Z)
+	end
+	crown.skylight(0, 0, 60, 60)
+	crown.light(vec(0, 30, 0), 60, 1.4)
+end
+
+function Reactor.build(floor, kit, pause, when)
+	buildShaft(kit)
+	pause()
+	buildCore(floor, kit)
+	pause()
+	buildCoolantFloor(floor, kit, when)
+	pause()
+	buildServerRing(floor, kit, when)
+	pause()
+	buildPlatforms(floor, kit, when)
+	pause()
+	buildCrown(floor, kit)
+end
+
 return Reactor
