@@ -124,4 +124,67 @@ local function since(part, now)
 	return from and now - from
 end
 
+-- What each kind looks like ---------------------------------------------------------------
+-- make(item, part) builds it, and step(item, part, now, dt) moves it.
+
+local kinds = {}
+
+kinds.Console = {
+	step = function(_, part, now)
+		local left = (part:GetAttribute("ReadyAt") or 0) - now
+		Ui.set(part, "Color", if left <= 0 then READY else RESTING)
+	end,
+}
+
+kinds.Pylon = {
+	make = function(item, part)
+		item.ball = solid(item, "ball", Vector3.one * 2.6, item.glow, NEON)
+		item.ball.CFrame = part.CFrame
+		item.shell = solid(item, "ball", Vector3.one * 4, item.glow, Enum.Material.ForceField)
+		item.shell.CFrame = part.CFrame
+	end,
+	step = function(item, part, now)
+		local left = (part:GetAttribute("ReadyAt") or 0) - now
+		local share = if left <= 0 then 1 else math.clamp(1 - left / Gadgets.Pylon.again, 0, 1) * 0.6
+		item.ball.Size = Vector3.one * (1.2 + 1.4 * share + 0.25 * math.sin(now * 5) * share)
+		item.ball.Color = DARK:Lerp(item.glow, share)
+		item.shell.Transparency = if left <= 0 then 0 else 1
+	end,
+}
+
+kinds.Pad = {
+	step = function(item, part, now)
+		if now > (item.nextRing or 0) and item.away < 90 then
+			item.nextRing = now + 1.7
+			Glow.ring(part.Position + UP * 0.8, 6, 0.22, 0.9, item.glow)
+		end
+	end,
+}
+
+kinds.Lift = {
+	make = function(item, part)
+		local top, radius = part:GetAttribute("Top"), Gadgets.Lift.radius
+		item.shaft = solid(item, "rod", vec(top, radius * 2, radius * 2), item.glow, NEON, 1)
+		item.shaft.CFrame = part.CFrame * at(0, top / 2, 0) * LYING
+		item.base = solid(item, "rod", vec(0.3, radius * 2, radius * 2), item.glow, NEON, 1)
+		item.base.CFrame = part.CFrame * at(0, 0.3, 0) * LYING
+		local box = solid(item, "block", vec(radius * 1.5, 0.2, radius * 1.5), item.glow, METAL, 1)
+		box.CFrame = part.CFrame
+		item.flow = create("ParticleEmitter", {
+			Texture = "rbxasset://textures/particles/SquareParticle.png", Color = ColorSequence.new(item.glow), LightEmission = 1, LightInfluence = 0, Brightness = 2,
+			Size = NumberSequence.new(0.3), Squash = NumberSequence.new(3), Orientation = Enum.ParticleOrientation.VelocityParallel, EmissionDirection = Enum.NormalId.Top,
+			Speed = NumberRange.new(38, 60), Lifetime = NumberRange.new(top / 60, top / 46), SpreadAngle = Vector2.zero, Rate = 26, Enabled = false,
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.8, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+		}, box)
+		item.arcs = circle(item, 0.5, item.glow)
+	end,
+	step = function(item, part, now)
+		local isOn = part:GetAttribute("On") == true
+		item.shaft.Transparency = if isOn then 0.9 + 0.03 * math.sin(now * 3) else 1
+		item.base.Transparency = if isOn then 0.45 else 1
+		item.flow.Enabled = isOn and Quality.now.particles > 0.4
+		setCircle(item.arcs, part.Position + UP * (now * 26 % part:GetAttribute("Top")), if isOn then Gadgets.Lift.radius else nil)
+	end,
+}
+
 return GadgetFx
