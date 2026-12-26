@@ -202,4 +202,122 @@ local function buildRollingMill(floor, kit)
 	watchpost(kit, 2, 78, -22)
 end
 
+-- A trough that runs over the islands, with two spouts that can be opened.
+local function buildCastingLine(floor, kit)
+	kit.trim("block", vec(300, 5, 9), at(0, 58, -146), kit.dark, METAL)
+	kit.trim("block", vec(300, 0.5, 6), at(0, 60.4, -146), MOLTEN, NEON)
+	for index = -3, 3 do
+		kit.trim("block", vec(2, HIGH - 60, 2), at(index * 46, (HIGH + 60) / 2, -146), kit.darker, METAL)
+		kit.trim("block", vec(3, 7, 12), at(index * 46, 58, -146), kit.darker, METAL)
+	end
+	local function spouts(places, desk)
+		local pours = {}
+		for _, x in places do
+			kit.trim("taper", vec(9, 8, 9), at(x, 52, -146), kit.darker, METAL)
+			kit.drum(x, 0.05, -146, 36, 0.12, rgb(52, 46, 44), CONCRETE)
+			kit.ring(x, -146, 18.4, HAZARD)
+			table.insert(pours, Devices.add(floor, kit, "Pour", at(x, 0.1, -146), { Radius = 18, From = 48 }))
+		end
+		Devices.console(floor, kit, pours, desk, "Open the spouts", "Casting line")
+	end
+	spouts({ 134 }, at(98, 0, -112) * turn(0, 180))
+	spouts({ -28, 28 }, at(0, 0, -108) * turn(0, 180))
+	spouts({ -140 }, at(-100, 0, -104) * turn(0, 180))
+	pile(kit, 184, -96, 13, 6)
+	pile(kit, -184, -92, 14, 7)
+	for _, spot in { { 172, -150 }, { 110, -160 }, { 46, -188 }, { -46, -110 }, { -178, -150 }, { -120, 22 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+	Devices.pad(floor, kit, vec(-160, 0, -90), vec(-160, 0.4, -20), 26)
+	watchpost(kit, 3, 70, -112)
+	watchpost(kit, 3, -70, -190)
+	watchpost(kit, 3, -72, -104)
+	watchpost(kit, 3, -204, -58)
+end
+
+-- The great crucible over the middle, which can be tipped once the Seal is gone.
+local function buildCrucible(floor, kit, when)
+	kit.trim("taper", vec(64, 40, 64), at(0, 88, 0), kit.dark, METAL)
+	kit.trim("octo", vec(70, 7, 70), at(0, 106, 0), kit.darker, METAL)
+	kit.trim("octo", vec(60, 1, 60), at(0, 109, 0), MOLTEN, NEON)
+	kit.trim("octo", vec(56, 4, 56), at(0, 78, 0), kit.darker, METAL)
+	kit.trim("taper", vec(16, 12, 16), at(0, 63, 0), kit.darker, METAL)
+	kit.trim("rod", vec(1, 9, 9), at(0, 57.2, 0) * turn(0, 0, 90), HOT, NEON)
+	for side = 0, 3 do
+		local arm = turn(0, side * 90 + 45)
+		kit.trim("block", vec(3, 34, 3), arm * at(0, 122, 34) * turn(-14), kit.darker, METAL)
+		kit.trim("block", vec(1.4, 26, 1.4), arm * at(0, 90, 30.6) * turn(9), MOLTEN, NEON)
+	end
+	kit.light(vec(0, 50, 0), 60, 3, MOLTEN)
+	kit.light(vec(0, 20, 0), 50, 1.4, HOT)
+	for _, radius in { 22, 40, 56 } do
+		kit.ring(0, 0, radius, if radius == 22 then MOLTEN else nil)
+	end
+	kit.drum(0, 0.05, 0, 44, 0.1, rgb(50, 44, 42), CONCRETE)
+	local pour = Devices.add(floor, kit, "Pour", at(0, 0.1, 0), { Radius = 22, From = 57 })
+	for side = -1, 1, 2 do
+		Devices.console(floor, kit, { pour }, at(0, 0, side * 52) * turn(0, if side == 1 then 180 else 0), "Tip the crucible", "Crucible")
+	end
+	for _, spot in { { -50, 50 }, { 50, 50 }, { 50, -50 }, { -50, -50 } } do
+		kit.pillar(spot[1], spot[2], 6, 26)
+		kit.light(vec(spot[1] * 0.86, 24, spot[2] * 0.86), 40, 1.2)
+	end
+	for _, spot in { { 30, 50 }, { -30, -50 }, { 50, -26 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+	-- A wall of heat keeps everyone off this island until the Seal is broken.
+	local shields = {}
+	for side = 0, 3 do
+		local edge = turn(0, side * 90) * at(0, 0, 60)
+		table.insert(shields, kit.barrier(vec(122, HIGH - LAVA, 2), edge * at(0, (HIGH + LAVA) / 2, 0)))
+		local sheet = kit.trim("block", vec(120, 30, 0.6), edge * at(0, 13, 0), MOLTEN, Enum.Material.ForceField)
+		sheet.Transparency = 0.2
+		table.insert(shields, sheet)
+	end
+	when(4, function()
+		for _, shield in shields do
+			shield:Destroy()
+		end
+	end)
+	-- The Seal's frame
+	for side = -1, 1, 2 do
+		kit.solid(vec(10, 32, 8), at(-78, 14, side * 17), kit.darker, METAL)
+		for face = -1, 1, 2 do
+			kit.glow(vec(0.4, 20, 1), at(-78 + face * 5.1, 13, side * 17))
+		end
+	end
+	kit.solid(vec(9, 6, 42), at(-78, 27, 0), kit.dark, METAL)
+end
+
+function Foundry.build(floor, kit, pause, when)
+	buildHall(kit)
+	Devices.add(floor, kit, "Lava", at(0, LAVA, 0), { Half = HALF })
+	pause()
+	for index, island in ISLANDS do
+		kit.deck(island[1], island[2], island[3], island[4], THICK, index)
+		if index % 3 == 0 then
+			pause()
+		end
+	end
+	local function bridge(x1, z1, x2, z2, isOut)
+		return kit.bridge(vec(x1, 0, z1), vec(x2, 0, z2), WAY, isOut)
+	end
+	bridge(-65, 150, -35, 150, true)
+	when(2, bridge(55, 150, 85, 150))
+	bridge(146, 80, 146, 46, true)
+	when(3, bridge(146, -54, 146, -84))
+	bridge(84, -132, 55, -132, true)
+	bridge(-55, -132, -85, -132, true)
+	bridge(-140, -80, -140, -35, true)
+	kit.bridge(vec(-95, 0, 0), vec(-60, 0, 0), 28, true)
+	pause()
+	buildSlagYard(floor, kit)
+	pause()
+	buildRollingMill(floor, kit)
+	pause()
+	buildCastingLine(floor, kit)
+	pause()
+	buildCrucible(floor, kit, when)
+end
+
 return Foundry
