@@ -39,7 +39,7 @@ local SQUARE = { Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 0, RightLeg = 0
 
 local Characters = {}
 
--- Set by Main: where a player should come back.
+-- Set by Main: where a player should come back, given where they were knocked out, if they were.
 Characters.spawnPoint = nil
 -- Set by Combat: called when an attack is dodged.
 Characters.onDodged = nil
@@ -53,6 +53,7 @@ local immuneUntil = {}
 local windAt = {} -- when Second Wind can save them again
 local missingSince = {}
 local spawning = {}
+local fellAt = {} -- where they were knocked out
 local gaveUp = {} -- those who went down by choice, with the reset button
 
 local function attempt(times, fn, ...)
@@ -137,7 +138,8 @@ local function standUp(player)
 	character:SetAttribute("Running", nil)
 	lastHurt[player] = nil
 	Vitals.fill(player)
-	Characters.arrive(player, Characters.spawnPoint(player))
+	Characters.arrive(player, Characters.spawnPoint(player, fellAt[player]))
+	fellAt[player] = nil
 	Characters.makeImmune(player, 1.5)
 	Characters.onStood(player, gaveUp[player] == true)
 	gaveUp[player] = nil
@@ -155,6 +157,7 @@ function Characters.knockOut(player, knock, byChoice)
 	Loadouts.reset(player)
 	Ragdoll.set(character, true) -- first, or the empty health bar would knock them out once more
 	humanoid.Health = 0
+	fellAt[player] = root.Position
 	Broadcast.at(root.Position, "down", character, knock or Vector3.zero)
 	task.delay(Players.RespawnTime, function()
 		if player.Character == character and player.Parent == Players then

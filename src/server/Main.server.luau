@@ -22,11 +22,14 @@ local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
 local Requests = require(script.Parent.Requests)
 local Safe = require(script.Parent.Safe)
+local Sprawl = require(script.Parent.Sprawl)
 local Style = require(script.Parent.Style)
 local Tower = require(script.Parent.Tower)
 local Training = require(script.Parent.Training)
+local Travel = require(script.Parent.Travel)
 local Vitals = require(script.Parent.Vitals)
 local Wallet = require(script.Parent.Wallet)
+local World = require(script.Parent.World)
 require(script.Parent.Combat)
 require(script.Parent.Forms)
 require(script.Parent.Katana)
@@ -34,9 +37,12 @@ require(script.Parent.Rings)
 
 local STOREY = 12
 
-Characters.spawnPoint = function(player)
+Characters.spawnPoint = function(player, fellAt)
 	local floor = player:GetAttribute("Area") or 0
-	return if floor == 0 then Bastion.spawnPoint() else Tower.spawnPoint(floor)
+	if floor ~= 0 then
+		return Tower.spawnPoint(floor)
+	end
+	return fellAt and Sprawl.pointAfter(player, fellAt) or Bastion.spawnPoint()
 end
 Guard.rootOf = Characters.rootOf
 Guard.place = Characters.place
@@ -46,10 +52,18 @@ Guard.topSpeed = function(player)
 	return base * Progression.stats(player).speed
 end
 
+World.decide()
+if World.floor == 0 then
+	Sprawl.choose()
+end
 GearModel.load()
 Profile.start()
-City.start()
-Bastion.start()
+Travel.start()
+if World.floor == 0 then
+	City.start()
+	Bastion.start()
+	task.spawn(Safe.call, "Sprawl", Sprawl.start, Bastion.spawnPoint) -- takes a few seconds, and nobody has to wait
+end
 Collapse.start()
 Tower.start(Bastion.spawnPoint)
 Vitals.start()
@@ -98,7 +112,7 @@ local function rebuild(building)
 	building.model:Destroy()
 	Buildings.construct(building, isOccupied)
 	if not building.removed then
-		Broadcast.area(building.area, "rebuilt", building.cframe, building.size)
+		Broadcast.at(building.cframe.Position, "rebuilt", building.cframe, building.size)
 	end
 end
 
