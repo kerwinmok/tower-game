@@ -170,7 +170,7 @@ local function dropAbove(building, floor, velocity, spin)
 	building.model:SetAttribute("Cuttable", false)
 	building.cuts = math.huge
 	Structure.creditFall(building, building.floors - floor)
-	Broadcast.area(building.area, "buckle", building.cframe * CFrame.new(0, line, 0), building.size)
+	Broadcast.at(building.cframe.Position, "buckle", building.cframe * CFrame.new(0, line, 0), building.size)
 end
 
 -- Drops every piece that no longer reaches the ground through solid neighbours.
@@ -258,7 +258,7 @@ local function dropUnsupported(building)
 	end)
 	for _, group in groups do
 		if #group == 1 and group[1].Name == "Glass" then
-			Broadcast.area(building.area, "glass", group[1].ExtentsCFrame, group[1].ExtentsSize)
+			Broadcast.at(building.cframe.Position, "glass", group[1].ExtentsCFrame, group[1].ExtentsSize)
 			group[1]:Destroy()
 		else
 			drop(building, group, Vector3.zero, Vector3.zero)

@@ -185,8 +185,13 @@ function Mobs.inFront(origin, direction, reach, angle)
 	return found
 end
 
+-- To everyone who could see it.
+local function tell(mob, kind, ...)
+	Broadcast.at(mob.root.Position, kind, ...)
+end
+
 local function animate(mob, name, speed)
-	Broadcast.area(mob.area, "animate", mob.model, name, speed)
+	tell(mob, "animate", mob.model, name, speed)
 end
 
 -- by is whoever landed the last hit, and isHeavy whether it was a heavy one.
@@ -218,7 +223,7 @@ local function knockOut(mob, knock, by, isHeavy)
 		end
 	end
 
-	Broadcast.area(mob.area, "knockout", mob.model, position, LIMP_FOR)
+	tell(mob, "knockout", mob.model, position, LIMP_FOR)
 	mob.humanoid.Health = 0
 	Ragdoll.set(mob.model, true)
 	mob.root.AssemblyLinearVelocity = knock * 1.5 + Vector3.yAxis * 22
@@ -339,7 +344,7 @@ end
 local function breakOff(mob, name)
 	mob.model:SetAttribute(if name == "Shield" then "Shield" else "Plates", nil)
 	MobBodies.showPieces(mob.model, name, false)
-	Broadcast.area(mob.area, "broken", mob.model, name)
+	tell(mob, "broken", mob.model, name)
 	stagger(mob, BROKEN)
 end
 
@@ -454,7 +459,7 @@ function Mobs.hurt(mob, damage, knock, player, how)
 		left = if left <= 0 then most else left -- it never goes down
 	end
 	mob.humanoid.Health = math.max(left, 0)
-	Broadcast.area(mob.area, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn, note)
+	tell(mob, "hurt", mob.model, damage, knock, how.crit, player, how.isBurn, note)
 	if mob.humanoid.Health <= 0 then
 		knockOut(mob, knock, player, how.heavy)
 		return
@@ -535,11 +540,11 @@ local function beginAttack(mob, index)
 	mob.humanoid:MoveTo(mob.root.Position)
 	animate(mob, attack.windup, 1)
 	if attack.shot then
-		Broadcast.area(mob.area, "aim", mob.model, mob.target.Character, attack.delay, attack.shot)
+		tell(mob, "aim", mob.model, mob.target.Character, attack.delay, attack.shot)
 		return
 	end
 	local travel = (attack.lunge or 0) * (attack.lungeTime or 0)
-	Broadcast.area(mob.area, "warn", mob.model, AttackShape.of(attack, mob.grow, travel), attack.delay)
+	tell(mob, "warn", mob.model, AttackShape.of(attack, mob.grow, travel), attack.delay)
 end
 
 -- Players inside the attack's shape with no wall in the way.
@@ -590,7 +595,7 @@ local function shoot(mob)
 	mob.untilTime = os.clock() + attack.recover
 	for index = 1, shot.count do
 		local direction = (aim * CFrame.Angles(0, math.rad((index - (shot.count + 1) / 2) * (shot.fan or 0)), 0)).LookVector
-		Broadcast.area(mob.area, "bolt", mob.model, muzzle, direction, shot)
+		tell(mob, "bolt", mob.model, muzzle, direction, shot)
 		task.spawn(Safe.call, "Bolt", fly, mob, muzzle, direction)
 	end
 end
@@ -615,7 +620,7 @@ local function land(mob)
 		Structure.strike(mob.root, point, look, Levels.power(mob.level) * attack.breaks, reach)
 	end
 	if attack.radius then
-		Broadcast.area(mob.area, "smash", origin - Vector3.yAxis * 3 * mob.scale, reach)
+		tell(mob, "smash", origin - Vector3.yAxis * 3 * mob.scale, reach)
 	end
 end
 
