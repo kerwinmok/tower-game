@@ -16,6 +16,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Catalog = require(Shared.Catalog)
 local Config = require(Shared.Config)
 local Elements = require(Shared.Elements)
+local Limbs = require(Shared.Limbs)
 local RingPool = require(Shared.RingPool)
 local Shapes = require(Shared.Shapes)
 local Actor = require(script.Parent.Actor)
@@ -200,9 +201,9 @@ end
 local function stageOf(rig)
 	local actor = Actor.of(rig.model)
 	if actor then
-		return { right = actor.arm.CFrame, left = actor.model["Left Arm"].CFrame, chest = actor.torso.CFrame, look = actor.torso.CFrame.LookVector, length = 1, scale = 1, blade = 1, actor = actor }
+		return { right = actor.arm.CFrame, left = Limbs.mount(actor.model, "Left Arm").CFrame, chest = actor.torso.CFrame, look = actor.torso.CFrame.LookVector, length = 1, scale = 1, blade = 1, actor = actor }
 	end
-	local torso = rig.model.Torso
+	local torso = Limbs.mount(rig.model, "Torso")
 	if rig.player == Players.LocalPlayer and View.firstPerson then
 		if not ViewModel.rightArm then
 			return nil -- the camera is somewhere else, and the body is hidden
@@ -210,7 +211,7 @@ local function stageOf(rig)
 		local camera = Workspace.CurrentCamera.CFrame
 		return { right = ViewModel.rightArm, left = ViewModel.leftArm, chest = CFrame.new(rig.model.HumanoidRootPart.Position) * camera.Rotation, look = camera.LookVector, length = ViewModel.SCALE * 0.95, scale = ViewModel.RING_SCALE, blade = ViewModel.BLADE, grip = ViewModel.grip, isFirst = true }
 	end
-	return { right = rig.model["Right Arm"].CFrame, left = rig.model["Left Arm"].CFrame, chest = torso.CFrame, look = rig.model.HumanoidRootPart.CFrame.LookVector, length = 1, scale = 1, blade = 1 }
+	return { right = Limbs.mount(rig.model, "Right Arm").CFrame, left = Limbs.mount(rig.model, "Left Arm").CFrame, chest = torso.CFrame, look = rig.model.HumanoidRootPart.CFrame.LookVector, length = 1, scale = 1, blade = 1 }
 end
 
 local function armOf(stage, side)
@@ -566,8 +567,8 @@ end
 
 local function isWearing(model)
 	return model:GetAttribute("Weapon") == "Rings" and not model:GetAttribute("Down")
-		and model:FindFirstChild("Right Arm") ~= nil and model:FindFirstChild("Left Arm") ~= nil
-		and model:FindFirstChild("Torso") ~= nil and model:FindFirstChild("HumanoidRootPart") ~= nil
+		and Limbs.mount(model, "Right Arm") ~= nil and Limbs.mount(model, "Left Arm") ~= nil
+		and Limbs.mount(model, "Torso") ~= nil and model:FindFirstChild("HumanoidRootPart") ~= nil
 end
 
 local function step(dt)
@@ -579,7 +580,7 @@ local function step(dt)
 		local model = player.Character
 		if model and not rigs[model] and model.Parent and isWearing(model) then
 			rigs[model] = newRig(model, player)
-			Sfx.playAt("ringHome", model.Torso.Position, 0.8)
+			Sfx.playAt("ringHome", Limbs.mount(model, "Torso").Position, 0.8)
 		end
 	end
 	for model, rig in rigs do

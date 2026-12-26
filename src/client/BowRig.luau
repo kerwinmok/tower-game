@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Elements = require(ReplicatedStorage.Shared.Elements)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Actor = require(script.Parent.Actor)
 local BowState = require(script.Parent.BowState)
@@ -149,11 +150,11 @@ end
 local function gripOf(rig, state)
 	local actor = Actor.of(rig.model)
 	if actor then
-		return actor.model["Left Arm"].CFrame * HAND, 1
+		return Limbs.mount(actor.model, "Left Arm").CFrame * HAND, 1
 	elseif rig.player == Players.LocalPlayer and View.firstPerson then
 		return ViewModel.bow, ViewModel.BOW_SCALE
 	end
-	local grip = rig.model["Left Arm"].CFrame * HAND
+	local grip = Limbs.mount(rig.model, "Left Arm").CFrame * HAND
 	return grip * CFrame.Angles(0, 0, -math.rad(78) * state.flat), 1
 end
 
@@ -199,7 +200,7 @@ local function step(rig)
 end
 
 local function isHolding(model)
-	return model:GetAttribute("Weapon") == "Bow" and not model:GetAttribute("Down") and model:FindFirstChild("Left Arm") ~= nil and model:FindFirstChild("Torso") ~= nil
+	return model:GetAttribute("Weapon") == "Bow" and not model:GetAttribute("Down") and Limbs.mount(model, "Left Arm") ~= nil and Limbs.mount(model, "Torso") ~= nil
 end
 
 -- A bow that nobody holds. Returns { [part] = where it is from the middle }.

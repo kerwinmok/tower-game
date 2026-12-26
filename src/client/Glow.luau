@@ -6,6 +6,7 @@
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Limbs = require(game:GetService("ReplicatedStorage").Shared.Limbs)
 local R6Animator = require(game:GetService("ReplicatedStorage").Shared.R6Animator)
 local Frames = require(script.Parent.Frames)
 local Pool = require(script.Parent.Pool)
@@ -321,7 +322,7 @@ end
 function Glow.ghost(model, color, duration)
 	if model then
 		showGhost(function(name)
-			local limb = model:FindFirstChild(name)
+			local limb = Limbs.mount(model, name)
 			return if limb then limb.CFrame else AWAY
 		end, color, duration)
 	end

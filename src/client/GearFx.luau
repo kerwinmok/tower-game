@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local ArmorStyles = require(game:GetService("ReplicatedStorage").Shared.ArmorStyles)
+local Limbs = require(game:GetService("ReplicatedStorage").Shared.Limbs)
 local Bodies = require(script.Parent.Bodies)
 local Cinema = require(script.Parent.Cinema)
 local Glow = require(script.Parent.Glow)
@@ -130,14 +131,14 @@ end
 local function build(folder, gear)
 	letGo(gear)
 	local body = folder.Parent
-	local torso = body and body:FindFirstChild("Torso")
+	local torso = body and Limbs.mount(body, "Torso")
 	gear.isDirty, gear.torso = false, torso
 	gear.chains, gear.turbines, gear.pistons, gear.lights, gear.emitters, gear.boosters = {}, {}, {}, {}, {}, {}
 	if not torso then
 		return
 	end
 	gear.body = body
-	gear.legs = { { part = body:FindFirstChild("Left Leg"), x = -0.5 }, { part = body:FindFirstChild("Right Leg"), x = 0.5 } }
+	gear.legs = { { part = Limbs.mount(body, "Left Leg"), x = -0.5 }, { part = Limbs.mount(body, "Right Leg"), x = 0.5 } }
 	gear.isMine = body == Players.LocalPlayer.Character
 	gear.last = torso.CFrame
 	local trim = ArmorStyles.trim(folder:GetAttribute("Element"))
@@ -156,7 +157,7 @@ local function build(folder, gear)
 	end
 	local spots = { Hat = { "Head", vec(0, 0.5, 0.2) }, Body = { "Torso", vec(0, 0, 0.6) }, Gloves = { "Right Arm", vec(0, -0.8, 0) }, Legs = { "Left Leg", vec(0, -0.4, 0) } }
 	for slot, spot in spots do
-		local limb = body:FindFirstChild(spot[1])
+		local limb = Limbs.mount(body, spot[1])
 		if limb and (folder:GetAttribute(slot .. "Rarity") or 0) >= EPIC then
 			table.insert(gear.emitters, motes(limb, spot[2], trim))
 		end
@@ -168,7 +169,7 @@ local function build(folder, gear)
 	end
 	if folder:GetAttribute("Legs") == RAILBREAKER and folder:GetAttribute("LegsRarity") >= RARE then
 		for _, name in { "Left Leg", "Right Leg" } do
-			local flame = booster(body[name], trim)
+			local flame = booster(Limbs.mount(body, name), trim)
 			flame.isBooster = true
 			table.insert(gear.emitters, flame)
 		end

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Quiver = require(ReplicatedStorage.Shared.Quiver)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Abilities = require(script.Parent.Abilities)
@@ -68,7 +69,7 @@ local function muzzleOf(body)
 	if body.model == player.Character and ViewModel.bow then
 		return (ViewModel.bow * CFrame.new(0, 0, -0.5)).Position
 	end
-	local arm = body.model:FindFirstChild("Left Arm")
+	local arm = Limbs.mount(body.model, "Left Arm")
 	return if arm then (arm.CFrame * CFrame.new(0, -1.6, 0)).Position else body.root.Position + EYES
 end
 

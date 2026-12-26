@@ -1,4 +1,4 @@
--- Animates every R6 body on this screen: you, other players, enemies, and the people who
+-- Animates every body on this screen: you, other players, enemies, and the people who
 -- live in the Bastion (tagged Keeper, with how they stand as their Stance attribute).
 
 local CollectionService = game:GetService("CollectionService")
@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
 local R6Animator = require(ReplicatedStorage.Shared.R6Animator)
@@ -70,7 +71,7 @@ local function refreshCoats(model)
 	if wants and not coats[model] then
 		coats[model] = {}
 		for _, name in { "Right Arm", "Left Arm" } do
-			local arm = model:FindFirstChild(name)
+			local arm = Limbs.mount(model, name)
 			if arm then
 				local coat = StoneCoat.new(model, false, STONE_SIZE)
 				coat:weldTo(arm)
@@ -97,11 +98,11 @@ local function refreshSword(model)
 		body.isArmed = stance ~= nil or mob and mob.stance ~= nil or false
 	end
 	if wants and not swords[model] then
-		local arm = model:FindFirstChild("Right Arm")
+		local arm = Limbs.mount(model, "Right Arm")
 		if arm then
 			swords[model] = Sword.new(model, false, 1, model)
 			swords[model]:weldTo(arm)
-			sheaths[model] = Sword.sheath(model, model.Torso)
+			sheaths[model] = Sword.sheath(model, Limbs.mount(model, "Torso"))
 		end
 	elseif not wants and swords[model] then
 		dropSword(model)

@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local R6Animator = require(ReplicatedStorage.Shared.R6Animator)
 local R6Poses = require(ReplicatedStorage.Shared.R6Poses)
 local Cinema = require(script.Parent.Cinema)
@@ -95,9 +96,9 @@ function Actor.new(character, frame, lasts, isUnarmed)
 		character = character,
 		isMine = character == Players.LocalPlayer.Character,
 		root = root,
-		torso = model.Torso,
+		torso = Limbs.mount(model, "Torso"),
 		head = model.Head,
-		arm = model["Right Arm"],
+		arm = Limbs.mount(model, "Right Arm"),
 		animator = animator,
 		base = frame,
 		lift = 0, room = 1,
