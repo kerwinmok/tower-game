@@ -246,5 +246,104 @@ end
 	A road overhead, over the street between two rows. It starts with a slope up from the
 	street at one side of the city, and ends at the wall on the other.
 ]]
+local function buildOverpass(kits, bridge, side)
+	local number = select(2, Sprawl.zoneAt(vec(0, 0, bridge.z)))
+	local kit = kits[number]
+	local start, stop = side * (Sprawl.HALF - 24), -side * (Sprawl.HALF - 2)
+	local top = start - side * RAMP
+	local slope = CFrame.lookAt(vec((start + top) / 2, bridge.high / 2, bridge.z), vec(top, bridge.high, bridge.z))
+	kit.solid(vec(ROAD, 1.6, math.sqrt(RAMP ^ 2 + bridge.high ^ 2) + 2), slope * at(0, -0.8, 0), nil, PLATE)
+	local long = math.abs(stop - top)
+	local pieces = math.ceil(long / 120)
+	for index = 1, pieces do
+		local x = top + (stop - top) * (index - 0.5) / pieces
+		kit.solid(vec(long / pieces, 2, ROAD), at(x, bridge.high - 1, bridge.z), kit.info.wall, CONCRETE)
+		for edge = -1, 1, 2 do
+			kit.solid(vec(long / pieces, 3, 0.8), at(x, bridge.high + 1, bridge.z + edge * (ROAD / 2 - 0.4)), kit.dark, CONCRETE)
+			kit.trim("block", vec(long / pieces, 2.6, 1.2), at(x, bridge.high - 2.6, bridge.z + edge * (ROAD / 2 - 2)), kit.darker, METAL)
+			kit.trim("block", vec(long / pieces, 0.5, 0.3), at(x, bridge.high + 1.6, bridge.z + edge * (ROAD / 2 + 0.1)), kit.info.lamp:Lerp(kit.dark, 0.4), METAL)
+		end
+	end
+	for column = 1, Sprawl.COLUMNS do -- posts, halfway between the crossings
+		local x = Sprawl.spot(1, column).X
+		if (top - x) * side > 6 then
+			kit.solid(vec(4, bridge.high - 3, 4), at(x, (bridge.high - 3) / 2, bridge.z), kit.info.wall, CONCRETE)
+			kit.solid(vec(6, 3, 12), at(x, bridge.high - 3.4, bridge.z), kit.dark, CONCRETE)
+			kit.trim("block", vec(5.4, 3, 5.4), at(x, 1.5, bridge.z), kit.darker, METAL)
+		end
+	end
+end
+
+-- The wall of the old city, with the gate that leads out.
+local function buildWall(folder)
+	local newPart = Buildings.newPart
+	local wall, dark, light = rgb(112, 118, 128), rgb(58, 62, 72), rgb(150, 210, 255)
+	local z = Sprawl.FROM + THICK / 2
+	local reach = Sprawl.HALF + 10
+	local half = Sprawl.GATE / 2
+	for side = -1, 1, 2 do
+		local wide = (reach - half) / 5
+		for index = 1, 5 do
+			local x = side * (half + (index - 0.5) * wide)
+			newPart("Rampart", vec(wide, TALL, THICK), at(x, TALL / 2, z), wall:Lerp(dark, 0.12 * (index % 2)), CONCRETE, folder)
+			newPart("Buttress", vec(5, TALL + 4, THICK + 5), at(side * (half + index * wide), TALL / 2 + 2, z), dark, METAL, folder)
+			for face = -1, 1, 2 do
+				newPart("Panel", vec(wide - 14, TALL * 0.5, 0.8), at(x, TALL * 0.55, z + face * THICK / 2), wall:Lerp(dark, 0.45), METAL, folder).CastShadow = false
+			end
+		end
+		newPart("Walk", vec(reach - half, 1.6, THICK + 4), at(side * (half + (reach - half) / 2), TALL + 0.8, z), dark, METAL, folder).CastShadow = false
+		Buildings.addBarrier(vec(reach - half, SKY, THICK), at(side * (half + (reach - half) / 2), SKY / 2, z))
+		-- The two towers of the gate.
+		newPart("Tower", vec(12, TALL + 14, THICK + 12), at(side * (half + 6), TALL / 2 + 7, z), wall, CONCRETE, folder)
+		newPart("TowerFoot", vec(14, 7, THICK + 15), at(side * (half + 6), 3.5, z), dark, METAL, folder)
+		newPart("TowerTop", vec(14.5, 3, THICK + 15), at(side * (half + 6), TALL + 14, z), dark, METAL, folder)
+		for face = -1, 1, 2 do
+			newPart("Line", vec(0.7, TALL - 8, 0.4), at(side * (half + 1.4), TALL / 2 + 4, z + face * (THICK / 2 + 6.1)), light:Lerp(Color3.new(), 0.25), NEON, folder).CastShadow = false
+		end
+	end
+	local lintel = newPart("Lintel", vec(Sprawl.GATE + 4, 9, THICK + 4), at(0, TALL + 1, z), dark, METAL, folder)
+	Buildings.addBarrier(vec(Sprawl.GATE, SKY - TALL, THICK), at(0, TALL + (SKY - TALL) / 2, z))
+	newPart("Threshold", vec(Sprawl.GATE, 0.3, THICK + 10), at(0, 0.02, z), rgb(96, 100, 108), PLATE, folder)
+	Fixtures.text(lintel, Enum.NormalId.Front, "THE SPRAWL", 4.4, rgb(214, 224, 232)) -- towards the city
+	local back = newPart("BackSign", vec(Sprawl.GATE - 6, 6, 0.4), at(0, TALL + 1, z + THICK / 2 + 2.3) * CFrame.Angles(0, math.pi, 0), dark, METAL, folder)
+	back.CastShadow = false
+	Fixtures.text(back, Enum.NormalId.Front, "THE BASTION", 4.4, rgb(214, 224, 232))
+end
+
+-- One side of the wall around it all: solid below, and nothing gets over it.
+local function buildEdge(folder, from, to, number)
+	local along = to - from
+	local frame = CFrame.lookAlong((from + to) / 2, along.Unit)
+	local color = WALLS[number]
+	local high = 26 + number * 3
+	Buildings.newPart("Edge", vec(5, high, along.Magnitude), frame * at(0, high / 2, 0), color:Lerp(Color3.new(), 0.25), CONCRETE, folder).CastShadow = false
+	Buildings.newPart("EdgeFoot", vec(8, 6, along.Magnitude), frame * at(0, 3, 0), color:Lerp(Color3.new(), 0.5), CONCRETE, folder).CastShadow = false
+	Buildings.newPart("EdgeTop", vec(7, 2, along.Magnitude), frame * at(0, high, 0), color:Lerp(Color3.new(), 0.55), METAL, folder).CastShadow = false
+	Buildings.addBarrier(vec(5, SKY, along.Magnitude), frame * at(0, SKY / 2, 0))
+end
+
+function Streets.build(folder, layout, pause)
+	buildWall(folder)
+	local kits = {}
+	for number in Sprawl.zones do
+		kits[number] = buildDistrict(folder, number, layout, pause)
+	end
+	for index, bridge in layout.bridges do
+		buildOverpass(kits, bridge, if index % 2 == 0 then 1 else -1)
+		pause()
+	end
+	local deep = Sprawl.CELL * Sprawl.DISTRICT
+	local far = Sprawl.NEAR + deep * #Sprawl.zones
+	for side = -1, 1, 2 do
+		local x = side * Sprawl.HALF
+		for number in Sprawl.zones do
+			buildEdge(folder, vec(x, 0, if number == 1 then Sprawl.FROM else Sprawl.NEAR + (number - 1) * deep), vec(x, 0, Sprawl.NEAR + number * deep), number)
+		end
+		buildEdge(folder, vec(x, 0, far), vec(side * COURT, 0, far), 4)
+		buildEdge(folder, vec(side * COURT, 0, far), vec(side * COURT, 0, Sprawl.TO), 4)
+	end
+	buildEdge(folder, vec(-COURT, 0, Sprawl.TO), vec(COURT, 0, Sprawl.TO), 4)
+	return kits
+end
 
 return Streets

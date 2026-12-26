@@ -58,8 +58,7 @@ local function buildStreets()
 	end
 
 	local depth = GROUND.Z + LOBBY_DEPTH
-	local walls = {
-		{ size = vec(GROUND.X, 0, 2), at = vec(0, 0, GROUND.Z / 2) },
+	local walls = { -- the far side has the gate to the Sprawl (see Sprawl/Streets)
 		{ size = vec(2, 0, depth), at = vec(-GROUND.X / 2, 0, -LOBBY_DEPTH / 2) },
 		{ size = vec(2, 0, depth), at = vec(GROUND.X / 2, 0, -LOBBY_DEPTH / 2) },
 	}
