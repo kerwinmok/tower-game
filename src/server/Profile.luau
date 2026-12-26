@@ -5,6 +5,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
@@ -14,6 +15,7 @@ local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local ProfileStore = require(script.Parent.ProfileStore)
 local Safe = require(script.Parent.Safe)
+local World = require(script.Parent.World)
 
 local AUTOSAVE = 180
 local STORE = "Players_1"
@@ -95,6 +97,10 @@ function Profile.load(player)
 	if profile.problem then
 		warn(string.format("[Profile] Playing without saving for %d: %s", player.UserId, profile.problem))
 	end
+	local brought = RunService:IsStudio() and not profile.canSave and World.sentWith(player).progress
+	if brought then
+		profile.data = ProfileStore.fillIn(ProfileStore.copy(brought), TEMPLATE)
+	end
 	if player.Parent ~= Players then -- left while it was loading
 		if store and profile.canSave then
 			store:save(profile, true)
@@ -112,6 +118,24 @@ function Profile.release(player)
 	profiles[player] = nil
 	if profile and store then
 		store:save(profile, true)
+	end
+end
+
+-- Saves, and lets another server have the record from here on. Returns false if that did
+-- not work. Someone whose progress is not being saved anyway has nothing to lose.
+function Profile.handOver(player)
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	return not store or not profile.canSave or store:save(profile, true)
+end
+
+-- They did not leave after all.
+function Profile.takeBack(player)
+	local profile = profiles[player]
+	if profile and store and not profile.canSave and not profile.problem then
+		store:reclaim(profile)
 	end
 end
 
