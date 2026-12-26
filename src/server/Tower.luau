@@ -34,7 +34,8 @@ local Wallet = require(script.Parent.Wallet)
 local Weathering = require(script.Parent.Weathering)
 local World = require(script.Parent.World)
 
-local PLANS = { require(script.Parent.Spire.Hangar), require(script.Parent.Spire.Foundry), require(script.Parent.Spire.Reactor) }
+-- A plan with fresh() is laid out anew every time its floor is built.
+local PLANS = { require(script.Parent.Spire.Hangar), require(script.Parent.Spire.Foundry), require(script.Parent.Spire.Reactor), require(script.Parent.Spire.Forest) }
 local SECTIONS = 3 -- before the boss
 local BOSS = SECTIONS + 1
 local EMPTY_FOR = 15 -- seconds before an empty floor is taken down
@@ -140,6 +141,7 @@ local function spawnBoss(floor)
 	local info = floor.info
 	floor.boss = Mobs.spawn(info.boss, info.bossLevel, floor.origin + floor.plan.arena, {
 		leash = false,
+		loot = info.loot,
 		title = info.bossTitle, -- set for a boss built from a normal enemy
 		size = info.bossSize,
 		toughness = if info.bossTitle then 3 else 1,
@@ -229,7 +231,11 @@ local function pickSpot(floor)
 	local spare
 	for _ = 1, 12 do
 		local spot = spots[random:NextInteger(1, #spots)]
-		local position = floor.origin + spot + vec(random:NextNumber(-7, 7), 0, random:NextNumber(-7, 7))
+		spot += vec(random:NextNumber(-7, 7), 0, random:NextNumber(-7, 7))
+		if floor.plan.ground then -- it is not flat here
+			spot = vec(spot.X, floor.plan.ground(spot.X, spot.Z), spot.Z)
+		end
+		local position = floor.origin + spot
 		local away = nearestTo(floor, position)
 		if away > NEVER_CLOSER and not isInBuilding(floor, position) then
 			if away < NOT_FARTHER then
@@ -268,7 +274,7 @@ local function spawnMob(floor)
 		return
 	end
 	local mob = Mobs.spawn(kind, floor.info.level + random:NextInteger(-1, 1), position, {
-		stays = perch ~= nil,
+		stays = perch ~= nil, loot = floor.info.loot,
 		onDeath = function(mob, credited)
 			floor.alive -= 1
 			floor.mobs[mob] = nil
@@ -312,7 +318,7 @@ local function reserve(number)
 	folder:SetAttribute("Needed", info.kills)
 	local floor = {
 		number = number, info = info, folder = folder, origin = Floors.origin(number),
-		plan = PLANS[number], buildings = {}, mobs = {}, devices = {}, opens = {}, section = 1,
+		plan = if PLANS[number].fresh then PLANS[number].fresh() else PLANS[number], buildings = {}, mobs = {}, devices = {}, opens = {}, section = 1,
 		alive = 0, kills = 0, lastKill = os.clock(), emptySince = os.clock(), startedAt = os.clock(),
 	}
 	-- The nearest place in the sections that are open for someone who fell.

@@ -6,7 +6,7 @@
 	and shards are paid for the first clear, and a share of them after that.
 
 	Every floor is three sections and a boss, opened one after another by beating enemies:
-	sections has their names. height is how much room there is above the ground, and depth how
+	sections has their names. loot is the floor whose gear is found there, if not its own. height is how much room there is above the ground, and depth how
 	far below it a floor may go.
 ]]
 
@@ -111,6 +111,18 @@ Floors.list = {
 			clock = 13.2, brightness = 1.8, ambient = rgb(142, 149, 155), outdoor = rgb(150, 157, 163),
 			density = 0.22, haze = 0.6, air = rgb(138, 164, 169), tint = rgb(240, 253, 250), contrast = 0.15, saturation = 0.02, bloom = 0.9,
 			bounce = 0.2, shine = 0.7, motes = rgb(150, 246, 230), mist = rgb(132, 186, 188),
+		},
+	},
+	{ -- a garden gone wild, green and misty
+		name = "The Overgrowth", height = 120, sections = { "The Nursery", "The Deep Wood", "The Hollow", "The Clearing" },
+		about = "A garden gone wild. It grows differently every time.", level = 14, scale = 5.4, kills = 27, alive = 12, sealLevel = 15, loot = 3,
+		mobs = { Squire = 3, Reaver = 3.5, Sentinel = 1.8, Drone = 2, Bulwark = 1.3, Vanguard = 1.3 }, boss = "Bulwark", bossLevel = 17, bossTitle = "Harrow, the Treebreaker", bossSize = 1.95, reward = 5200, shards = 2400,
+		ground = rgb(84, 92, 74), wall = rgb(116, 126, 116), glow = rgb(126, 176, 92),
+		skin = { ground = Material.Ground, wall = Material.Metal, paint = Material.Concrete },
+		mood = {
+			clock = 15.6, brightness = 2.7, warmth = rgb(236, 196, 140), ambient = rgb(72, 86, 82), outdoor = rgb(108, 128, 122),
+			density = 0.36, haze = 2, glare = 0.24, air = rgb(158, 182, 168), decay = rgb(74, 96, 92), tint = rgb(243, 252, 244), contrast = 0.12, saturation = 0.06, bloom = 0.8, rays = 0.2,
+			bounce = 0.5, shine = 0.6, motes = rgb(206, 232, 150), mist = rgb(170, 194, 182),
 		},
 	},
 }
