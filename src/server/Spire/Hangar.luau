@@ -77,4 +77,52 @@ for _, info in { { -200, 66, 90 }, { -200, 196, 90 }, { 200, 112, -90 }, { 200, 
 	table.insert(Hangar.plots, { styles.Barracks, 2, vec(info[1], 0, info[2]), info[3] })
 end
 
+-- The hall ------------------------------------------------------------------------------
+
+local function buildShell(kit)
+	local info, folder, base = kit.info, kit.folder, at(kit.origin)
+	local deep = LIP + 7 - BACK
+	local middle = BACK + deep / 2
+	Buildings.newPart("Ground", vec(HALF * 2, 6, deep), base * at(0, -3, middle), info.ground, info.skin.ground, folder)
+	kit.wear(0, middle, HALF * 2 - 10, deep - 12, 1)
+	Buildings.newPart("Ceiling", vec(HALF * 2, 4, deep), base * at(0, HIGH + 2, middle), kit.darker, PAINT, folder)
+	kit.wall(at(0, 0, BACK), HALF * 2, HIGH)
+	-- The sun only comes in through the front, so what is on its side has to stop it.
+	kit.wall(at(-HALF, 0, middle) * turn(0, 90), deep, HIGH).CastShadow = true
+	kit.wall(at(HALF, 0, middle) * turn(0, -90), deep, HIGH)
+	for line = -3, 3 do -- trusses under the roof
+		kit.trim("block", vec(5, 3, deep), at(line * 62, HIGH - 12, middle), kit.dark)
+		kit.trim("block", vec(3, 9, deep), at(line * 62, HIGH - 6, middle), kit.darker)
+		kit.glow(vec(1.2, 0.4, deep - 60), at(line * 62, HIGH - 13.6, middle - 10), WHITE)
+	end
+	for index = 0, 3 do
+		kit.trim("block", vec(HALF * 2, 5, 4), at(0, HIGH - 9, BACK + 50 + index * 78), kit.dark)
+	end
+end
+
+-- The open side: a frame as deep as the walls of the Spire, and a rail along the edge.
+local function buildMouth(kit)
+	local wide, high = MOUTH.wide, MOUTH.high
+	kit.solid(vec(HALF * 2, HIGH - high, 14), at(0, (HIGH + high) / 2, LIP + 5), kit.dark, METAL)
+	kit.glow(vec(wide - 20, 0.8, 0.6), at(0, high + 3, LIP - 2.2))
+	for side = -1, 1, 2 do
+		local x = side * (wide / 2 + 10)
+		kit.solid(vec(22, high, 14), at(x, high / 2, LIP + 5), kit.dark, METAL)
+		kit.trim("block", vec(3, high, 18), at(side * (wide / 2 + 0.5), high / 2, LIP + 5), kit.darker)
+		kit.glow(vec(0.6, high - 16, 0.6), at(side * (wide / 2 - 1.4), high / 2, LIP - 2))
+		kit.trim("block", vec(34, 6, 12), at(side * (wide / 2 - 10), high - 10, LIP + 5) * turn(0, 0, side * -45), kit.darker) -- braces in the corners
+	end
+	kit.trim("block", vec(wide, 0.1, 7), at(0, 0.09, LIP - 4), kit.darker, CONCRETE)
+	for index = -12, 12 do
+		kit.trim("block", vec(8, 0.1, 2.4), at(index * 15.4, 0.14, LIP - 4) * turn(0, 38), HAZARD, CONCRETE)
+	end
+	for index = -8, 8 do
+		kit.trim("block", vec(0.6, 3.6, 0.6), at(index * 24, 1.8, LIP + 5), kit.darker, METAL)
+	end
+	for _, y in { 1.8, 3.4 } do
+		kit.trim("block", vec(wide, 0.3, 0.3), at(0, y, LIP + 5), kit.darker, METAL)
+	end
+	kit.barrier(vec(HALF * 2, HIGH + 4, 2), at(0, HIGH / 2, LIP), "Window")
+end
+
 return Hangar
