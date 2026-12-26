@@ -362,4 +362,76 @@ kinds.Jet = {
 	end,
 }
 
+kinds.Pour = {
+	make = function(item)
+		item.stream = { solid(item, "rod", Vector3.one, HEAT, NEON), solid(item, "rod", Vector3.one, CORE, NEON) }
+		item.pool = { solid(item, "rod", Vector3.one, HEAT, NEON), solid(item, "rod", Vector3.one, CORE, NEON) }
+		item.ring = circle(item, 0.7, WARN)
+		item.light = create("PointLight", { Range = 50, Color = HEAT, Brightness = 0, Shadows = false }, item.pool[1])
+	end,
+	step = function(item, part, now)
+		local info, time = Gadgets.Pour, since(part, now)
+		local radius, from = part:GetAttribute("Radius"), part:GetAttribute("From")
+		if time then
+			item.began = now - time -- it cools down for a while after the server is done with it
+		end
+		local past = item.began and now - item.began or math.huge
+		local ends = info.starts + info.lasts
+		local falls = math.clamp((past - info.starts + 0.35) / 0.35, 0, 1) -- how far down the front of it is
+		local tail = math.clamp((past - ends) / 0.4, 0, 1) -- and its end
+		local top, bottom = from * (1 - tail), from * (1 - falls)
+		for index, part2 in item.stream do
+			local wide = (if index == 1 then 5.4 else 3) * (1 + 0.12 * math.noise(now * 9, index))
+			local isShown = top - bottom > 0.2 and past < ends + 0.5
+			part2.Transparency = if isShown then 0 else 1
+			part2.Size = vec(math.max(top - bottom, 0.1), wide, wide)
+			part2.CFrame = part.CFrame * at(0, (top + bottom) / 2, 0) * LYING
+		end
+		local spread = math.clamp((past - info.starts) / 0.5, 0, 1)
+		local cooled = math.clamp((past - ends) / 1.6, 0, 1)
+		for index, disc in item.pool do
+			local across = radius * 2 * spread * (if index == 1 then 1 else 0.62 * (1 - cooled))
+			disc.Transparency = if spread <= 0 or cooled >= 1 then 1 else cooled ^ 2
+			disc.Size = vec(0.2 + index * 0.05, math.max(across, 0.1), math.max(across, 0.1))
+			disc.Color = (if index == 1 then HEAT else CORE):Lerp(rgb(70, 24, 16), cooled)
+			disc.CFrame = part.CFrame * at(0, 0.14, 0) * LYING
+		end
+		item.light.Brightness = 4 * spread * (1 - cooled)
+		setCircle(item.ring, part.Position + UP * 0.4, if past < ends then radius else nil)
+		if time and not item.isOn then
+			Sfx.playAt("pour", part.Position, 1.1)
+		end
+		item.isOn = time ~= nil
+		if spread > 0 and cooled <= 0 and now > (item.nextPuff or 0) then
+			item.nextPuff = now + 0.08
+			local angle = math.random() * math.pi * 2
+			local spot = part.Position + vec(math.cos(angle), 0, math.sin(angle)) * radius * math.random()
+			Tongues.lick(spot, UP, 4 + math.random() * 4, 2.4, 0.4, UP * 6)
+			Tongues.fleck(spot, vec(math.cos(angle) * 18, 22, math.sin(angle) * 18), 1.4, 0.5)
+		end
+	end,
+}
+
+kinds.Vent = {
+	step = function(item, part, now)
+		local info, time = Gadgets.Vent, since(part, now)
+		if time and not item.isOn then
+			Sfx.playAt("vent", Workspace.CurrentCamera.CFrame.Position, 1.2)
+			Messages.banner("BAY OPEN", "Enemies go out. Hold on!", Ui.ORANGE)
+		end
+		item.isOn = time ~= nil
+		if not time or time < info.starts or time > info.starts + info.lasts or now < (item.nextPuff or 0) then
+			return
+		end
+		item.nextPuff = now + 0.03
+		local size, look = part:GetAttribute("Size"), part.CFrame.LookVector
+		local spot = part.CFrame * vec((math.random() - 0.5) * size.X, (math.random() - 0.7) * size.Y * 0.7, (math.random() - 0.3) * size.Z * 0.8)
+		Glow.streak(spot, look, math.random(16, 34), 0.12, 0.08, rgb(222, 234, 246))
+		if math.random() < 0.3 then
+			Glow.dust(vec(spot.X, part.Position.Y - 24, spot.Z), 3, 4, 30, Vector2.new(20, 20))
+		end
+		CameraFx.shake(0.03)
+	end,
+}
+
 return GadgetFx
