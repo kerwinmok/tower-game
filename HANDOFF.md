@@ -1,14 +1,14 @@
 # The Spire: handoff notes
 
-Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the three floors were rebuilt. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
+Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the open city was built. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
-**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" below first: it replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
+**Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" and "The open city" below first: they replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
 ## What this is
 
-A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
+A Roblox game: first person (V switches to third), square-limbed characters on R15 bodies, and a big city you can smash. You level up out there against gangs, bosses and other players. The Spire, a tower with four floors, is the bonus: fight through a floor, break its Seal, and beat its boss.
 
-- `src/` is the real source: 184 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 207 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -57,7 +57,7 @@ On 25 December 2026 the user asked for eight things in one long message: knight 
 **Armor.** The user chose 1B Ghost (set Alley), 2B Crimson Vanguard (Lantern) and 3C Iron Warden (Railbreaker). `alley.py`, `lantern.py` and `railbreaker.py` now build these, with `plating.py`: 55 meshes, about 21,000 triangles a set.
 - Only thin seams, the visor and the chest core light up, in the colours of the owner's element (`ArmorStyles.trim`).
 - Rarity: Common and Uncommon trim is dim, Rare adds a cape, Legendary a crest.
-- `shared/Limbs.luau` finds the part each piece sits on, so the sets fit R6 and are meant to fit R15 too. No R15 body has been tried.
+- `shared/Limbs.luau` finds the part each piece sits on, so the sets fit R6 and R15. Players are R15 since the open city.
 - **Uploaded on 25 December 2026** to the user's account, with their yes, and in the game. `GearMeshes.luau` holds the new ids. The step B meshes are still on the account but no longer used.
 
 Tested in Studio with no console errors: entering Floor 1 from the Tower Hub; fights on all three floors; Floor 2 to the end; the fight with Orn at level 9, and part of the one with the Iron Regent at level 13; every weapon with every element; the menu and rebinding; the phone layout on a simulated iPhone; the three new sets worn and in the gear menu, first with the stand-in described below and then as uploaded, on the real body, dropped and put on through the game's own system. The capes swing, and at a run they stay behind the legs. About 60 fps. The worst frame was 34 ms, and eight full Legendary sets on screen stayed under 19 ms.
@@ -148,7 +148,50 @@ Tested in Studio with a script that walked and fought: every floor from the firs
 
 Not tested: the spouts of the casting line by hand (they use the crucible's code), the bosses of Floors 2 and 3 at a fair level, dying (the script healed the player), more than one player, phones, controllers, and the machine sounds by ear.
 
-**Next:** the user plays the floors and says what to change.
+### Floors on their own servers
+The user wanted floors off the main server, so that it stays light. A floor is now a reserved server of the same place, with only that floor on it.
+
+- `server/World.luau` decides at the start what this server is: the city (floor 0) or one floor. `server/Travel.luau` takes players between them, `client/TravelScreen.luau` is the loading screen and `first/Arrive.client.luau` keeps it up while the next server opens.
+- **Together:** players who enter the same floor within 150 seconds of each other share a run, up to six.
+- **Progress** is saved and let go of before anyone leaves (`Profile.handOver`), so the next server can take it at once. If that save fails they stay. Studio does not save, so there it goes along in the teleport data. Ultimate cooldowns go along too, so changing floors is no shortcut.
+- **When a teleport fails:** three tries, then the player stays with a message. In Studio the floor is built in the same server instead, as before.
+- Someone who arrives on a floor they have not unlocked is sent home.
+- The hangar looks down on `server/Spire/Skyline.luau`, a cheap stand-in for the city.
+- **Testing it:** the next server opens the last **saved** copy of the place, not what is open in Studio. Save before testing a teleport.
+
+Tested in Studio's test mode: the lobby to each floor and back through the doors, the floor list, a boss and the door behind it, losing, a locked floor, and a teleport broken on purpose. Level, Shards, weapon, element and a running cooldown came along. The next server is playable after about 2 seconds. Fights ran at 58 to 60 fps. After many teleports in one Studio session it gets slower; starting the test again fixes that.
+
+Not tested: the published game (teleports for real players and the real save handover need it), and two players in one run.
+
+### The camera and the first dash
+- **The stuck camera** came from a testing tool that left the camera on Fixed. `client/CameraFx.luau` now puts it back whenever that happens.
+- **Heavy attacks take the camera along** (`client/Carry.luau`): it follows the turn and lean of the body, further in third person. `HEAVY` says how much for each move. The heavy punch and lunge also really move the player (`Recoil.lunge`).
+- **Everyone starts with a plain dash** (`Step` in `shared/Dashes.luau`): about 7 studs in a third of a second for 8 energy, and it breaks nothing. The dashes of the elements cost 700 Shards at mastery 2 and are no longer free.
+
+### The open city
+The user wants the world outside to be the main game, in the spirit of "start weak, grind, end up one-shotting people", with the Spire as a bonus. A forest was planned first; the user changed that to a city of larger buildings and kept the forest for Floor 4.
+
+- **The Sprawl** (`shared/Sprawl.luau`, `server/Sprawl/`) lies behind the old city: about 660 by 1,100 studs in four districts, Lowtown (enemies level 1 to 4), the Ironworks (5 to 9), the Scar (10 to 14) and the Heights (15 to 18).
+- **Different every time:** the whole layout comes from one number, the attribute `CitySeed`, which each server picks when it starts. The gate, the avenue, the order of the districts and the court at the far end stay. Floor 4 is laid out anew in the same way.
+- **Enemies** (`server/Sprawl/Packs.luau`) exist only while somebody is near, and a beaten pack is back after 40 seconds, a boss after 4 minutes, but never within 34 studs of a player. There is a flying drone, and a boss for most districts.
+- **The six rings** are no longer sold. The Ringwarden (level 18) keeps them in the court past the Heights.
+- **Beacons:** walking up to one lights it for good. From then on the map travels there, and you stand up there after going down.
+- **The map** is the first page of the menu (**M**, World). Clicking it sets a mark that leads you.
+- **Fighting players** (`server/Rivals.luau`, **P**) takes two: both must have it on. Never in the Bastion or on a floor. The loser keeps everything. It can't be switched off in the middle of a fight.
+- **One element:** everyone is born with one and can't choose. Rolls (`Element` page) are a rare drop from bosses. **X** still changes it, in Studio only.
+- **Floor 4, the Overgrowth** (`server/Spire/Forest.luau`, `server/Grove.luau`, `client/Timber.luau`, `shared/TreeKit.luau`): about 330 trees, and any of them can be cut down. The boss is Harrow, the Treebreaker, level 17.
+
+**R15 bodies.** The user asked for R15 underneath with the R6 look, for the payouts on spending by adults. Roblox's rules say players must be on an R15 rig all the time, that elbows and knees must bend, and that R6 animation packs on an R15 rig do not count. So players now have a real R15 body with square limbs (`server/Characters.luau`, `server/SquareBody.luau`), and `shared/Bend.luau` turns the poses in `R6Poses.luau` into ones with elbows and knees. Enemies stay R6, which is allowed.
+
+The user then asked for joining as R15 and controlling a separate R6 character. Read on 25 December 2026, the rules rule that out too: a custom human character needs 12 limb parts or joints and a torso of two, and a game where a player can switch to an R6 rig at any point does not qualify. Games without a visible player character do. So the body stays as it is, unless the user prefers a real R6 one at the normal rate. The rules: [payouts](https://create.roblox.com/docs/production/monetization/18-plus-devex-rate), [moving from R6](https://create.roblox.com/docs/characters/r6-only-to-r15-only).
+
+**Speed.** Streaming is on (radius 256 to 448, in `default.project.json`), so a screen only holds what is near it, and `client/FarCity.luau` draws plain copies of everything further away. **Anything on the map may be missing on a screen**: client code has to cope with parts that are not there yet. Thin trim on buildings casts no shadow and blocks nothing (`THIN` in `server/Buildings.luau`); that took the Heights from 43 to 60 fps while towers fall. The dashes lost their stray effects.
+
+Tested in Studio with no console errors from the game: fights in all four districts at 60 fps, the lobby at 60, Floors 1 to 4 at 58 to 60; Floor 4 to the end and back to the lobby; the Ringwarden and his rings; beacons and the map; a roll; and two players in one test (the switch both ways, each weapon, going down, and how each looks to the other). The rings' ultimate dipped to 47 fps in two of four runs beside falling buildings, and the bow's once to 56; the cause may only be a busy laptop.
+
+Not tested: a published game, phones, controllers, more than two players, the bosses of Floors 2 to 4 at a fair level, and how long the way from level 1 to 20 takes now. The enemy levels and rewards out there are a first guess.
+
+Not built: arenas, and better weapons from bosses (the user said not yet).
 
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
@@ -215,7 +258,7 @@ The user asked for a legendary weapon in the spirit of the ten rings: six of the
 - `client/Striker.luau` is the combo and charge code that the fists and the rings share; `server/Steps.luau` is its check on the server.
 
 ### Dashes break walls
-Every dash but the blink goes through walls it is strong enough for (`breaks` in `shared/Dashes.luau`, `breakThrough` in `server/Combat.luau`). The player's own screen opens the wall a moment early (`Walls.open`), or they would stop dead against it. Rock is the strongest.
+Every dash but the blink and the plain first one goes through walls it is strong enough for (`breaks` in `shared/Dashes.luau`, `breakThrough` in `server/Combat.luau`). The player's own screen opens the wall a moment early (`Walls.open`), or they would stop dead against it. Rock is the strongest.
 
 ### Armour drafts
 The user chose from two rounds of nine drafts, `drafts.py` (knights) and `tactical_drafts.py` (futuristic). `draft.py` makes the pictures. The sheets are in `drafts/`, which is not in Git. 3D models are built in Blender.
@@ -243,7 +286,7 @@ Studio shows a file's vertex colours without converting them, so `export.py` wri
 - Rojo prints `Could not swap instances Lighting`. It is harmless.
 - The music was chosen by name only. Nobody has listened to it for fit.
 - On touch screens the buttons are hidden during an ultimate, so it can't be skipped there.
-- Not tested: real phones (only simulated ones), controllers, several real players, saving on a published game.
+- Not tested: real phones (only simulated ones), controllers, more than two players, saving on a published game.
 - Pace comes from a simulation, not real play. For an average player: first purchase at about 4 minutes, Blitz Run at 25, Floor 3 cleared at 90, cutting any building at about 3.5 hours, everything maxed at about 9 hours (the plan aimed for 5 to 6). Tune it in Phase 9.
 
 ### What was tested in Phase 4
@@ -330,14 +373,21 @@ No other packages are needed.
 | Server checks for abilities | `server/Abilities.luau`, then what they do in `server/Combat.luau` |
 | What is saved | the template in `server/Profile.luau` |
 | Floors | `shared/Floors.luau`, `server/Spire/` (layouts), `server/FloorKit.luau`, `server/Tower.luau`, `server/Goals.luau` |
+| The open city | `shared/Sprawl.luau`, `server/Sprawl/`, `client/FarCity.luau`, `client/Zone.luau`, `client/pages/MapPage.luau` |
+| Fighting other players | `server/Rivals.luau`, `client/hud/Duel.luau` |
+| Bodies, elbows and knees | `server/Characters.luau`, `server/SquareBody.luau`, `shared/Bend.luau` |
+| Trees | `shared/TreeKit.luau`, `server/Grove.luau`, `client/Timber.luau` |
+| Servers and travel | `server/World.luau`, `server/Travel.luau`, `client/TravelScreen.luau`, `first/Arrive.client.luau` |
 | Machines on the floors | `shared/Gadgets.luau`, `server/Devices.luau`, `client/GadgetFx.luau`, `client/Throw.luau` |
 | Menus | `client/pages/`, `client/Menu.luau`, `client/Ui.luau` |
 | HUD | `client/Hud.luau`, `client/hud/`; icons in `client/Icons.luau` |
 
 ## Decisions the user has made
 
-- Polish Floors 1 to 3 and the city only. **No new floors.**
-- R6 characters only. First person by default, V switches.
+- The open city is the main game and the Spire the bonus. Floor 4 is the forest (both changed by the user on 25 December; before that it was "no new floors").
+- Cities and Floor 4 are laid out at random, different every time.
+- Players are R15 with the square R6 look (changed by the user on 25 December). First person by default, V switches.
+- One element, rolled, and never chosen. Losing to another player costs nothing, and fighting players can be switched off.
 - Start weak with fists and work up. Cutting whole buildings with left click is a feat that takes 3 hours or more. The legendary rings may topple small ones.
 - Ultimates never recharge in under 45 seconds.
 - Enemies are street gangs and later monsters. They get knocked out, not sliced.
@@ -354,5 +404,5 @@ No other packages are needed.
 ## What the user still has to do
 
 1. **New chat:** with the game stopped, click TextChatService in the Explorer and set ChatVersion to TextChatService.
-2. **R6 avatars:** set the game's avatar type to R6. This needs the game to be published first.
-3. **Saving:** publish the game privately and allow Studio to use saving, if progress should survive Stop.
+2. **R15 avatars:** in Studio's **Avatar** tab, open the avatar settings and choose **R15 Only**.
+3. **Saving:** publish the game privately and allow Studio to use saving, if progress should survive Stop. Floors on their own servers also only work for real players once it is published.
