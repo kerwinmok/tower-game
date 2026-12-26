@@ -37,6 +37,7 @@ local TEMPLATE = {
 	nextItem = 1,
 	bossesSinceRare = 0,
 	cacheAt = 0, -- when they last opened the supply cache
+	waits = {}, -- [ultimate] = when it is ready again, for those who are changing servers
 	settings = SettingsInfo.defaults(),
 }
 

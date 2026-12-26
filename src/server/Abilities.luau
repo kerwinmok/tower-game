@@ -14,11 +14,13 @@ local Characters = require(script.Parent.Characters)
 local Guard = require(script.Parent.Guard)
 local Hits = require(script.Parent.Hits)
 local Loadouts = require(script.Parent.Loadouts)
+local Profile = require(script.Parent.Profile)
 local Progression = require(script.Parent.Progression)
 local Safe = require(script.Parent.Safe)
 local Vitals = require(script.Parent.Vitals)
 
 local GRACE = 0.15 -- network jitter allowed on cooldowns
+local LONGEST_WAIT = 90 -- seconds, in case the clocks of two servers differ
 
 local Abilities = {}
 
@@ -128,6 +130,35 @@ function Abilities.refresh(player, keepsUltimates)
 		end
 	end
 	Broadcast.to(player, "refreshed", keepsUltimates == true)
+end
+
+-- Ultimates go on recharging while someone changes servers: this writes down when each is
+-- ready, and the next server reads it.
+function Abilities.keepWaits(player)
+	local data, now = Profile.get(player), os.clock()
+	if not data then
+		return
+	end
+	data.waits = {}
+	for name, at in Abilities.recordOf(player).readyAt do
+		if at > now and Skills[name] and Skills[name].isUltimate then
+			data.waits[name] = os.time() + math.ceil(at - now)
+		end
+	end
+end
+
+function Abilities.takeUpWaits(player)
+	local data = Profile.get(player)
+	for name, at in if data then data.waits else {} do
+		local left = math.min(at - os.time(), LONGEST_WAIT)
+		if left > 0 and Skills[name] then
+			Abilities.recordOf(player).readyAt[name] = os.clock() + left
+			Broadcast.to(player, "waiting", name, left)
+		end
+	end
+	if data then
+		data.waits = {}
+	end
 end
 
 function Abilities.start()

@@ -276,6 +276,7 @@ local handlers = {
 	slash = Slash.confirmed,
 	worldCut = Slash.worldSeen,
 	refreshed = Abilities.clearCooldowns,
+	waiting = Abilities.waitFor,
 	crash = WorldFx.crash,
 	glass = WorldFx.glass,
 	fade = WorldFx.fade,

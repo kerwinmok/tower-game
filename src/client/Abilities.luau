@@ -118,6 +118,11 @@ function Abilities.hasten(key, seconds)
 	end
 end
 
+-- Something that was used before coming here still has this long to go.
+function Abilities.waitFor(key, seconds)
+	readyAt[key], lengthOf[key] = os.clock() + seconds, seconds
+end
+
 -- For a new life, or the testing keys. Ultimates may have to go on waiting.
 function Abilities.clearCooldowns(keepsUltimates)
 	for key in table.clone(readyAt) do
