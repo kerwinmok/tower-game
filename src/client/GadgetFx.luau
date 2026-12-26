@@ -530,4 +530,66 @@ local function step(dt)
 	end
 end
 
+-- Carrying the player --------------------------------------------------------------------------
+
+local paddedAt, risenAt = 0, 0
+
+local function carry(_, dt)
+	local area = player:GetAttribute("Area") or 0
+	local root, humanoid = body()
+	if area == 0 or not root or not humanoid or ActionState.isDown() then
+		return
+	end
+	local now = os.clock()
+	for part, item in items do
+		if item.area ~= area then
+			continue
+		end
+		local offset = root.Position - part.Position
+		local flat = (offset * FLAT).Magnitude
+		if item.name == "Pad" and now > paddedAt and offset.Y > 1 and offset.Y < 4.6 and flat < Gadgets.Pad.radius * 0.85 and ActionState.canBegin("dash") then
+			local pad = { at = part.Position, to = part:GetAttribute("To"), high = part:GetAttribute("High") }
+			local seconds = Throw.fromPad(pad, root, humanoid)
+			if seconds then
+				paddedAt = now + seconds + PAD_WAIT
+				Data.ask("launch", part)
+			end
+			return
+		elseif item.name == "Lift" and part:GetAttribute("On") and flat < Gadgets.Lift.radius and offset.Y > 0 and now > risenAt then
+			local info, top = Gadgets.Lift, part:GetAttribute("Top")
+			local feet = offset.Y - 3
+			local velocity = root.AssemblyLinearVelocity
+			if feet > top - 1 then
+				-- Whoever is in the middle of something waits at the top until it is over.
+				local pad = { at = root.Position - UP * 3.2, to = part:GetAttribute("To"), high = info.high }
+				local seconds = Throw.fromPad(pad, root, humanoid)
+				if seconds then
+					risenAt = now + seconds + PAD_WAIT
+					Data.ask("launch", part)
+				else
+					root.AssemblyLinearVelocity = vec(velocity.X, 4, velocity.Z)
+				end
+			else
+				if not item.isCarrying then
+					Sfx.play("lift", 0.9)
+					humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+				end
+				-- Off the ground it holds on to them, whichever way they walk.
+				local along = if feet < 4 then velocity * FLAT else offset * FLAT * -info.pull
+				root.AssemblyLinearVelocity = along + UP * math.min(velocity.Y + 9, info.speed)
+			end
+			item.isCarrying = true
+			return
+		elseif item.name == "Lift" then
+			item.isCarrying = false
+		elseif item.name == "Vent" then
+			local time, info, half = since(part, clock()), Gadgets.Vent, part:GetAttribute("Size") / 2
+			local inside = part.CFrame:PointToObjectSpace(root.Position)
+			if time and time > info.starts and time < info.starts + info.lasts and math.abs(inside.X) < half.X and math.abs(inside.Z) < half.Z then
+				root.CFrame += part.CFrame.LookVector * 11 * dt
+			end
+		end
+	end
+end
+
 return GadgetFx
