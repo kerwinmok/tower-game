@@ -2,8 +2,10 @@
 	The Spire: its outside, and the maps inside it. A floor is built when someone
 	enters and taken down once it is empty.
 
-	Each floor goes through the same stages, kept as an attribute on its folder so
-	every screen can show them: hunt -> seal -> boss -> clear.
+	What a floor looks like, and where everything on it is, comes from its plan in
+	server/Spire. Each goes through the same stages, kept as an attribute on its folder so
+	every screen can show them: hunt -> seal -> boss -> clear. The hunt leads through three
+	sections, and beating enough enemies in one opens the way to the next.
 ]]
 
 local Players = game:GetService("Players")
@@ -17,9 +19,9 @@ local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local Characters = require(script.Parent.Characters)
 local Collapse = require(script.Parent.Collapse)
+local Devices = require(script.Parent.Devices)
 local Fixtures = require(script.Parent.Fixtures)
 local FloorKit = require(script.Parent.FloorKit)
-local FloorPlans = require(script.Parent.FloorPlans)
 local Goals = require(script.Parent.Goals)
 local Mobs = require(script.Parent.Mobs)
 local Progression = require(script.Parent.Progression)
@@ -28,10 +30,9 @@ local Structure = require(script.Parent.Structure)
 local Wallet = require(script.Parent.Wallet)
 local Weathering = require(script.Parent.Weathering)
 
-local SEAL_Z = -96 -- the wall between the streets and the boss
-local START = Vector3.new(0, 0, 186)
-local EXIT = Vector3.new(0, 0, -190)
-local ARENA = Vector3.new(0, 0, -150)
+local PLANS = { require(script.Parent.Spire.Hangar), require(script.Parent.Spire.Foundry), require(script.Parent.Spire.Reactor) }
+local SECTIONS = 3 -- before the boss
+local BOSS = SECTIONS + 1
 local EMPTY_FOR = 15 -- seconds before an empty floor is taken down
 local MAX_ACTIVE = 4
 local UNREADY = 1e9 -- armor nobody can beat
@@ -281,7 +282,8 @@ local function reserve(number)
 	folder:SetAttribute("Needed", info.kills)
 	local floor = {
 		number = number, info = info, folder = folder, origin = Floors.origin(number),
-		buildings = {}, mobs = {}, alive = 0, kills = 0, emptySince = os.clock(), startedAt = os.clock(),
+		plan = PLANS[number], buildings = {}, mobs = {}, devices = {}, opens = {}, section = 1,
+		alive = 0, kills = 0, lastKill = os.clock(), emptySince = os.clock(), startedAt = os.clock(),
 	}
 	active[number] = floor
 	setStage(floor, "hunt")
@@ -290,25 +292,35 @@ local function reserve(number)
 end
 
 local function build(floor)
-	local number, info, folder = floor.number, floor.info, floor.folder
-	local plan = FloorPlans[number]
+	local number, info, folder, plan = floor.number, floor.info, floor.folder, floor.plan
 	Shapes.load()
-	floor.kit = FloorKit.new(folder, floor.origin, info, Floors.HEIGHT)
-	floor.lanes = plan.lanes
-	buildShell(floor)
+	floor.kit = FloorKit.new(folder, floor.origin, info, info.height)
 	folder.Parent = Buildings.map
-	task.wait()
-	plan.dress(floor.kit, task.wait)
+
+	-- A plan calls this now and then, so nobody else on the server notices.
+	local function pause()
+		task.wait()
+		assert(active[number] == floor, "given up on")
+	end
+	-- What a section adds: when(section, open) runs open() as soon as it is reached.
+	local function when(section, open)
+		floor.opens[section] = floor.opens[section] or {}
+		table.insert(floor.opens[section], open)
+	end
+	plan.build(floor, floor.kit, pause, when)
+	floor.seal = buildSeal(floor)
+
+	local back = Fixtures.door(folder, CFrame.new(floor.origin) * plan.back, rgb(130, 190, 255))
+	Fixtures.prompt(back, "Return to the lobby", "Doorway", function(player)
+		Tower.send(player, 0)
+	end)
 
 	for _, plot in plan.plots do
-		if active[number] ~= floor then
-			return -- given up on
-		end
+		pause() -- a building per frame
 		table.insert(floor.buildings, Buildings.add({
 			style = plot[1], floors = plot[2], scale = info.scale, folder = folder,
-			cframe = CFrame.new(floor.origin + vec(plot[3], 0, plot[4])) * CFrame.Angles(0, math.rad(plot[5]), 0),
+			cframe = CFrame.new(floor.origin + plot[3]) * CFrame.Angles(0, math.rad(plot[4] or 0), 0),
 		}))
-		task.wait() -- a building per frame, so nobody else notices
 	end
 
 	Structure.onBreak(floor.seal, function()
@@ -341,8 +353,9 @@ end
 -- Travel --------------------------------------------------------------------
 
 function Tower.spawnPoint(number)
-	local position = Floors.origin(number) + START + vec(random:NextNumber(-8, 8), 3.2, 0)
-	return CFrame.new(position) -- faces the Seal
+	local floor = active[number]
+	local start = PLANS[number].starts[if floor then floor.section else 1]
+	return CFrame.new(Floors.origin(number)) * start * CFrame.new(random:NextNumber(-6, 6), 3.2, 0)
 end
 
 local lobbyPoint
