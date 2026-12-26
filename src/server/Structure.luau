@@ -36,7 +36,11 @@ local Structure = {}
 local damageOf = setmetatable({}, { __mode = "k" }) -- [part] = { [block] = damage }
 local handlers = setmetatable({}, { __mode = "k" }) -- [part] = called when it breaks
 
--- For one-off things such as a floor's Seal, which carry their own toughness.
+--[[
+	For one-off things such as a floor's Seal or a tree, which carry their own toughness.
+	Calls handler(player, direction, position). If that returns true, whatever it does is
+	shown instead of the usual rubble.
+]]
 function Structure.onBreak(part, handler)
 	handlers[part] = handler
 end
@@ -288,6 +292,14 @@ end
 
 -- Leaves a random few when there are too many to show.
 local function showBroken(position, broken, direction)
+	for index = #broken, 1, -1 do
+		if broken[index].isShown then
+			table.remove(broken, index)
+		end
+	end
+	if #broken == 0 then
+		return
+	end
 	while #broken > MAX_SHOWN do
 		table.remove(broken, math.random(#broken))
 	end
@@ -402,7 +414,7 @@ local function strikePart(part, position, damage, splash, report)
 	end
 	if special then
 		handlers[part] = nil
-		special(report.player)
+		report.broken[#report.broken].isShown = special(report.player, report.direction, position)
 	elseif part:IsA("Part") then
 		carve(building, part, grid, broken)
 	else
@@ -443,7 +455,7 @@ end
 	player gets the reward, with mastery in track. Returns what happened.
 ]]
 function Structure.strike(part, position, direction, damage, splash, player, track)
-	local report = { player = player, broken = {}, buildings = {}, hp = 0, wear = 0, bounced = false }
+	local report = { player = player, direction = direction, broken = {}, buildings = {}, hp = 0, wear = 0, bounced = false }
 
 	local parts = { part }
 	if splash then
@@ -487,9 +499,10 @@ function Structure.strike(part, position, direction, damage, splash, player, tra
 	end
 
 	if #report.broken > 0 then
-		showBroken(position, report.broken, direction)
+		showBroken(position, table.clone(report.broken), direction)
 	elseif report.wear > 0 then
-		Broadcast.at(position, "crack", report.worn, position, report.wear)
+		-- What breaks as one piece, like a tree, would leave the cracks hanging in the air.
+		Broadcast.at(position, if report.worn.Name == "Trunk" then "chop" else "crack", report.worn, position, report.wear)
 	elseif report.bounced and player then
 		Broadcast.at(position, "bounce", position, player)
 	end
