@@ -19,7 +19,7 @@ local Air = {}
 
 local motes, mist, clouds
 local moteBox, mistBox
-local shown
+local shown, isOpen
 
 local function box(name, size)
 	local part = create("Part", HIDDEN, nil)
@@ -34,6 +34,7 @@ local function refresh()
 	end
 	local amount = Quality.now.particles
 	motes.Rate = if shown.motes then MOTES * amount * (if shown.rises then 1.6 else 1) else 0
+	clouds.Enabled = isOpen and Quality.now.clouds
 	mist.Rate = if shown.mist and amount > 0.5 then MIST * amount else 0
 end
 
@@ -49,7 +50,7 @@ function Air.show(mood, isOutside)
 	if mood.mist then
 		mist.Color = ColorSequence.new(mood.mist)
 	end
-	clouds.Enabled = isOutside
+	isOpen = isOutside
 	motes:Clear()
 	mist:Clear()
 	refresh()
