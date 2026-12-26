@@ -6,18 +6,20 @@ local TweenService = game:GetService("TweenService")
 
 local Floors = require(game:GetService("ReplicatedStorage").Shared.Floors)
 local Air = require(script.Parent.Air)
+local Zone = require(script.Parent.Zone)
 local create = require(script.Parent.Create)
 
 local Mood = {}
 
 local LATITUDE, SOFTNESS = 38, 0.15 -- where the sun passes, and how soft its shadows are
 local NO_WARMTH = Color3.new()
+local BETWEEN_ZONES = 3 -- seconds the light takes to change on the way through the Sprawl
 
 local tint
 
 local function apply(duration)
 	local floor = Floors.list[Players.LocalPlayer:GetAttribute("Area") or 0]
-	local mood = if floor then floor.mood else Floors.cityMood
+	local mood = if floor then floor.mood elseif Zone.now then Zone.now.mood else Floors.cityMood
 	local info = TweenInfo.new(duration)
 	TweenService:Create(Lighting, info, {
 		ClockTime = mood.clock,
@@ -52,6 +54,9 @@ function Mood.start()
 	apply(0)
 	Players.LocalPlayer:GetAttributeChangedSignal("Area"):Connect(function()
 		apply(0.6)
+	end)
+	Zone.onChange(function()
+		apply(BETWEEN_ZONES)
 	end)
 end
 
