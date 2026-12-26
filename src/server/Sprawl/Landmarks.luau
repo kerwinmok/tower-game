@@ -68,4 +68,65 @@ local function buildWreck(folder, base)
 	smoke.Name, smoke.Transparency = "WreckSmoke", 1
 end
 
+-- A ring of blocks standing upright, with the way through it along Z.
+local function ring(folder, frame, radius, thick, pieces, color, light)
+	local long = 2 * math.pi * radius / pieces * 1.03
+	for index = 1, pieces do
+		local spot = frame * CFrame.Angles(0, 0, index / pieces * math.pi * 2) * at(0, radius, 0)
+		if spot.Y > -thick then
+			solid(folder, "octo", vec(thick, long, thick * 1.2), spot * turn(0, 0, 90), color:Lerp(rgb(120, 118, 112), 0.24 * (index % 2)), MARBLE)
+			if light and index % 2 == 0 then
+				trim(folder, "block", vec(long * 0.6, 0.3, 0.5), spot * at(0, -thick * 0.52, 0), light, NEON)
+			end
+		end
+	end
+end
+
+local function buildCourt(folder)
+	local middle = Sprawl.TEMPLE
+	local pale, shade, metal = rgb(196, 192, 180), rgb(150, 148, 140), rgb(96, 100, 106)
+	local gold = rgb(150, 122, 70)
+	-- Six rings over the way up, each a little bigger than the one before.
+	for index = 1, 6 do
+		local z = 1020 + index * 14
+		local radius = 11 + index * 1.1
+		ring(folder, at(0, radius * 0.62, z) * turn(0, 0, index * 9), radius, 2.4, 18, pale, gold)
+		task.wait()
+	end
+	-- The court: slabs, and columns around it, some of them broken.
+	local floor = solid(folder, "octo", vec(86, 3, 86), at(middle + vec(0, 0.8, 20)), pale:Lerp(shade, 0.5), Enum.Material.Pavement)
+	floor.CastShadow = false
+	trim(folder, "octo", vec(60, 0.4, 60), at(middle + vec(0, 2.22, 20)) * turn(0, 45, 0), pale, MARBLE)
+	trim(folder, "octo", vec(34, 0.4, 34), at(middle + vec(0, 2.4, 20)), metal, Enum.Material.Slate)
+	local random = Random.new(6)
+	for index = 1, 14 do
+		local angle = (index - 0.5) / 14 * math.pi * 2
+		local spot = middle + vec(math.sin(angle) * 40, 2.2, 20 + math.cos(angle) * 40)
+		if math.abs(spot.X) > 12 or spot.Z > middle.Z + 20 then
+			local high = if index % 4 == 1 then random:NextNumber(7, 12) else 26
+			solid(folder, "octo", vec(6.4, 2.4, 6.4), at(spot + vec(0, 1.2, 0)), shade, MARBLE)
+			solid(folder, "octo", vec(4.2, high, 4.2), at(spot + vec(0, 2 + high / 2, 0)) * CFrame.Angles(0, -angle, 0), pale, MARBLE)
+			if high == 26 then
+				trim(folder, "taper", vec(7, 3.4, 7), at(spot + vec(0, 29, 0)), shade, MARBLE)
+			else -- what fell off it
+				solid(folder, "octo", vec(4.2, 11, 4.2), at(spot + vec(math.sin(angle) * 9, 1.6, math.cos(angle) * 9)) * CFrame.Angles(math.rad(84), -angle + 0.6, 0), pale, MARBLE)
+			end
+		end
+	end
+	-- The great ring behind it, and the stand in front with a likeness of the six.
+	local back = middle + vec(0, 0, 66)
+	ring(folder, at(back.X, middle.Y + 17, back.Z), 27, 5, 26, pale, gold)
+	solid(folder, "octo", vec(16, 5, 12), at(back + vec(0, 1.8, -14)), shade, MARBLE)
+	solid(folder, "octo", vec(8, 4, 6), at(back + vec(0, 6, -14)), metal, STONE)
+	for index = 1, 6 do
+		local spot = at(back + vec((index - 3.5) * 1.1, 12.4, -14)) * turn(0, 90 + (index - 3.5) * 7, 0)
+		local pieces = 12
+		for piece = 1, pieces do
+			local bit = trim(folder, "octo", vec(0.55, 1.72, 0.8), spot * CFrame.Angles(0, 0, piece / pieces * math.pi * 2) * at(0, 3, 0) * turn(0, 0, 90), rgb(206, 176, 112), METAL)
+			bit.Reflectance = 0.06
+		end
+	end
+	trim(folder, "rod", vec(0.3, 7, 7), at(back + vec(0, 8.2, -14)) * UPRIGHT, gold, NEON)
+end
+
 return Landmarks
