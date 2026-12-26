@@ -434,4 +434,52 @@ kinds.Vent = {
 	end,
 }
 
+kinds.Lava = {
+	step = function(item, part, now)
+		if now < (item.nextBubble or 0) then
+			return
+		end
+		item.nextBubble = now + BUBBLES / math.max(Quality.now.particles, 0.2)
+		local eye = Workspace.CurrentCamera.CFrame.Position
+		local angle, away = math.random() * math.pi * 2, 24 + math.random() * 90
+		local spot = vec(eye.X + math.cos(angle) * away, part.Position.Y, eye.Z + math.sin(angle) * away)
+		local offset = spot - part.Position
+		local half = part:GetAttribute("Half")
+		local hit = math.abs(offset.X) < half and math.abs(offset.Z) < half and Workspace:Raycast(spot + UP * 7, UP * -9)
+		if hit and hit.Material == Enum.Material.CrackedLava then
+			Tongues.lick(spot, UP + vec(math.random() - 0.5, 0, math.random() - 0.5) * 0.4, 3 + math.random() * 5, 2 + math.random() * 1.6, 0.5 + math.random() * 0.4, UP * 3)
+			if math.random() < 0.35 then
+				Glow.sparks(spot + UP, HEAT, 5)
+			end
+		end
+	end,
+}
+
+-- Hoops that turn around the core, each its own way.
+kinds.Hoops = {
+	make = function(item, part)
+		item.hoops = {}
+		for index = 1, part:GetAttribute("Count") do
+			local radius = part:GetAttribute("Radius") + index % 2 * 3
+			local hoop = { y = (index - 0.5) * part:GetAttribute("Gap"), spin = (if index % 2 == 0 then 1 else -1) * (0.25 + 0.08 * index), parts = {} }
+			for piece = 0, 5 do
+				local place = CFrame.Angles(0, piece * math.pi / 3, 0) * at(0, 0, radius)
+				local long = radius * 0.86
+				table.insert(hoop.parts, { solid(item, "block", vec(long, 2.4, 1.6), rgb(196, 206, 210)), place })
+				table.insert(hoop.parts, { solid(item, "block", vec(long * 0.7, 0.5, 0.4), item.glow, NEON), place * at(0, 0, 0.9) })
+			end
+			item.hoops[index] = hoop
+		end
+	end,
+	step = function(item, part, now)
+		for index, hoop in item.hoops do
+			local tilt = math.sin(now * 0.6 + index) * 0.09
+			local middle = part.CFrame * at(0, hoop.y + math.sin(now * 0.8 + index * 2) * 1.5, 0) * CFrame.Angles(tilt, now * hoop.spin, 0)
+			for _, piece in hoop.parts do
+				piece[1].CFrame = middle * piece[2]
+			end
+		end
+	end,
+}
+
 return GadgetFx
