@@ -5,8 +5,9 @@
 	Only what you can stand on or hide behind is solid. Everything else is trim: it casts no
 	shadow, blocks nothing and is skipped by every ray, so it costs next to nothing.
 
-	Positions are measured from the middle of the floor, on the ground. kit.blocked lists the
-	spots where no enemy may appear, and kit.perches the posts of marksmen.
+	Positions are measured from the middle of the floor, on the ground. kit.raised(y) is the
+	same kit for something that stands higher up, kit.perches the posts of marksmen, and
+	kit.barriers the unseen walls, which are kept somewhere else and have to be cleared away.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,16 +22,25 @@ local PAINT = Enum.Material.SmoothPlastic
 local BLACK, WHITE = Color3.new(), Color3.new(1, 1, 1)
 local DECK = 0.9 -- how thick a walkway is
 local WORN = 0.13 -- how far shades may be apart
+local DIMMED = 0.3 -- how much darker than its colour a lamp is, since the bloom adds to it
+local BAY, ROW = 54, 46 -- about how wide and how high a panel of a wall is
+local OPENS = 2.4 -- seconds a gate or a bridge takes
+local SHUT, OPEN = Color3.fromRGB(214, 74, 56), Color3.fromRGB(122, 214, 142)
 
 local FloorKit = {}
 
 -- info has the colours wall and glow, and a skin: what the ground, the walls and everything
 -- painted are made of.
-function FloorKit.new(folder, origin, info, height)
+function FloorKit.new(folder, origin, info, height, shared)
 	local base = CFrame.new(origin)
 	local paint = if info.skin then info.skin.paint else PAINT
 	local dark, darker = info.wall:Lerp(BLACK, 0.36), info.wall:Lerp(BLACK, 0.58)
-	local kit = { blocked = {}, perches = {}, dark = dark, darker = darker, glowColor = info.glow }
+	shared = shared or { perches = {}, barriers = {} }
+	local kit = { perches = shared.perches, barriers = shared.barriers, dark = dark, darker = darker, glowColor = info.glow:Lerp(BLACK, DIMMED), info = info, folder = folder, origin = origin, height = height }
+
+	function kit.raised(y)
+		return FloorKit.new(folder, origin + vec(0, y, 0), info, height - y, shared)
+	end
 
 	local function worn(color, material, offset)
 		return if material == NEON then color else Weathering.shade(color, offset.Position, WORN)
@@ -46,12 +56,18 @@ function FloorKit.new(folder, origin, info, height)
 	end
 
 	function kit.glow(size, offset, color)
-		return kit.trim("block", size, offset, (color or info.glow):Lerp(BLACK, 0.18), NEON)
+		return kit.trim("block", size, offset, (color or info.glow):Lerp(BLACK, DIMMED), NEON)
+	end
+
+	-- Something unseen, for lights and beams to hang on.
+	function kit.holder(offset)
+		local holder = kit.trim("block", Vector3.one, at(offset))
+		holder.Transparency = 1
+		return holder
 	end
 
 	function kit.light(offset, range, brightness, color)
-		local holder = kit.trim("block", Vector3.one, at(offset))
-		holder.Transparency = 1
+		local holder = kit.holder(offset)
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Parent = color or info.glow, range, brightness, holder
 	end
