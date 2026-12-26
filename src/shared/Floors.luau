@@ -38,7 +38,7 @@ end
 -- The space players may be in, as two opposite corners.
 function Floors.bounds(area)
 	if area == 0 then
-		return Vector3.new(-168, -4, -234), Vector3.new(168, 150, 133)
+		return Vector3.new(-370, -40, -234), Vector3.new(370, 240, 1238) -- the city and the Sprawl
 	end
 	local info = Floors.list[area]
 	local origin, half = Floors.origin(area), Floors.SIZE / 2 - 1

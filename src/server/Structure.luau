@@ -14,6 +14,7 @@ local Floors = require(ReplicatedStorage.Shared.Floors)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Toughness = require(ReplicatedStorage.Shared.Toughness)
+local Sprawl = require(ReplicatedStorage.Shared.Sprawl)
 local Broadcast = require(script.Parent.Broadcast)
 local Buildings = require(script.Parent.Buildings)
 local Collapse = require(script.Parent.Collapse)
@@ -138,7 +139,7 @@ end
 -- Pays whoever brought down this many storeys.
 function Structure.creditFall(building, storeys)
 	if building.attacker then
-		local shards, xp = Economy.collapse(storeys, Floors.levelOf(building.area))
+		local shards, xp = Economy.collapse(storeys, Sprawl.enemyLevel(building.cframe.Position))
 		Wallet.earn(building.attacker, shards)
 		Progression.addXp(building.attacker, xp)
 	end
@@ -475,7 +476,7 @@ function Structure.strike(part, position, direction, damage, splash, player, tra
 	end
 	if player and report.hp > 0 then
 		local punches = report.hp / Levels.power(Progression.level(player))
-		local level = Floors.levelOf(Floors.areaAt(position))
+		local level = Sprawl.enemyLevel(position)
 		local shards, xp = Economy.walls(punches, level)
 		Wallet.earn(player, shards)
 		Progression.addXp(player, xp)
