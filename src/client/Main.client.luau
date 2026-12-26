@@ -456,7 +456,7 @@ local handlers = {
 		if id == Catalog.list[id].element and rank == 1 then
 			Element.imbue(id)
 		elseif rank == 1 and Catalog.list[id].dash then
-			Data.ask("dash", id)
+			Data.ask("dash", if Catalog.list[id].element then "Element" else id)
 		elseif rank == 1 and Loadout.weapons[id] then
 			Arsenal.hold(id)
 		end

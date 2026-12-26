@@ -52,7 +52,7 @@ Catalog.list = {
 		ranks = "-5% energy, -4% cooldown", evolved = { "Afterimage", "Strikes everyone where you appear" },
 	},
 
-	-- Elements. The first of each comes with the other two.
+	-- Elements. The first of each comes with its move; the dash is bought.
 	Light = {
 		track = "Element", element = "Light", name = "Light", price = 2500, mastery = 3, about = "Quick hits that land one after another.",
 		ranks = "+4% damage with Light", evolved = { "Radiance", "Critical hits come more often and deal 35% more" },
@@ -62,7 +62,7 @@ Catalog.list = {
 		ranks = "+10% damage, -4% cooldown", evolved = { "Starfall Barrage", "Twelve strikes, then a burst of light" },
 	},
 	LightDash = {
-		track = "Element", element = "Light", dash = true, name = "Flash Step", base = 700, mastery = 1, after = "Light", about = "Gone before they see it.",
+		track = "Element", element = "Light", dash = true, name = "Flash Step", price = 700, mastery = 2, after = "Light", about = "Gone before they see it.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Twin Flash", "Two dashes before the cooldown" },
 	},
 	Fire = {
@@ -74,7 +74,7 @@ Catalog.list = {
 		ranks = "+10% damage, -4% cooldown", evolved = { "Phoenix Volley", "Three fireballs at once" },
 	},
 	FireDash = {
-		track = "Element", element = "Fire", dash = true, name = "Flame Dash", base = 700, mastery = 1, after = "Fire", about = "Leaves a burning trail.",
+		track = "Element", element = "Fire", dash = true, name = "Flame Dash", price = 700, mastery = 2, after = "Fire", about = "Leaves a burning trail.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Phoenix Dash", "Ends in an explosion" },
 	},
 	Rock = {
@@ -87,7 +87,7 @@ Catalog.list = {
 		ranks = "+10% damage, -4% cooldown", evolved = { "Mountain Edge", "A wider slam that heals you, and 10 s of stone" },
 	},
 	RockDash = {
-		track = "Element", element = "Rock", dash = true, name = "Boulder Charge", base = 700, mastery = 1, after = "Rock", about = "Ram through enemies and walls, and crack the ground.",
+		track = "Element", element = "Rock", dash = true, name = "Boulder Charge", price = 700, mastery = 2, after = "Rock", about = "Ram through enemies and walls, and crack the ground.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Avalanche", "Ends in a far bigger shockwave" },
 	},
 
@@ -224,10 +224,12 @@ function Catalog.problem(owned, id, masteryLevel, shards)
 	return nil
 end
 
--- Adds an element, with its move and its dash.
+-- Adds an element with its move, or everything that belongs to it at a higher rank.
 function Catalog.awaken(owned, element, rank)
 	for _, id in Elements.items(element) do
-		owned[id] = math.max(owned[id] or 0, rank or 1)
+		if rank or not Catalog.list[id].dash then
+			owned[id] = math.max(owned[id] or 0, rank or 1)
+		end
 	end
 end
 

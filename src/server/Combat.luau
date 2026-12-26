@@ -154,7 +154,7 @@ Abilities.define("Dash", {
 		if not data then
 			return "bad"
 		end
-		local name = Dashes.idOf(data.dash, data.element)
+		local name = Dashes.idOf(data.dash, data.element, data.owned)
 		local dash = Dashes.of(name, Progression.isEvolved(use.player, name))
 		local direction = use.args[1]
 		if use.args[2] ~= name or not Hits.isVector(direction) or (direction * FLAT).Magnitude < 0.5 then
