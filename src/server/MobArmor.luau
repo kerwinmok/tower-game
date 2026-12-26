@@ -94,7 +94,28 @@ function helms.Crown(add)
 	end
 end
 
+-- A plain mask under a hood of plates, with a ring behind it.
+function helms.Halo(add)
+	add("Head", "octo", vec(1.4, 1.4, 1.46), at(0, 0.12, 0.06), "plate")
+	add("Head", "taper", vec(1, 1.06, 0.4), at(0, -0.06, -0.62), "dark")
+	add("Head", "block", vec(0.12, 0.72, 0.12), at(0, 0.04, -0.83), "eyes")
+	for index = 1, 12 do
+		local spot = at(0, 0.5, 0.86) * CFrame.Angles(0, 0, index / 12 * math.pi * 2) * at(0, 1.35, 0)
+		add("Head", "octo", vec(0.74, 0.2, 0.26), spot, "accent")
+	end
+end
+
 local arms = {}
+
+-- Three iron rings around each forearm.
+function arms.Rings(_, both)
+	for ring = 0, 2 do
+		for index = 1, 8 do
+			local spot = at(0, -0.15 - ring * 0.46, 0) * CFrame.Angles(0, index / 8 * math.pi * 2, 0) * at(0, 0, 0.92)
+			both("Arm", "block", vec(0.76, 0.24, 0.22), spot, "accent")
+		end
+	end
+end
 
 function arms.Baton(add)
 	add("Right Arm", "rod", vec(2.7, 0.26, 0.26), at(0, -1.05, -0.95) * turn(0, 90), "dark")
@@ -133,10 +154,48 @@ function arms.Hammer(add)
 	add("Right Arm", "block", vec(1, 0.16, 1), at(0, -1.7, -2.6), "accent")
 end
 
+local shells = {}
+
+-- No knight at all: an eye between two plates, on four thrusters. The body is still in
+-- there, but nobody sees it.
+function shells.Drone(add, model, look)
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 1
+		end
+	end
+	add("Torso", "octo", vec(2, 1.5, 2), at(0, 0.1, 0) * turn(90), "dark")
+	add("Torso", "octo", vec(2.5, 0.5, 2.5), at(0, 0.86, 0.1), "plate", if look.isHeavy then "Plate" else nil)
+	add("Torso", "octo", vec(1.9, 0.4, 1.9), at(0, -0.72, 0.1), "plate", if look.isHeavy then "Plate" else nil)
+	add("Torso", "rod", vec(0.24, 1.24, 1.24), at(0, 0.1, -1.02) * turn(0, 90), "accent")
+	add("Torso", "rod", vec(0.2, 0.86, 0.86), at(0, 0.1, -1.1) * turn(0, 90), "weak")
+	add("Torso", "block", vec(1.5, 0.12, 0.12), at(0, 0.72, -1.12), "eyes")
+	add("Torso", "spike", vec(0.4, 1.5, 0.5), at(0, 1.7, 0.7) * turn(24), "accent")
+	for x = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			local arm = at(x * 1.45, 0.2, z * 1.1 + 0.1) * turn(0, x * z * -38)
+			add("Torso", "block", vec(1.3, 0.24, 0.4), arm, "dark")
+			add("Torso", "octo", vec(0.86, 0.6, 0.86), at(x * 2.1, 0.2, z * 1.55 + 0.1), "plate")
+			add("Torso", "octo", vec(0.56, 0.2, 0.56), at(x * 2.1, -0.16, z * 1.55 + 0.1), "accent")
+		end
+	end
+	if look.isHeavy then -- a gun on each side, and fins
+		for x = -1, 1, 2 do
+			add("Torso", "rod", vec(1.9, 0.44, 0.44), at(x * 1.35, -0.5, -0.9) * turn(0, 90), "dark")
+			add("Torso", "rod", vec(0.16, 0.5, 0.5), at(x * 1.35, -0.5, -1.86) * turn(0, 90), "eyes")
+			add("Torso", "wedge", vec(0.2, 1.5, 1.2), at(x * 1.1, 1.5, 0.6) * turn(0, 0, x * -24), "plate")
+		end
+	end
+end
+
 return function(model, kind)
 	Shapes.load()
 	local look = kind.look
 	local add, both = kit(model, look)
+	if look.shell then
+		shells[look.shell](add, model, look)
+		return
+	end
 	local bulk = if look.isHeavy then 1.14 elseif look.isLight then 0.95 else 1
 	local plate = if kind.plates then "Plate" else nil
 

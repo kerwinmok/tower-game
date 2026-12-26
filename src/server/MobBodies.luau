@@ -57,6 +57,7 @@ local function build(kind)
 		end
 	end
 	Ragdoll.rig(model)
+	humanoid.HipHeight += kind.hover or 0
 	model:ScaleTo(kind.scale)
 	return model, ok
 end
