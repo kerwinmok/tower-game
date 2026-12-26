@@ -161,4 +161,90 @@ local function lamp(kit, frame)
 	kit.glow(vec(1.1, 0.3, 3.6), frame * at(0, 16.1, -4.6), kit.info.lamp)
 end
 
+-- The parts everything else stands on -------------------------------------------------------
+
+local function buildDistrict(folder, number, layout, pause)
+	local zone = Sprawl.zones[number]
+	local random = Random.new(layout.seed + number)
+	local first = (number - 1) * Sprawl.DISTRICT
+	local fromZ = if number == 1 then Sprawl.FROM else Sprawl.NEAR + first * Sprawl.CELL
+	local toZ = Sprawl.NEAR + (first + Sprawl.DISTRICT) * Sprawl.CELL
+	if number == #Sprawl.zones then
+		toZ = Sprawl.TO + 30
+	end
+	local deep, middle = toZ - fromZ, (fromZ + toZ) / 2
+	Buildings.newPart("Road", vec(Sprawl.HALF * 2 + 40, 4, deep), at(0, -2, middle), zone.road, zone.worn[1], folder)
+
+	local kit = FloorKit.new(folder, Vector3.zero, {
+		wall = WALLS[number], glow = LAMPS[number], lamp = LAMPS[number], ground = zone.road, crate = PAINTS[number][3], paints = PAINTS[number],
+		skin = { paint = CONCRETE, wear = { tone = zone.road, slabs = 150, materials = zone.worn, cracks = 70, stains = 46, puddles = if number == 4 then 10 else 26, wet = rgb(40, 42, 52) } },
+	}, 60)
+	kit.wear(0, middle, Sprawl.HALF * 2 - 20, deep - 6, layout.seed + number, function(x, z) -- only the streets
+		local offX = math.abs((x + Sprawl.CELL / 2) % Sprawl.CELL - Sprawl.CELL / 2) -- from the middle of a street
+		local offZ = math.abs((z - Sprawl.NEAR + Sprawl.CELL / 2) % Sprawl.CELL - Sprawl.CELL / 2)
+		return offX < 7 or offZ < 7
+	end)
+	pause()
+
+	-- Lines along the streets.
+	local paint = zone.road:Lerp(rgb(236, 220, 170), 0.6)
+	for street = -3, 3 do
+		for z = fromZ + 20, toZ - 20, 40 do
+			kit.trim("block", vec(0.7, 0.05, 14), at(street * Sprawl.CELL, 0.05, z), paint, Enum.Material.SmoothPlastic)
+		end
+	end
+	for row = first, first + Sprawl.DISTRICT - 1 do
+		for x = -Sprawl.HALF + 30, Sprawl.HALF - 30, 60 do
+			kit.trim("block", vec(14, 0.05, 0.7), at(x, 0.05, Sprawl.NEAR + row * Sprawl.CELL), paint, Enum.Material.SmoothPlastic)
+		end
+	end
+	pause()
+
+	for row = first + 1, first + Sprawl.DISTRICT do
+		for column = 1, Sprawl.COLUMNS do
+			local spot = Sprawl.spot(row, column)
+			if not (row == Sprawl.ROWS and (column == 4 or column == 5)) then
+				Buildings.newPart("Pavement", vec(Sprawl.LOT + 6, KERB, Sprawl.LOT + 6), at(spot + vec(0, KERB / 2, 0)), PAVED[number]:Lerp(zone.road, random:NextNumber(0, 0.35)), Enum.Material.Pavement, folder).CastShadow = false
+				local side = if (row + column) % 2 == 0 then 1 else -1
+				lamp(kit, at(spot + vec(side * 29.6, 0, 29.6)) * spin(side * -45))
+			end
+		end
+		pause()
+		-- Something in the way on a few of the streets, never on the avenue.
+		for _ = 1, 4 do
+			local street = random:NextInteger(1, 3) * (if random:NextNumber() < 0.5 then 1 else -1)
+			local kinds = ALONG[number]
+			local spot = at(street * Sprawl.CELL + random:NextInteger(-4, 4), 0, Sprawl.NEAR + (row - 0.5) * Sprawl.CELL + random:NextInteger(-20, 20))
+			props[kinds[random:NextInteger(1, #kinds)]](kit, spot * spin(random:NextInteger(-25, 25)), random)
+		end
+		pause()
+	end
+
+	for _, lot in layout.lots do
+		if lot.zone == number and lot.kind == "Yard" then
+			local yard = Random.new(lot.seed)
+			local kinds = YARDS[number]
+			local turned = yard:NextInteger(0, 3) * 90
+			for index = 1, 4 do -- one in each corner, with room to fight in the middle
+				local frame = at(lot.at + vec(0, KERB, 0)) * spin(turned + index * 90) * at(17, 0, 17) * spin(yard:NextInteger(-30, 30))
+				props[kinds[(index + yard:NextInteger(0, 3)) % #kinds + 1]](kit, frame, yard)
+			end
+			pause()
+		elseif lot.zone == number and lot.kind == "Square" then
+			for index = 1, 4 do
+				local frame = at(lot.at + vec(0, KERB, 0)) * spin(index * 90) * at(0, 0, -23)
+				kit.solid(vec(24, 2.2, 3), frame * at(0, 1.1, 0), kit.info.wall, CONCRETE)
+				kit.glow(vec(20, 0.25, 0.3), frame * at(0, 1.7, 1.6), zone.color)
+			end
+			kit.ring(lot.at.X, lot.at.Z, 15, zone.color)
+		end
+	end
+	return kit
+end
+
+--[[
+	A road overhead, over the street between two rows. It starts with a slope up from the
+	street at one side of the city, and ends at the wall on the other.
+]]
+
 return Streets
