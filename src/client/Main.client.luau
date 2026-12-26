@@ -215,7 +215,7 @@ Ui.onMenus(function(isOpen)
 	end
 end)
 
--- [ and ] swap between ready-made players, only while testing in Studio.
+-- [ and ] swap between ready-made players and X between elements, only while testing in Studio.
 if RunService:IsStudio() then
 	local function step(direction)
 		local index = math.clamp((player:GetAttribute("TestStage") or 1) + direction, 1, #TestStages)
@@ -229,6 +229,7 @@ if RunService:IsStudio() then
 	actions.LevelDown.Pressed:Connect(function()
 		step(-1)
 	end)
+	actions.NextElement.Pressed:Connect(Element.next)
 end
 
 -- The Roblox menu's reset button. The server keeps the body, so it does the work.

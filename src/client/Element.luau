@@ -120,6 +120,7 @@ function Element.seen(who, name, isEvolved, origin, direction)
 	})
 end
 
+-- Changes to another one at once. Only for tests: everyone else has to roll for it.
 function Element.imbue(name)
 	if name == Data.element or not Data.has(name) or os.clock() - swappedAt < SWAP_EVERY then
 		return
