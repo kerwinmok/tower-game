@@ -136,6 +136,9 @@ local function watch(copies)
 		local now = os.clock()
 		for name, copy in copies do
 			local model = real:FindFirstChild(name)
+			if copy.isAway and model and (model:FindFirstChildWhichIsA("BasePart") or model:GetAttribute("Damaged")) then
+				continue -- nothing changed, and counting all of its parts is slow
+			end
 			local count = if model then #model:GetChildren() else 0
 			local isThere = count > 0 or (model and model:GetAttribute("Damaged"))
 			if not isThere then
