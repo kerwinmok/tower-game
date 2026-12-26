@@ -27,7 +27,7 @@ local sheaths = {} -- [model] = the sheath on the hip
 local coats = {} -- [model] = stone around each forearm
 local drawnUntil = {} -- [model] = time an ultimate's sword goes away
 local connections = {} -- [model] = signals to let go of
-local limbo = {} -- [model] = true while an enemy's body is fading away
+local limbo = {} -- [model] = how far an enemy's body has faded away, from 0 to 1
 local frame = 0
 
 function Bodies.of(model)
@@ -158,28 +158,31 @@ end
 function Bodies.clearView(from, to)
 	for model, body in bodies do
 		local isBlocking = false
-		if from and not limbo[model] and CollectionService:HasTag(model, "Mob") then
+		if from and CollectionService:HasTag(model, "Mob") then
 			local line, offset = to - from, body.root.Position - from
 			local along = math.clamp(offset:Dot(line) / line:Dot(line), 0, 1)
 			isBlocking = (offset - line * along).Magnitude < 6.5 + 2 * body.scale
 		end
 		if (body.isUnseen or false) ~= isBlocking then
 			body.isUnseen = isBlocking
-			setFade(model, if isBlocking then 1 else 0)
+			setFade(model, if isBlocking then 1 else limbo[model] or 0)
 		end
 	end
 end
 
 -- Lets a beaten enemy fade out just before its body is taken away.
 function Bodies.fadeOut(model, after)
-	limbo[model] = true
+	limbo[model] = 0
 	task.delay(math.max(after - 0.5, 0), function()
 		if not limbo[model] then
 			return
 		end
 		Frames.run(0.45, function(progress)
 			if limbo[model] then
-				setFade(model, progress)
+				limbo[model] = progress
+				if not (bodies[model] and bodies[model].isUnseen) then
+					setFade(model, progress)
+				end
 			end
 		end)
 	end)
