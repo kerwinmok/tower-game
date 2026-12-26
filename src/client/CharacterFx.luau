@@ -13,11 +13,12 @@ local create = require(script.Parent.Create)
 local rgb, vec = Color3.fromRGB, Vector3.new
 local FLAT = vec(1, 0, 1)
 
--- The colour and number of afterimages of each dash.
+-- The colour and number of afterimages of each dash. Those of the elements bring effects of
+-- their own (see ElementFx), so they get no dust or ring here.
 local LOOKS = {
-	LightDash = { color = Elements.list.Light.color, ghosts = 4 },
-	FireDash = { color = Elements.list.Fire.color, ghosts = 2 },
-	RockDash = { color = Elements.list.Rock.color, ghosts = 1 },
+	LightDash = { color = Elements.list.Light.color, ghosts = 2, isElement = true },
+	FireDash = { color = Elements.list.Fire.color, ghosts = 1, isElement = true },
+	RockDash = { color = Elements.list.Rock.color, ghosts = 0, isElement = true },
 	Evade = { color = rgb(170, 255, 220), ghosts = 3 },
 	Burst = { color = rgb(255, 150, 80), ghosts = 3 },
 	Long = { color = rgb(150, 150, 255), ghosts = 5 },
@@ -112,8 +113,8 @@ function CharacterFx.dash(character, name)
 		trail.Color = ColorSequence.new(look.color)
 	end
 	local feet = rig.root.Position - Vector3.yAxis * 2.7
-	Glow.dust(feet, 6 + 4 * look.ghosts, 3, 14, Vector2.new(70, 70))
-	if look.ghosts > 1 then
+	if not look.isElement then
+		Glow.dust(feet, 5 + 2 * look.ghosts, 3, 14, Vector2.new(70, 70))
 		Glow.ring(feet + Vector3.yAxis * 0.3, 5 + look.ghosts, 0.7, 0.25, look.color)
 	end
 	for index = 0, math.ceil(look.ghosts * math.max(Quality.now.particles, 0.4)) - 1 do

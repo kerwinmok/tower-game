@@ -535,7 +535,7 @@ local function burnLine(from, to, seconds)
 	end
 	item.part.Size = vec(2.4, 0.2, (to - from).Magnitude)
 	item.part.CFrame = CFrame.lookAt((from + to) / 2, to) - UP * 2.8
-	item.flames.count = math.clamp(math.floor(item.part.Size.Z * 0.75), 5, 20)
+	item.flames.count = math.clamp(math.floor(item.part.Size.Z * 0.5), 4, 9)
 	item.flames.Enabled = true
 	Tongues.burn(item.flames)
 	item.sparks.Rate = 2 * item.part.Size.Z * Quality.now.particles
@@ -553,19 +553,17 @@ local dashes = {}
 
 function dashes.LightDash(root, direction, dash)
 	local from = root.Position
-	Glow.motes(from, LIGHT.glow, 14, 0.7, 16)
 	LightFx.halo(from, direction, 3.4, 0.2, 0.3, true)
 	task.wait(dash.duration)
 	local way = root.Position - from
 	if way.Magnitude > 2 then
-		LightFx.spear(from, root.Position + way.Unit * 1.5, { size = 3, fly = 0.03, hold = 0.08, ring = 2.6, lines = 5 })
+		LightFx.spear(from, root.Position + way.Unit * 1.5, { size = 3, fly = 0.03, hold = 0.08, ring = 2.6, lines = 2 })
 	end
-	Glow.ring(root.Position - UP * 2, 5, 0.4, 0.2, LIGHT.glow)
 end
 
 function dashes.FireDash(root, direction, dash)
 	local from = root.Position
-	FireFx.flames(from - UP * 1.5, 14, 2.6, 12)
+	FireFx.flames(from - UP * 1.5, 8, 2.8, 12)
 	task.wait(dash.duration)
 	burnLine(from, root.Position, dash.trail.lasts)
 end
@@ -582,9 +580,9 @@ function dashes.RockDash(root, direction, dash) -- like a boulder, with the grou
 		if boulder then
 			boulder:move(feet + direction * (if isInside then -2 else 1.4) + UP * 0.6, direction)
 		end
-		if os.clock() - threw > 0.07 then
+		if os.clock() - threw > 0.12 then
 			threw = os.clock()
-			RockFx.debris(feet, UP * 0.6 - direction * 0.4, 3, 0.7, 20)
+			RockFx.debris(feet, UP * 0.6 - direction * 0.4, 2, 0.8, 20)
 			RockFx.dust(feet, 4, 3.5, 12, Vector2.new(60, 60))
 		end
 		task.wait()

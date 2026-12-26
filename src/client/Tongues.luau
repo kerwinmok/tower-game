@@ -17,8 +17,8 @@ local create = require(script.Parent.Create)
 
 local rgb = Color3.fromRGB
 local UP = Vector3.yAxis
-local MOST = 104 -- tongues at once, on High
-local MOST_FLECKS = 44
+local MOST = 72 -- tongues at once, on High
+local MOST_FLECKS = 28
 local FAR, GONE = 80, 220 -- studs; from FAR on they have no core, and past GONE there are none
 local DRAG = 0.045 -- how far a tip trails behind, for each stud a second its base moves
 local HELD = 6 -- studs from the camera within which something is in the player's own hands
