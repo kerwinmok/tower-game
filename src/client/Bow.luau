@@ -378,7 +378,7 @@ local function filmHorizon(root, direction)
 	return Cinema.play({
 		{ start = 0, finish = 0.62, ease = "whip", fov = { 104, 78 }, roll = { -24, -5 }, shake = 0.5, from = vec(-6, -2.2, -5.4), to = vec(-3.4, -1.6, -4.8), lookAt = vec(0, 0.3, 0) },
 		{ start = 0.62, finish = timing.releaseAt - 0.02, ease = "even", fov = { 86, 70 }, roll = { 12, 5 }, shake = 0.3, from = vec(1.7, 1, -3.4), to = vec(1.4, 0.9, -2.9), lookAt = vec(0.1, 0.9, 0) },
-		{ start = timing.releaseAt - 0.02, finish = timing.duration - Cinema.LEAVE, ease = "whip", fov = { 112, 80 }, roll = { 20, 0 }, shake = 0.8, from = vec(1.4, 0.4, 3.2), to = vec(3.6, 2.4, 9.5), lookAt = vec(0, 2, -40) },
+		{ start = timing.releaseAt - 0.02, finish = timing.duration - Cinema.LEAVE, ease = "whip", fov = { 112, 80 }, roll = { 20, 0 }, shake = 0.8, from = vec(1.4, 0.4, 3.2), to = vec(3.6, 2.4, 9.5), subject = vec(0, 0.5, 0), lookAt = vec(0, 2, -40) },
 	}, on, { hint = "Last Horizon" })
 end
 
