@@ -23,14 +23,12 @@ local Abilities = require(script.Parent.Abilities)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
 local CameraFx = require(script.Parent.CameraFx)
-local Cinema = require(script.Parent.Cinema)
 local Combo = require(script.Parent.Combo)
 local Data = require(script.Parent.Data)
 local ElementFx = require(script.Parent.ElementFx)
 local Glow = require(script.Parent.Glow)
 local RingRig = require(script.Parent.RingRig)
 local Recoil = require(script.Parent.Recoil)
-local Settings = require(script.Parent.Settings)
 local Sfx = require(script.Parent.Sfx)
 local Striker = require(script.Parent.Striker)
 local View = require(script.Parent.View)
@@ -222,7 +220,7 @@ end
 
 -- body and action come from Striker, once it is clear that the throw can start.
 local function throw(move, number, body, action, charge)
-	local pace, root = Data.stats().pace, body.root
+	local pace = Data.stats().pace
 	local rings = pool:home(os.clock())
 	if number > 0 then
 		local ring, side = pool:next(os.clock())
@@ -235,11 +233,6 @@ local function throw(move, number, body, action, charge)
 	local kick = KICKS[number]
 	CameraFx.kick(kick.X, kick.Y, kick.Z)
 
-	if number == 0 and charge > 0.9 and Settings.get("cutscenes") then -- a glimpse from the side
-		Cinema.play({
-			{ start = 0, finish = move.hitAt / pace + 0.16, ease = "out", fov = { 74, 62 }, from = Vector3.new(8, 0.2, -1), to = Vector3.new(9.5, 0.6, 1), lookAt = Vector3.new(0, 0.6, -6) },
-		}, root.CFrame, { quiet = true, weight = if View.firstPerson then 0.16 else 0.42, enter = 0.05 })
-	end
 	task.delay(move.hitAt / pace, function()
 		if not action.alive then -- dodged out of, or knocked out
 			RingRig.stop(body.model, move.path)
