@@ -20,7 +20,7 @@ local Broadcast = require(script.Parent.Broadcast)
 local Profile = require(script.Parent.Profile)
 local World = require(script.Parent.World)
 
-local SHARED = { "points", "dash", "settings", "owned", "bag", "worn", "element", "innate" }
+local SHARED = { "points", "dash", "settings", "owned", "bag", "worn", "element", "innate", "rolls", "beacons" }
 
 local Progression = {}
 

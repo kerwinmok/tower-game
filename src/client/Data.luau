@@ -21,6 +21,8 @@ local Data = {
 	owned = Catalog.FREE,
 	bag = {},
 	worn = {},
+	rolls = 0, -- for another element
+	beacons = {}, -- [district] = 1 for the ones that are lit
 	saving = "on",
 }
 

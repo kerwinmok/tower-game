@@ -31,6 +31,8 @@ local TEMPLATE = {
 	dash = Dashes.START,
 	innate = "", -- the element they were born with, chosen when they first join
 	element = "", -- the one in use
+	rolls = 0, -- how many times they can still roll for another one
+	beacons = {}, -- [id of a district] = 1, for the ones they have lit
 	weapon = Loadout.START, -- the one in hand
 	bag = {},
 	worn = {}, -- [slot] = item id
