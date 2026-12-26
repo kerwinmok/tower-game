@@ -212,6 +212,14 @@ function roofs.Stack(add, floor, y, width, depth, style)
 	end
 end
 
+-- What is left of the floor above, where the top came off.
+function roofs.Torn(add, floor, y, width, depth, style)
+	for index, spot in { { -0.42, -0.4, 9 }, { 0.4, -0.42, 6 }, { 0.42, 0.36, 3.5 }, { -0.1, -0.44, 4.5 } } do
+		add(floor, if index == 3 then 2 else 3, vec(2.4, spot[3], 2.4), vec(spot[1] * width, y + spot[3] / 2, spot[2] * depth), style.trim, METAL)
+	end
+	add(floor, 3, vec(width * 0.4, 5, 0.9), vec(-width * 0.2, y + 2.5, -depth * 0.46), style.wall:Lerp(Color3.new(), 0.3), CONCRETE)
+end
+
 function roofs.Tank(add, floor, y, width, depth, style)
 	add(floor, 3, vec(9, 4, 5), vec(0, y + 2, -depth / 6), style.trim, METAL)
 	add(floor, 3, vec(9.4, 0.7, 5.4), vec(0, y + 2, -depth / 6), rgb(48, 50, 56), METAL)
@@ -255,6 +263,10 @@ function BuildingStyles.pieces(style, floors)
 			end
 		else
 			add(floor, side, if isWide then vec(spanX, high, 0.4) else vec(0.4, high, spanZ), at, style.glass, GLASS, true)
+			for index = 1, style.mullions or 0 do
+				local share = index / (style.mullions + 1) - 0.5
+				add(floor, side, if isWide then vec(0.7, high, 1) else vec(1, high, 0.7), at + (if isWide then vec(share * spanX, 0, 0) else vec(0, 0, share * spanZ)), style.trim, METAL)
+			end
 		end
 	end
 
@@ -290,6 +302,10 @@ function BuildingStyles.pieces(style, floors)
 		end
 		if floor > 0 then
 			fill(floor, 1, y + 6, 6)
+			if style.balcony and floor % 2 == 1 then
+				add(floor, 1, vec(spanX * 0.62, 0.6, 3.4), vec(0, y + 2.6, depth / 2 + 1.7), style.trim, CONCRETE)
+				add(floor, 1, vec(spanX * 0.62, 2.4, 0.3), vec(0, y + 4.1, depth / 2 + 3.2), dark, METAL)
+			end
 		else
 			-- Ground floor: low walls, and a doorway in the front.
 			add(floor, 3, vec(spanX, 3, 1), vec(0, 1.5, -glassZ), style.wall, style.wallMaterial)
