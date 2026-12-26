@@ -377,4 +377,97 @@ local function buildLookout(floor, kit, lookout)
 	Devices.pad(floor, kit, lookout.from, spot + vec(0, high + 0.4, 0), high + 9)
 end
 
+-- Rocks, ferns and rotten logs: only there to be looked at.
+local function scatter(kit, plan, pause)
+	local random = plan.random
+	for index = 1, 260 do
+		local x, z = random:NextNumber(-HALF + 24, HALF - 24), random:NextNumber(-HALF + 24, HALF - 24)
+		local y, rock, open, away = plan.look(x, z)
+		local turn = CFrame.Angles(random:NextNumber(-0.2, 0.2), random:NextNumber(0, 6.3), random:NextNumber(-0.2, 0.2))
+		if away < PATH + 1 or rock > 0.25 then
+			continue
+		elseif index % 9 == 0 then
+			local size = random:NextNumber(2.4, 7)
+			kit.trim("stone", vec(size * 1.3, size, size), at(x, y + size * 0.2, z) * turn, rgb(104, 108, 102), STONE)
+		elseif index % 14 == 0 and open > 0.5 then
+			local thick = random:NextNumber(1.6, 2.8)
+			kit.trim("octo", vec(thick, random:NextNumber(12, 22), thick), at(x, y + thick * 0.36, z) * turn * CFrame.Angles(math.pi / 2, 0, 0), BARK, WOOD)
+		else
+			local size = random:NextNumber(2, 4.4)
+			kit.trim("cone", vec(size * 1.5, size * 0.8, size * 1.5), at(x, y + size * 0.26, z) * turn, LEAVES[random:NextInteger(1, #LEAVES)]:Lerp(Color3.new(), 0.3), Enum.Material.LeafyGrass)
+		end
+		if index % 60 == 0 then
+			pause()
+		end
+	end
+end
+
+local function pickTree(random)
+	local roll = random:NextNumber(0, TREES.Pine + TREES.Broad + TREES.Giant)
+	for _, kind in TreeKit.ORDER do
+		roll -= TREES[kind] or 0
+		if TREES[kind] and roll <= 0 then
+			return kind
+		end
+	end
+	return "Pine"
+end
+
+local function plant(floor, plan, pause)
+	local random, trees, level = plan.random, {}, floor.info.level
+	local function add(kind, x, y, z, scale)
+		table.insert(trees, {
+			kind = kind, scale = scale, leaves = LEAVES[random:NextInteger(1, #LEAVES)], level = level,
+			foot = at(floor.origin + vec(x, y - 0.8, z)) * CFrame.Angles(0, random:NextNumber(0, 6.3), 0),
+		})
+	end
+	for _, spot in plan.arenaTrees do
+		add("Giant", spot.X, plan.ground(spot.X, spot.Z), spot.Z, random:NextNumber(0.72, 0.9))
+	end
+	for column = -HALF + 12, HALF - 12, STEP do
+		for row = -HALF + 12, HALF - 12, STEP do
+			local x, z = column + random:NextNumber(-SPREAD, SPREAD) * STEP, row + random:NextNumber(-SPREAD, SPREAD) * STEP
+			local y, rock, open, away = plan.look(x, z)
+			local thick = 0.62 + noise(x / 52, z / 52, plan.seed % 59) * 0.7
+			if away > PATH + 2 and (open > 0.35 or rock > 0.9) and not (rock > 0.12 and rock < 0.9) and random:NextNumber() < thick then
+				local kind = pickTree(random)
+				if kind == "Giant" and (open < 1 or rock > 0) then
+					kind = "Pine"
+				end
+				add(kind, x, y, z, if kind == "Giant" then random:NextNumber(0.75, 1) else random:NextNumber(0.75, 1.3))
+			end
+		end
+	end
+	Grove.plant(floor.folder, trees, pause)
+end
+
+-- The plan ------------------------------------------------------------------------------
+
+-- A new one for every time the floor is built.
+function Forest.fresh()
+	local plan = layOut(Random.new():NextInteger(1, 2 ^ 30))
+	function plan.build(floor, kit, pause, when)
+		local clearGround = writeGround(floor, plan, pause)
+		floor.onGone = clearGround
+		buildShell(kit)
+		buildRidges(kit, plan, when)
+		pause()
+		for _, lookout in plan.lookouts do
+			buildLookout(floor, kit, lookout)
+		end
+		for _, spot in plan.coils do
+			Devices.pylon(floor, kit, spot.X, spot.Z)
+		end
+		for _, spot in plan.drums do
+			Devices.drum(floor, kit, spot.X, spot.Z)
+		end
+		pause()
+		scatter(kit, plan, pause)
+		plant(floor, plan, pause)
+	end
+	return plan
+end
+
+Forest.starts = { at(0, 0, 0) } -- only until there is a plan
+
 return Forest
