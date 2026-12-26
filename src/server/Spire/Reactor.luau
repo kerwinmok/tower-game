@@ -175,4 +175,69 @@ local function buildCoolantFloor(floor, kit, when)
 	end
 end
 
+local function buildServerRing(floor, kit, when)
+	local ring = kit.raised(RING.y)
+	for side = 0, 7 do
+		ringSide(ring, side, RING.inner, RING.outer)
+	end
+	for _, angle in { 90, 210, 330 } do
+		local spot = round(angle, 112)
+		Devices.pylon(floor, ring, spot.X, spot.Z)
+	end
+	for _, angle in { 45, 135, 225, 315 } do
+		local spot = round(angle, 176)
+		ring.solid(vec(16, 2, 16), at(spot + vec(0, 11, 0)) * turn(0, 45 - angle), kit.dark, PLATE)
+		ring.trim("block", vec(4, 3, 46), CFrame.lookAt(spot + vec(0, 8.4, 0), vec(0, 8.4, 0)) * at(0, 0, 16), kit.darker, METAL)
+		ring.glow(vec(6, 0.3, 6), at(spot + vec(0, 9.8, 0)))
+		kit.perch(2, spot.X, RING.y + 12, spot.Z)
+	end
+	for side = -1, 1, 2 do -- balconies over the drop, with the way up
+		ring.solid(vec(30, 5, 26), at(side * 57, -2.55, 0), kit.dark, METAL)
+		ring.glow(vec(0.3, 0.4, 26), at(side * 42, -2, 0))
+		when(3, Devices.lift(floor, ring, vec(side * 56, 0, 0), DISC.y - RING.y, vec(side * 92, DISC.y - RING.y, 0)))
+	end
+	for index = 0, 3 do
+		ring.light(round(index * 90 + 45, 104, 22), 60, 1.1, rgb(214, 244, 240))
+	end
+end
+
+local function buildPlatforms(floor, kit, when)
+	local high = kit.raised(DISC.y)
+	for index = 0, 5 do
+		local spot, following = round(index * 60, DISC.away), round(index * 60 + 60, DISC.away)
+		high.drum(spot.X, -2, spot.Z, DISC.radius * 2, 4, kit.info.ground, METAL, true)
+		high.drum(spot.X, -2.4, spot.Z, DISC.radius * 2 + 1.6, 1.4, kit.darker, METAL)
+		high.drum(spot.X, -3.4, spot.Z, DISC.radius * 2 + 0.8, 0.5, kit.glowColor, NEON)
+		high.trim("taper", vec(26, 20, 26), at(spot + vec(0, -14, 0)), kit.dark, METAL)
+		high.drum(spot.X, -25, spot.Z, 9, 1.4, kit.glowColor, NEON) -- what keeps it in the air
+		high.ring(spot.X, spot.Z, DISC.radius - 3)
+		high.ring(spot.X, spot.Z, 10)
+		high.light(spot + vec(0, 18, 0), 44, 1.1, rgb(214, 244, 240))
+		local way = (following - spot).Unit
+		high.bridge(spot + way * (DISC.radius - 2), following - way * (DISC.radius - 2), 13, true)
+		for _, side in { 40, -40 } do -- low walls to hide behind
+			local cover = at(spot) * turn(0, -index * 60 + side) * at(0, 0, 17)
+			high.solid(vec(11, 5, 2.4), cover * at(0, 2.5, 0), kit.dark, METAL)
+			high.glow(vec(9, 0.3, 2.6), cover * at(0, 4, 0))
+		end
+		if index % 2 == 1 then
+			kit.perch(3, spot.X * 1.12, DISC.y, spot.Z * 1.12)
+			Devices.pylon(floor, high, spot.X * 1.02, spot.Z * 1.02)
+		end
+	end
+	-- The dock behind the last platform: the Seal, and the lift to the crown
+	high.solid(vec(42, 4, 28), at(-148, -2.05, 0), kit.dark, METAL)
+	high.trim("block", vec(60, 6, 10), at(-178, -7, 0), kit.darker, METAL)
+	for side = -1, 1, 2 do
+		high.solid(vec(6, 24, 5), at(-135, 12, side * 12.5), kit.darker, METAL)
+		high.solid(vec(36, 14, 2), at(-152, 7, side * 14), kit.dark, METAL)
+		high.glow(vec(34, 0.4, 0.3), at(-152, 12, side * 12.9))
+		for face = -1, 1, 2 do
+			high.glow(vec(0.4, 14, 0.8), at(-135 + face * 3.1, 10, side * 12.5))
+		end
+	end
+	high.solid(vec(6, 5, 30), at(-135, 20.5, 0), kit.dark, METAL)
+	when(4, Devices.lift(floor, high, vec(-154, 0, 0), CROWN.y - DISC.y, vec(-66, CROWN.y - DISC.y, 0)))
+end
+
 return Reactor
