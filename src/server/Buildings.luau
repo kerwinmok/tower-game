@@ -38,10 +38,12 @@ function Buildings.newPart(name, size, cframe, color, material, parent)
 	return part
 end
 
-function Buildings.addBarrier(size, cframe)
+-- group is the collision group, for one that some things can pass.
+function Buildings.addBarrier(size, cframe, group)
 	local wall = Buildings.newPart("Barrier", size, cframe, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, barriers)
 	wall.Transparency = 1
 	wall.CastShadow = false
+	wall.CollisionGroup = group or "Default"
 	return wall
 end
 

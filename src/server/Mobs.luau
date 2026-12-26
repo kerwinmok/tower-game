@@ -70,6 +70,8 @@ local random = Random.new()
 PhysicsService:RegisterCollisionGroup("Mob")
 PhysicsService:CollisionGroupSetCollidable("Mob", "Mob", false)
 PhysicsService:CollisionGroupSetCollidable("Mob", "SeamRamp", false)
+PhysicsService:RegisterCollisionGroup("Window") -- keeps players in, while enemies can be knocked out
+PhysicsService:CollisionGroupSetCollidable("Mob", "Window", false)
 
 local Mobs = { all = {} }
 
