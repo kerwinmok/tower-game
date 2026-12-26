@@ -23,6 +23,7 @@ barriers.Name = "Barriers"
 barriers.Parent = Workspace
 
 local byModel = {}
+local THIN = 1.8 -- studs, both of the shorter sides together
 
 function Buildings.newPart(name, size, cframe, color, material, parent)
 	local part = Instance.new("Part")
@@ -45,6 +46,11 @@ function Buildings.addBarrier(size, cframe, group)
 	wall.CastShadow = false
 	wall.CollisionGroup = group or "Default"
 	return wall
+end
+
+-- Too thin on two sides to stand on, run into or see the shadow of.
+local function isThin(size)
+	return size.X + size.Y + size.Z - math.max(size.X, size.Y, size.Z) <= THIN
 end
 
 --[[
@@ -78,8 +84,11 @@ function Buildings.construct(building, isBlocked)
 			part.Color = Weathering.shade(piece.color, part.Position, if piece.glass then 0.06 else 0.16)
 		end
 		part:SetAttribute("Chunk", piece.chunk)
+		if isThin(piece.size) then -- fins, posts and lights: there are hundreds on a tower
+			part.CanCollide, part.CastShadow = false, false
+		end
 		if piece.glass then
-			part.Name = "Glass"
+			part.Name, part.CastShadow = "Glass", false
 			part.Transparency, part.Reflectance = 0.3, 0.14
 		end
 		if piece.column then
