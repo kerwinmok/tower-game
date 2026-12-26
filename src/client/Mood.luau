@@ -38,13 +38,14 @@ local function apply(duration)
 	}):Play()
 	TweenService:Create(Lighting.Bloom, info, { Intensity = mood.bloom }):Play()
 	Lighting.SunRays.Intensity = mood.rays or 0
+	Lighting.GeographicLatitude = mood.latitude or LATITUDE
 	Air.show(mood, floor == nil)
 	TweenService:Create(tint, info, { TintColor = mood.tint, Contrast = mood.contrast, Saturation = mood.saturation }):Play()
 end
 
 function Mood.start()
 	tint = create("ColorCorrectionEffect", { Name = "Mood" }, Lighting)
-	Lighting.GeographicLatitude, Lighting.ShadowSoftness = LATITUDE, SOFTNESS
+	Lighting.ShadowSoftness = SOFTNESS
 	Lighting.Bloom.Size, Lighting.Bloom.Threshold = 34, 1.3
 	Lighting.SunRays.Spread = 0.85
 	Air.start()

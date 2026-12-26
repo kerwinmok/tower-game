@@ -106,7 +106,7 @@ BuildingStyles.styles = {
 
 	-- Floor 2, the foundry
 	Smelter = {
-		width = 28, depth = 22, wall = rgb(92, 74, 66), wallMaterial = Enum.Material.CorrodedMetal, trim = rgb(58, 52, 52), trimMaterial = METAL,
+		width = 28, depth = 22, wall = rgb(98, 80, 72), wallMaterial = METAL, trim = rgb(58, 52, 52), trimMaterial = METAL,
 		glass = rgb(255, 150, 70), strip = rgb(255, 128, 44), ribs = 3, shut = { [3] = true }, roof = "Stack",
 	},
 	Mill = {

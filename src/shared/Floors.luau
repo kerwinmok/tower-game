@@ -53,6 +53,7 @@ end
 
 --[[
 	How the light and the air look in the city, and inside each floor:
+		latitude           which way the sun passes, if not the usual one
 		density, air       how soon far things fade, and the colour they fade into
 		haze, glare, decay the glow around the sun, and the sky on the other side of it
 		bounce, shine      how much of the sky's light is on everything, and mirrored in it
@@ -71,25 +72,25 @@ Floors.list = {
 		name = "Hangar Bay", height = 120, sections = { "Landing Bay", "Cargo Hold", "Engine Shop", "Launch Pad" },
 		about = "Open to the sky. Cranes, a test engine, and a long way down.", level = 3, scale = 1.4, kills = 12, alive = 8, sealLevel = 4,
 		mobs = { Squire = 5, Reaver = 2, Sentinel = 2 }, boss = "Bulwark", bossLevel = 6, bossTitle = "Orn, the Dock Warden", bossSize = 1.75, reward = 400, shards = 250,
-		ground = rgb(104, 112, 122), wall = rgb(98, 112, 130), glow = rgb(150, 210, 255),
+		ground = rgb(148, 152, 157), wall = rgb(140, 152, 167), glow = rgb(150, 210, 255),
 		skin = {
 			ground = Material.Concrete, wall = Material.Metal, paint = Material.Concrete,
-			wear = { tone = rgb(104, 112, 122), slabs = 90, materials = { Material.DiamondPlate, Material.Metal, Material.Concrete, Material.Rubber }, cracks = 16, stains = 22, puddles = 9 },
+			wear = { tone = rgb(148, 152, 157), slabs = 90, materials = { Material.DiamondPlate, Material.Metal, Material.Concrete, Material.Rubber }, cracks = 16, stains = 22, puddles = 9 },
 		},
 		mood = {
-			clock = 13.6, brightness = 2.6, ambient = rgb(142, 152, 170), outdoor = rgb(156, 168, 186),
-			density = 0.2, haze = 0.6, air = rgb(126, 146, 170), tint = rgb(240, 247, 255), contrast = 0.14, saturation = 0.02, bloom = 0.8,
-			bounce = 0.2, shine = 0.6, motes = rgb(206, 226, 246), mist = rgb(150, 172, 196),
+			clock = 15, latitude = 78, brightness = 3.5, warmth = rgb(255, 196, 132), ambient = rgb(172, 182, 200), outdoor = rgb(172, 182, 200),
+			density = 0.24, haze = 1.1, glare = 0.3, air = rgb(190, 196, 206), decay = rgb(120, 134, 156), tint = rgb(250, 249, 250), contrast = 0.13, saturation = 0.06, bloom = 0.7, rays = 0.13,
+			bounce = 0.45, shine = 0.8, motes = rgb(255, 232, 200), mist = rgb(190, 200, 212),
 		},
 	},
 	{ -- black iron lit by molten metal
 		name = "The Foundry", height = 130, sections = { "The Slag Yard", "The Rolling Mill", "The Casting Line", "The Crucible" },
 		about = "Islands in a lake of molten metal. Watch the presses.", level = 7, scale = 2.6, kills = 18, alive = 10, sealLevel = 8,
 		mobs = { Squire = 4, Reaver = 2.5, Sentinel = 2, Bulwark = 1.2 }, boss = "Vanguard", bossLevel = 10, bossTitle = "Varric, the Forgemaster", bossSize = 1.75, reward = 1200, shards = 650,
-		ground = rgb(108, 98, 92), wall = rgb(124, 100, 88), glow = rgb(255, 152, 70),
+		ground = rgb(108, 98, 92), wall = rgb(124, 100, 88), glow = rgb(246, 126, 58),
 		skin = {
 			ground = Material.Slate, wall = Material.Brick, paint = Material.Basalt,
-			wear = { tone = rgb(108, 98, 92), slabs = 100, materials = { Material.Cobblestone, Material.CorrodedMetal, Material.DiamondPlate, Material.Basalt }, cracks = 22, stains = 30 },
+			wear = { tone = rgb(108, 98, 92), slabs = 100, materials = { Material.Cobblestone, Material.Metal, Material.DiamondPlate, Material.Basalt }, cracks = 22, stains = 30 },
 		},
 		mood = {
 			clock = 15.8, brightness = 2.4, ambient = rgb(146, 116, 100), outdoor = rgb(158, 126, 106),
@@ -107,8 +108,8 @@ Floors.list = {
 			wear = { tone = rgb(148, 158, 162), slabs = 90, materials = { Material.CeramicTiles, Material.Granite, Material.Metal, Material.DiamondPlate }, cracks = 8, stains = 6, puddles = 8 },
 		},
 		mood = {
-			clock = 13.2, brightness = 1.8, ambient = rgb(88, 104, 110), outdoor = rgb(108, 126, 132),
-			density = 0.22, haze = 0.6, air = rgb(104, 152, 156), tint = rgb(240, 253, 250), contrast = 0.15, saturation = 0.02, bloom = 0.9,
+			clock = 13.2, brightness = 1.8, ambient = rgb(142, 149, 155), outdoor = rgb(150, 157, 163),
+			density = 0.22, haze = 0.6, air = rgb(138, 164, 169), tint = rgb(240, 253, 250), contrast = 0.15, saturation = 0.02, bloom = 0.9,
 			bounce = 0.2, shine = 0.7, motes = rgb(150, 246, 230), mist = rgb(132, 186, 188),
 		},
 	},
