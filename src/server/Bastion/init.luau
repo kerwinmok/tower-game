@@ -7,6 +7,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Floors = require(ReplicatedStorage.Shared.Floors)
 local Layout = require(ReplicatedStorage.Shared.Bastion)
 local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Buildings = require(script.Parent.Buildings)
@@ -238,7 +239,7 @@ local function updateBoard()
 	local lines = { "TOP CLIMBERS" }
 	for place = 1, math.min(#players, 5) do
 		local player = players[place]
-		table.insert(lines, string.format("%d. %s   Floor %d   Lv %d", place, player.DisplayName, player:GetAttribute("Highest") or 1, player:GetAttribute("Level") or 1))
+		table.insert(lines, string.format("%d. %s   Floor %d   Lv %d", place, player.DisplayName, math.min(player:GetAttribute("Highest") or 1, #Floors.list), player:GetAttribute("Level") or 1))
 	end
 	board.Text = table.concat(lines, "\n")
 end
