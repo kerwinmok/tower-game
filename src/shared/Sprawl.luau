@@ -117,4 +117,127 @@ function Sprawl.enemyLevel(position)
 	return if area == 0 then Sprawl.levelAt(position) else Floors.levelOf(area)
 end
 
+function Sprawl.spot(row, column)
+	return vec((column - (Sprawl.COLUMNS + 1) / 2) * Sprawl.CELL, 0, Sprawl.NEAR + (row - 0.5) * Sprawl.CELL)
+end
+
+local function choose(random, list)
+	local total = 0
+	for _, entry in list do
+		total += entry[2]
+	end
+	local left = random:NextNumber() * total
+	for _, entry in list do
+		left -= entry[2]
+		if left <= 0 then
+			return entry
+		end
+	end
+	return list[1]
+end
+
+local function make(seed)
+	local random = Random.new(seed)
+	local taken = {}
+	local layout = { seed = seed, lots = {}, beacons = {}, packs = {}, bosses = {}, bridges = {} }
+	local function take(row, column, kind, rows, columns)
+		for r = row, row + (rows or 1) - 1 do
+			for c = column, column + (columns or 1) - 1 do
+				taken[r * 100 + c] = kind
+			end
+		end
+	end
+	local function middle(row, column, rows, columns)
+		return (Sprawl.spot(row, column) + Sprawl.spot(row + rows - 1, column + columns - 1)) / 2
+	end
+	-- A place for something this big that is still free, away from the avenue.
+	local function place(number, rows, columns)
+		local first = (number - 1) * Sprawl.DISTRICT + 1
+		local row = random:NextInteger(first, first + Sprawl.DISTRICT - rows)
+		local column = if random:NextNumber() < 0.5 then random:NextInteger(1, 4 - columns) else random:NextInteger(6, 9 - columns)
+		return row, column
+	end
+
+	-- The way up to the court stays open.
+	take(Sprawl.ROWS, 4, "Forecourt", 1, 2)
+	-- Two bosses, each with room to fight.
+	local row, column = place(2, 1, 2)
+	take(row, column, "Arena", 1, 2)
+	table.insert(layout.bosses, { id = "Brakk", type = "Bulwark", title = "Brakk, the Wrecking Hand", level = 9, size = 1.95, toughness = 2.6, zone = 2, at = middle(row, column, 1, 2), room = 62 })
+	row, column = place(3, 2, 2)
+	take(row, column, "Wreck", 2, 2)
+	layout.wreck = CFrame.new(middle(row, column, 2, 2)) * CFrame.Angles(0, random:NextInteger(0, 3) * math.pi / 2 + 0.5, 0)
+	table.insert(layout.bosses, { id = "Overseer", type = "Overseer", title = "Overseer Unit", level = 14, zone = 3, at = layout.wreck * vec(30, 0, 8), room = 70 })
+	table.insert(layout.bosses, { id = "Ringwarden", type = "Ringwarden", title = "The Ringwarden", level = 18, zone = 4, at = Sprawl.TEMPLE + vec(0, 2.8, 20), room = 46, gives = "Rings" })
+
+	for number, zone in Sprawl.zones do
+		local first = (number - 1) * Sprawl.DISTRICT + 1
+		-- A square next to the avenue, with the beacon of the district on it.
+		local side = random:NextInteger(4, 5)
+		take(first, side, "Square")
+		table.insert(layout.beacons, { name = zone.name, at = Sprawl.spot(first, side), zone = number })
+		table.insert(layout.lots, { kind = "Square", at = Sprawl.spot(first, side), zone = number })
+		-- Open lots, where the gangs are.
+		local found, tries = 0, 0
+		while found < PACKS and tries < 60 do
+			tries += 1
+			local packRow, packColumn = random:NextInteger(first, first + Sprawl.DISTRICT - 1), random:NextInteger(1, Sprawl.COLUMNS)
+			if not taken[packRow * 100 + packColumn] then
+				found += 1
+				take(packRow, packColumn, "Yard")
+				local spot = Sprawl.spot(packRow, packColumn)
+				table.insert(layout.lots, { kind = "Yard", at = spot, zone = number, seed = random:NextInteger(1, 1e6) })
+				table.insert(layout.packs, { at = spot, zone = number })
+			end
+		end
+		-- And two more at crossings.
+		for _ = 1, 2 do
+			local crossing = Sprawl.spot(random:NextInteger(first, first + Sprawl.DISTRICT - 1), ({ 1, 2, 6, 7 })[random:NextInteger(1, 4)]) + vec(Sprawl.CELL / 2, 0, Sprawl.CELL / 2)
+			table.insert(layout.packs, { at = crossing, zone = number })
+		end
+		-- Buildings on everything that is left.
+		for lotRow = first, first + Sprawl.DISTRICT - 1 do
+			for lotColumn = 1, Sprawl.COLUMNS do
+				if not taken[lotRow * 100 + lotColumn] then
+					local spot = Sprawl.spot(lotRow, lotColumn)
+					local entry = choose(random, zone.styles)
+					local floors = random:NextInteger(entry[3], entry[4])
+					if math.abs(spot.X) < Sprawl.CELL then
+						floors = math.max(floors - 1, entry[3]) -- a little lower along the avenue, to let the sun in
+					end
+					local isAlongX = spot.X * (if random:NextNumber() < 0.7 then 1 else -1) > 0
+					table.insert(layout.lots, {
+						kind = "Building", at = spot, zone = number, style = entry[1], floors = floors, shade = random:NextInteger(1, 4),
+						turn = if random:NextNumber() < 0.6 then (if isAlongX then -math.pi / 2 else math.pi / 2) elseif random:NextNumber() < 0.5 then 0 else math.pi,
+					})
+				end
+			end
+		end
+	end
+	-- Elevated roads across the city, over the streets between two rows.
+	local rows = { 2, 3, 5, 6, 8, 9, 11 }
+	for _ = 1, BRIDGES do
+		local index = random:NextInteger(1, #rows)
+		table.insert(layout.bridges, { z = Sprawl.NEAR + (table.remove(rows, index) - 1) * Sprawl.CELL, high = random:NextInteger(25, 31) })
+	end
+	return layout
+end
+
+local made
+
+-- Where everything is on this server. On a screen, only once the city has arrived.
+function Sprawl.layout()
+	local seed = Workspace:GetAttribute("CitySeed")
+	if seed and (not made or made.seed ~= seed) then
+		made = make(seed)
+	end
+	return made
+end
+
+-- The frame a building stands on, and its style in one of a few shades.
+function Sprawl.building(lot)
+	local style = BuildingStyles.styles[lot.style]
+	return CFrame.new(lot.at + vec(0, 0.4, 0)) * CFrame.Angles(0, lot.turn, 0), BuildingStyles.shaded(style, lot.shade)
+end
+
 return Sprawl
