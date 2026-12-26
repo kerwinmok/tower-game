@@ -1,6 +1,6 @@
 # The Spire: handoff notes
 
-Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the new look (light, fire, looser bodies, new ultimates). The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
+Written on 24 December 2026, at the end of Phase 4, and last updated on 25 December after the three floors were rebuilt. The approved plan is in [PLAN.md](PLAN.md): read it before starting any phase. It holds the audit, stats, prices, death rules, dash and ultimate details, enemy list and testing rules. [REQUESTS.md](REQUESTS.md) has the original instructions word for word.
 
 **Next step: [NEXT_PLAN.md](NEXT_PLAN.md).** It covers anime-style ultimates, new gear models, a stat tree and speed fixes, and comes before Phase 5. Steps A (the ultimates) and B (the gear) are built, and so are the elements, the combat flow, the rings and the sci-fi knights rework the user asked for after them. **Read "The sci-fi knights rework" below first: it replaced much of what the older sections describe.** The user plays them and says what feels wrong; then step C, the stat tree. Phases 5 and 6 follow, then a pause so the user can play.
 
@@ -8,7 +8,7 @@ Written on 24 December 2026, at the end of Phase 4, and last updated on 25 Decem
 
 A Roblox game: first person (V switches to third), R6 characters, a city you can smash and a tower called the Spire with three floors. You fight gangs, break each floor's Seal, and beat its boss.
 
-- `src/` is the real source: 178 scripts. Rojo puts them into Studio.
+- `src/` is the real source: 184 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
 - `default.project.json` maps `src/` to the place.
 
@@ -48,7 +48,7 @@ On 25 December 2026 the user asked for eight things in one long message: knight 
 
 **First person.** `client/ViewModel.luau` is a separate set of gauntlets on the camera, with bob, sway, recoil and a tuck near walls. Keep it small (see "Arms").
 
-**Floors.** Still three, renamed **Hangar Bay, The Foundry and Reactor Core**. `server/FloorKit.luau` is the trim kit and `server/FloorPlans.luau` the layouts. The kills a floor needs are split into three waves on the HUD, then come the Seal and the boss. The Spire's gate opens the menu's Tower Hub page.
+**Floors.** Still three, renamed **Hangar Bay, The Foundry and Reactor Core**. They were rebuilt later the same day, see "The floors". The Spire's gate opens the menu's Tower Hub page.
 
 **Enemies.** `shared/MobTypes.luau` has their numbers, `server/MobArmor.luau` their looks: Squire (Infantry), Reaver (Assassin), Sentinel (Marksman, on catwalks), Bulwark (Shield), Vanguard (Armored). Red light is an enemy's eyes, amber light is a weak point. Bosses: Orn, the Dock Warden; Varric, the Forgemaster; The Iron Regent.
 
@@ -128,7 +128,27 @@ The user picked one numbered idea from each sheet in `drafts/effects_*.jpg` (onl
 - **Measured on floors 2 and 3** with all elements, fists and bow: 60 fps, worst frame 39 ms.
 - **Not tested:** other players' view, phones, controllers and how it sounds.
 
-**Next:** the floors.
+### The floors
+The user wanted better maps, more to use, and floors that are not all the same. Each now has its own shape and its own machines. The old layouts are gone.
+
+| Floor | Layout | What there is to use |
+|---|---|---|
+| 1. Hangar Bay | A row of halls, open at the front with the city below. The Seal opens the way to the launch pad | A crane that drops its container, a test engine that burns a whole lane, wind that drags enemies out of the bay, fuel drums, pads up to the catwalks |
+| 2. The Foundry | Nine islands in a lake of molten metal. Bridges come out as sections open | Presses over the belts, spouts and a crucible that pour metal, pads between islands. Falling in hurts and throws you back to solid ground |
+| 3. Reactor Core | A climb around the core: the ground, a ring, six platforms, the crown | Lifts of light, a pulse to jump over, pylons that burst |
+
+- **Sections.** A floor has three, each with its own name, spots for enemies and share of the kills. Beating enough opens the next one (`openSection` in `server/Tower.luau`), then come the Seal, the boss and the golden door. Only enemies of the open section count. A mark on the screen shows the way, also when it is behind the player (`Way` on the floor's folder, drawn by `client/hud/Sector.luau`).
+- **Layouts** are in `server/Spire/`, one module for each floor, built from `server/FloorKit.luau`.
+- **Machines** are parts with a tag. `server/Devices.luau` decides who gets hurt, `client/GadgetFx.luau` draws them and carries the player on pads, lifts and wind, and `shared/Gadgets.luau` has the numbers. Both sides read the same clock, so nothing is sent for a press or a pulse. To add one, give it an entry in all three.
+- **Enemies** appear 38 to 110 studs away. Idle ones that were left far behind are taken away, so there is always someone to fight. Marksmen take posts on walkways, a third of the enemies at most.
+- **Falling off:** enemies go out over the edge or into the lava and count as beaten by whoever sent them there. Bosses are brought back.
+- **Test stages** in Studio now open the floors they are named after.
+
+Tested in Studio with a script that walked and fought: every floor from the first enemy to a beaten boss, with the sections opened by kills. Also every pad on Floors 1 and 2, the lifts, crane, engine, wind, crucible and presses, falling into the lava, cutting a building high up on Floor 3, leaving a floor and its removal. About 60 fps on all three, worst frame 86 ms. As a level 5 player a section of Floor 1 takes 20 to 30 seconds, and its boss was down to 57% after half a minute.
+
+Not tested: the spouts of the casting line by hand (they use the crucible's code), the bosses of Floors 2 and 3 at a fair level, dying (the script healed the player), more than one player, phones, controllers, and the machine sounds by ear.
+
+**Next:** the user plays the floors and says what to change.
 
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
@@ -309,7 +329,8 @@ No other packages are needed.
 | Every ability's cost and cooldown | `shared/Skills.luau`, `shared/Dashes.luau` |
 | Server checks for abilities | `server/Abilities.luau`, then what they do in `server/Combat.luau` |
 | What is saved | the template in `server/Profile.luau` |
-| Floors | `shared/Floors.luau`, `server/FloorKit.luau`, `server/FloorPlans.luau`, `server/Tower.luau`, `server/Goals.luau` |
+| Floors | `shared/Floors.luau`, `server/Spire/` (layouts), `server/FloorKit.luau`, `server/Tower.luau`, `server/Goals.luau` |
+| Machines on the floors | `shared/Gadgets.luau`, `server/Devices.luau`, `client/GadgetFx.luau`, `client/Throw.luau` |
 | Menus | `client/pages/`, `client/Menu.luau`, `client/Ui.luau` |
 | HUD | `client/Hud.luau`, `client/hud/`; icons in `client/Icons.luau` |
 
