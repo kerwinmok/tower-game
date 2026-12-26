@@ -21,6 +21,7 @@ local GearModel = require(ReplicatedStorage.Shared.GearModel)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
+local Sprawl = require(ReplicatedStorage.Shared.Sprawl)
 local TestStages = require(ReplicatedStorage.Shared.TestStages)
 local Client = script.Parent
 local Abilities = require(Client.Abilities)
@@ -43,6 +44,7 @@ local Drops = require(Client.Drops)
 local Element = require(Client.Element)
 local ElementFx = require(Client.ElementFx)
 local FireFx = require(Client.FireFx)
+local FarCity = require(Client.FarCity)
 local Fists = require(Client.Fists)
 local Frames = require(Client.Frames)
 local GadgetFx = require(Client.GadgetFx)
@@ -115,6 +117,7 @@ Blade.start()
 Bow.start()
 Hud.start()
 Menu.start()
+Menu.addPage("World", "Map", "Map", require(Client.pages.MapPage))
 Menu.addPage("Tower Hub", "Floors", "Floors", require(Client.pages.FloorsPage))
 Menu.addPage("Armory", "Loadout", "Loadout", require(Client.pages.LoadoutPage))
 Menu.addPage("Armory", "Upgrades", "Upgrades", require(Client.pages.ShopPage))
@@ -251,6 +254,16 @@ task.spawn(function()
 		local element = Elements.of(Data.innate)
 		Hud.banner("BORN WITH " .. string.upper(element.name), string.format("%s   Press %s to use it", element.traits[1], Keybinds.label("Element")), element.color, true)
 		Sfx.play("imbue" .. element.name, 1)
+	end
+end)
+
+-- Says where you are the first time you walk into a district of the Sprawl.
+local visited = {}
+Zone.onChange(function(zone)
+	if zone and not visited[zone] then
+		visited[zone] = true
+		Hud.banner(string.upper(zone.name), string.format("Enemies level %d to %d", zone.level[1], zone.level[2]), zone.color)
+		Sfx.play("gate", 0.6)
 	end
 end)
 
@@ -530,6 +543,33 @@ local handlers = {
 		Sfx.play("bought", 0.8)
 	end,
 	notice = Hud.toast,
+
+	-- The Sprawl
+	beacon = function(number)
+		local zone = Sprawl.zones[number]
+		Hud.banner("BEACON LIT", string.format("You can travel to %s from the map now", zone.name), zone.color)
+		Sfx.play("gate", 0.9)
+	end,
+	bossBeaten = function(title)
+		Hud.banner("BEATEN", title, Ui.GOLD)
+	end,
+	rolls = function(count)
+		Hud.toast(string.format("Rare drop: %d element roll%s", count, if count == 1 then "" else "s"), Ui.GOLD)
+		Sfx.play("imbueLight", 1)
+	end,
+	rolled = function(name)
+		local element = Elements.of(name)
+		Hud.banner("YOUR ELEMENT IS NOW " .. string.upper(name), element.traits[1], element.color, true)
+		Sfx.play("imbue" .. name, 1)
+	end,
+	found = function(id)
+		Data.owned[id] = math.max(Data.owned[id] or 0, 1)
+		Hud.banner(string.upper(Catalog.nameOf(Data.owned, id)), if Loadout.weapons[id] then string.format("They are yours now. Press %s to hold them", Keybinds.label(id)) else "Yours now", Ui.GOLD, true)
+		Sfx.play("bought", 1)
+	end,
+	duel = function(name, won)
+		Hud.toast(if won then "You beat " .. name else name .. " beat you", if won then Ui.GOLD else Ui.RED)
+	end,
 	sealBroken = function(_, position)
 		WorldFx.slam(position - Vector3.yAxis * 11, 34, rgb(200, 150, 255))
 		Hud.banner("THE SEAL IS BROKEN", "Something is waiting inside")
