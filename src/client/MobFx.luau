@@ -68,7 +68,8 @@ function MobFx.aim(model, target, duration, shot)
 	local scale, direction, isLocked = model:GetScale(), nil, false
 	aims[model] = Frames.run(duration, function(progress)
 		if not root.Parent or not goal.Parent then
-			error("the enemy is gone")
+			MobFx.unaim(model) -- the enemy or the player is gone
+			return
 		end
 		local muzzle = muzzleOf(root, scale)
 		if progress < FOLLOWS or not direction then
