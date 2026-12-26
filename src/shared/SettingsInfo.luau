@@ -30,7 +30,7 @@ SettingsInfo.list = {
 	{ key = "sway", tab = "Camera", title = "Hand sway", about = "Your hands trail behind when you turn", kind = "slider", default = 0.7 },
 	{ key = "shake", tab = "Camera", title = "Camera shake", about = "Kicks, shakes and zooms from hits", kind = "slider", default = 1 },
 
-	{ key = "quality", tab = "Graphics", title = "Quality", about = "Low is for phones and older computers", kind = "choice", choices = { "High", "Medium", "Low" }, default = "High" },
+	{ key = "quality", tab = "Graphics", title = "Quality", about = "Auto turns effects down when the game slows", kind = "choice", choices = { "Auto", "High", "Medium", "Low" }, default = "Auto" },
 	{ key = "effects", tab = "Graphics", title = "Effect density", about = "How many particles attacks throw out", kind = "slider", from = 0.2, default = 1 },
 	{ key = "lights", tab = "Graphics", title = "Effect lights", about = "Flames and blasts light up the room", kind = "toggle", default = true },
 	{ key = "flashes", tab = "Graphics", title = "Screen flashes", about = "Black and white frames on big impacts", kind = "toggle", default = true },
