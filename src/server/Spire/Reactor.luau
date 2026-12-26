@@ -76,4 +76,48 @@ for index = 0, 7 do
 	end
 end
 
+-- The shaft -----------------------------------------------------------------------------
+
+local function buildShaft(kit)
+	local info = kit.info
+	kit.solid(vec(HALF * 2, 6, HALF * 2), at(0, -3, 0), info.ground, info.skin.ground)
+	kit.wear(0, 0, 330, 330, 3, function(x, z)
+		return math.abs(x) > 26 or math.abs(z) > 26
+	end)
+	for side = 0, 7 do
+		kit.wall(turn(0, side * 45) * at(0, 0, -HALF + 3), HALF * SIDE + 4, HIGH)
+	end
+	kit.solid(vec(HALF * 2, 4, HALF * 2), at(0, HIGH + 2, 0), kit.darker, METAL).CastShadow = false
+	for ring = 1, 3 do -- hoops all the way around the shaft
+		local y = ({ 62, 132, 206 })[ring]
+		for side = 0, 7 do
+			local edge = turn(0, side * 45 + 22.5) * at(0, y, -HALF + 14)
+			kit.trim("block", vec(5, 9, 24), edge, kit.darker, METAL)
+			kit.trim("block", vec(1, 5, 0.5), edge * at(0, 0, 12.2), kit.glowColor, NEON)
+		end
+	end
+end
+
+-- The core itself: a pillar of light behind glass, from the ground to under the crown.
+local function buildCore(floor, kit)
+	local tall = CROWN.y - 6
+	kit.drum(0, tall / 2, 0, CORE * 0.9, tall, kit.glowColor:Lerp(rgb(20, 60, 60), 0.25), NEON)
+	local glass = kit.drum(0, tall / 2, 0, CORE * 2, tall, rgb(150, 214, 208), GLASS, true)
+	glass.Transparency, glass.CastShadow = 0.62, false
+	for index = 0, 7 do
+		kit.trim("block", vec(2.4, tall, 2.8), turn(0, index * 45) * at(0, tall / 2, CORE + 0.6), kit.dark, METAL)
+	end
+	for index = 0, 8 do
+		local y = 3 + index * (tall - 6) / 8
+		kit.drum(0, y, 0, CORE * 2 + 7, 3.4, kit.darker, METAL)
+	end
+	kit.drum(0, 4, 0, 46, 8, kit.dark, METAL, true)
+	kit.drum(0, 8.2, 0, 42, 0.6, kit.glowColor, NEON)
+	for _, y in { 24, 96, 166 } do
+		kit.light(vec(CORE + 6, y, 0), 50, 1)
+		kit.light(vec(-CORE - 6, y, 0), 50, 1)
+	end
+	Devices.add(floor, kit, "Hoops", at(0, 14, 0), { Count = 6, Radius = 29, Gap = 34 })
+end
+
 return Reactor
