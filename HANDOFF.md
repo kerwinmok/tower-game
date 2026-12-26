@@ -6,7 +6,7 @@ Written on 24 December 2026, at the end of Phase 4, and last updated on 25 Decem
 
 ## What this is
 
-A Roblox game: first person (V switches to third), square-limbed characters on R15 bodies, and a big city you can smash. You level up out there against gangs, bosses and other players. The Spire, a tower with four floors, is the bonus: fight through a floor, break its Seal, and beat its boss.
+A Roblox game: first person (V switches to third), R6 characters, and a big city you can smash. You level up out there against gangs, bosses and other players. The Spire, a tower with four floors, is the bonus: fight through a floor, break its Seal, and beat its boss.
 
 - `src/` is the real source: 207 scripts. Rojo puts them into Studio.
 - `Destruction.rbxl` is the place. It holds the same scripts plus the settings Rojo can't sync (see "Things that live only in the place file").
@@ -57,7 +57,7 @@ On 25 December 2026 the user asked for eight things in one long message: knight 
 **Armor.** The user chose 1B Ghost (set Alley), 2B Crimson Vanguard (Lantern) and 3C Iron Warden (Railbreaker). `alley.py`, `lantern.py` and `railbreaker.py` now build these, with `plating.py`: 55 meshes, about 21,000 triangles a set.
 - Only thin seams, the visor and the chest core light up, in the colours of the owner's element (`ArmorStyles.trim`).
 - Rarity: Common and Uncommon trim is dim, Rare adds a cape, Legendary a crest.
-- `shared/Limbs.luau` finds the part each piece sits on, so the sets fit R6 and R15. Players are R15 since the open city.
+- `shared/Limbs.luau` finds the part each piece sits on, so the sets fit R6 and R15. Players are R6.
 - **Uploaded on 25 December 2026** to the user's account, with their yes, and in the game. `GearMeshes.luau` holds the new ids. The step B meshes are still on the account but no longer used.
 
 Tested in Studio with no console errors: entering Floor 1 from the Tower Hub; fights on all three floors; Floor 2 to the end; the fight with Orn at level 9, and part of the one with the Iron Regent at level 13; every weapon with every element; the menu and rebinding; the phone layout on a simulated iPhone; the three new sets worn and in the gear menu, first with the stand-in described below and then as uploaded, on the real body, dropped and put on through the game's own system. The capes swing, and at a run they stay behind the legs. About 60 fps. The worst frame was 34 ms, and eight full Legendary sets on screen stayed under 19 ms.
@@ -181,11 +181,31 @@ The user wants the world outside to be the main game, in the spirit of "start we
 - **One element:** everyone is born with one and can't choose. Rolls (`Element` page) are a rare drop from bosses. **X** still changes it, in Studio only.
 - **Floor 4, the Overgrowth** (`server/Spire/Forest.luau`, `server/Grove.luau`, `client/Timber.luau`, `shared/TreeKit.luau`): about 330 trees, and any of them can be cut down. The boss is Harrow, the Treebreaker, level 17.
 
-**R15 bodies.** The user asked for R15 underneath with the R6 look, for the payouts on spending by adults. Roblox's rules say players must be on an R15 rig all the time, that elbows and knees must bend, and that R6 animation packs on an R15 rig do not count. So players now have a real R15 body with square limbs (`server/Characters.luau`, `server/SquareBody.luau`), and `shared/Bend.luau` turns the poses in `R6Poses.luau` into ones with elbows and knees. Enemies stay R6, which is allowed.
-
-The user then asked for joining as R15 and controlling a separate R6 character. Read on 25 December 2026, the rules rule that out too: a custom human character needs 12 limb parts or joints and a torso of two, and a game where a player can switch to an R6 rig at any point does not qualify. Games without a visible player character do. So the body stays as it is, unless the user prefers a real R6 one at the normal rate. The rules: [payouts](https://create.roblox.com/docs/production/monetization/18-plus-devex-rate), [moving from R6](https://create.roblox.com/docs/characters/r6-only-to-r15-only).
+**R6 bodies.** Players are plain R6, like the enemies. `Characters.luau` also swaps the avatar's own limbs and head for the classic square ones (`SQUARE`); hair, face, clothes and hats stay. For part of 25 December they had an R15 body with square limbs, for the higher payout on spending by adults. The user did not like it and had it reverted. That payout needs elbows and knees that bend, and it also rules out joining as R15 and controlling a separate R6 character, so the game earns the normal rate. The rules: [payouts](https://create.roblox.com/docs/production/monetization/18-plus-devex-rate). The R15 body can be found in the history, in `4f57315` to `73178cb`.
 
 **Speed.** Streaming is on (radius 256 to 448, in `default.project.json`), so a screen only holds what is near it, and `client/FarCity.luau` draws plain copies of everything further away. **Anything on the map may be missing on a screen**: client code has to cope with parts that are not there yet. Thin trim on buildings casts no shadow and blocks nothing (`THIN` in `server/Buildings.luau`); that took the Heights from 43 to 60 fps while towers fall. The dashes lost their stray effects.
+
+On 25 December the user asked for "100x more optimized", or proof that it can't be done. What changed:
+
+- **Shadows:** enemy armor (`server/MobArmor.luau`, shields excepted) and the main gear meshes (`shared/GearModel.luau`) cast none; the bodies under them do. Slices of buildings only cast one from 200 cubic studs up.
+- **Cutting buildings** (`server/Cutter.luau`): thin posts and strips become shorter blocks instead of being cut as solids (`shorten`). Shadow draws after one katana cut went from about 840 to about 170.
+- **Quality** (`client/Quality.luau`): the new default, **Auto**, steps down when frames stay slow and tries again after 30 seconds. Moving clouds were the most expensive single thing (0.6 to 2.1 ms of graphics time), so only High has them. The attribute `QualityStep` on Workspace shows the step.
+- **Off screen** (`client/Sight.luau`): displays, floating pieces and flames that can't be seen don't move.
+- **Effects** (`client/Pool.luau`): all pieces are made while loading, not in the middle of a fight.
+
+Old and new shadows and clouds, taking turns on the same spot at fixed quality (Studio, integrated graphics, limit raised to 240):
+
+| Place | Old fps | New fps |
+|---|---|---|
+| Lobby | 82 | 93 |
+| Old city | 70 | 83 |
+| Gate | 88 | 90 |
+| Lowtown | 66 | 81 |
+| The Ironworks | 78 | 87 |
+| The Scar | 64 | 77 |
+| The Heights | 82 | 88 |
+
+**The limit:** with the map, enemies, effects and HUD all removed, the same laptop reached 140 to 200 fps, against 96 for the full game on that spot. So about 2x is all that is left there. 100 times 60 fps would be 6,000; Roblox stops at 240. Fps readings on this laptop differ by up to 2x between runs, so compare by taking turns in one session, or by draw calls. The forest is planted at random, so its numbers can't be compared between runs.
 
 Tested in Studio with no console errors from the game: fights in all four districts at 60 fps, the lobby at 60, Floors 1 to 4 at 58 to 60; Floor 4 to the end and back to the lobby; the Ringwarden and his rings; beacons and the map; a roll; and two players in one test (the switch both ways, each weapon, going down, and how each looks to the other). The rings' ultimate dipped to 47 fps in two of four runs beside falling buildings, and the bow's once to 56; the cause may only be a busy laptop.
 
@@ -195,6 +215,8 @@ Not built: arenas, and better weapons from bosses (the user said not yet).
 
 ### What step A added
 - `client/Cinema.luau` is the camera director. Shots are data. It never takes over the real camera, so aiming, dying and skipping fall back to normal. Quiet sequences are small nudges without black bars.
+- If a wall makes a shot come from another side, the subject stays in the picture (`keepIn`). A shot that looks past its subject, like the bow's last one, names it with `subject`. Rubble and enemies between the camera and the subject are hidden until the next shot.
+- The mouse does not turn the player's own view during a cutscene (`steady` in `client/CameraFx.luau`), so they come back looking the way they did.
 - `client/Actor.luau` is the stunt double that acts out an ultimate while the real body stands still, hidden.
 - `client/Ultimate.luau` holds the shot lists and the choreography. Times come from `Config`, which the server shares.
 - Poses can choose an easing (`snap`, `settle`, `hold`, `rush`), leave the ground (`loose`) and move the whole double (`travel`).
@@ -327,7 +349,7 @@ No other packages are needed.
 
 **Keys:** left click attack (hold for heavy, or to keep cutting), right click element blast, Q dash, Z change dash, Shift Blitz Run, E, R and T the weapon's skills, C element move, X change element, 1 to 4 weapons (fists, katana, rings, bow), V view, M menu, F doorways. All can be changed in Settings.
 
-**Test players (Studio only):** `[` and `]` switch between five ready-made players, from "New player" to "Everything". They live in `src/shared/TestStages.luau`. Progress resets on Stop until the game is published.
+**Test players (Studio only):** `[` and `]` switch between five ready-made players, from "New player" to "Everything", which has every stat, skill and beacon at its best, and all three sets at Legendary +10 with every enchant between them. They live in `src/shared/TestStages.luau`. Progress resets on Stop until the game is published.
 
 ### Things that live only in the place file
 - `Lighting.LightingStyle = Realistic` and `PrioritizeLightingQuality = true`. Scripts can't set these.
@@ -375,7 +397,7 @@ No other packages are needed.
 | Floors | `shared/Floors.luau`, `server/Spire/` (layouts), `server/FloorKit.luau`, `server/Tower.luau`, `server/Goals.luau` |
 | The open city | `shared/Sprawl.luau`, `server/Sprawl/`, `client/FarCity.luau`, `client/Zone.luau`, `client/pages/MapPage.luau` |
 | Fighting other players | `server/Rivals.luau`, `client/hud/Duel.luau` |
-| Bodies, elbows and knees | `server/Characters.luau`, `server/SquareBody.luau`, `shared/Bend.luau` |
+| Bodies and how they move | `server/Characters.luau`, `shared/R6Animator.luau`, `shared/R6Poses.luau` |
 | Trees | `shared/TreeKit.luau`, `server/Grove.luau`, `client/Timber.luau` |
 | Servers and travel | `server/World.luau`, `server/Travel.luau`, `client/TravelScreen.luau`, `first/Arrive.client.luau` |
 | Machines on the floors | `shared/Gadgets.luau`, `server/Devices.luau`, `client/GadgetFx.luau`, `client/Throw.luau` |
@@ -386,7 +408,7 @@ No other packages are needed.
 
 - The open city is the main game and the Spire the bonus. Floor 4 is the forest (both changed by the user on 25 December; before that it was "no new floors").
 - Cities and Floor 4 are laid out at random, different every time.
-- Players are R15 with the square R6 look (changed by the user on 25 December). First person by default, V switches.
+- Players are R6 (the user tried R15 bodies on 25 December and had them reverted). First person by default, V switches.
 - One element, rolled, and never chosen. Losing to another player costs nothing, and fighting players can be switched off.
 - Start weak with fists and work up. Cutting whole buildings with left click is a feat that takes 3 hours or more. The legendary rings may topple small ones.
 - Ultimates never recharge in under 45 seconds.
@@ -404,5 +426,4 @@ No other packages are needed.
 ## What the user still has to do
 
 1. **New chat:** with the game stopped, click TextChatService in the Explorer and set ChatVersion to TextChatService.
-2. **R15 avatars:** in Studio's **Avatar** tab, open the avatar settings and choose **R15 Only**.
-3. **Saving:** publish the game privately and allow Studio to use saving, if progress should survive Stop. Floors on their own servers also only work for real players once it is published.
+2. **Saving:** publish the game privately and allow Studio to use saving, if progress should survive Stop. Floors on their own servers also only work for real players once it is published.

@@ -1,6 +1,6 @@
 # Next plan: ultimates, gear, stat tree, speed
 
-Written on 24 December 2026. This comes **before Phase 5** of [PLAN.md](PLAN.md). It answers the last request in [REQUESTS.md](REQUESTS.md). **Steps A and B are built; C and D are not.** Since then the user made the open city the main game: see "The open city" in [HANDOFF.md](HANDOFF.md). Players are on R15 bodies now, so where this plan says R6, the poses still are and the bodies are not. The code notes were written before any of it, from reading the source.
+Written on 24 December 2026. This comes **before Phase 5** of [PLAN.md](PLAN.md). It answers the last request in [REQUESTS.md](REQUESTS.md). **Steps A and B are built; C and D are not.** Since then the user made the open city the main game: see "The open city" in [HANDOFF.md](HANDOFF.md). The code notes were written before any of it, from reading the source.
 
 | Step | What you get | Needs from you |
 |---|---|---|
