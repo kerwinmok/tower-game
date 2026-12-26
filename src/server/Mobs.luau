@@ -296,6 +296,8 @@ local function stagger(mob, seconds)
 	end
 end
 
+Mobs.stagger = stagger
+
 local function stun(mob, seconds)
 	local now = os.clock()
 	if mob.boss then
@@ -807,8 +809,16 @@ local function restFor(mob)
 	return if distance < 70 then 0 elseif distance < 160 then 0.25 elseif distance < math.huge then 0.6 else 1.5
 end
 
+function Mobs.bringHome(mob)
+	mob.root.AssemblyLinearVelocity = Vector3.zero
+	mob.root.CFrame = CFrame.new(mob.home + Vector3.yAxis * 3.2 * mob.scale) * mob.root.CFrame.Rotation
+end
+
 local function step(mob, now)
-	if not mob.root.Parent or mob.root.Position.Y < mob.home.Y - 60 then
+	local drop = if mob.root.Parent then mob.home.Y - mob.root.Position.Y else math.huge
+	if mob.boss and drop > 16 and drop < math.huge then
+		Mobs.bringHome(mob) -- it was knocked off its arena
+	elseif drop > 60 then
 		forget(mob) -- fell out of the world
 		mob.model:Destroy()
 		if mob.options.onDeath then
