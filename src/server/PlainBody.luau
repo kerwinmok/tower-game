@@ -1,4 +1,4 @@
--- A bare body with six parts for an enemy, for when Roblox cannot supply one.
+-- A bare R6 body made from scratch, for when Roblox cannot supply an avatar.
 
 local new, angles = CFrame.new, CFrame.Angles
 local vec = Vector3.new
