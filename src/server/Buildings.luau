@@ -59,10 +59,11 @@ end
 ]]
 function Buildings.construct(building, isBlocked)
 	local model = Instance.new("Model")
-	model.Name = building.style.name
+	model.Name = building.name or building.style.name
 	model:SetAttribute("Cuttable", true)
 	model:SetAttribute("Toughness", building.scale)
 	model:SetAttribute("Floors", building.floors)
+	model:SetAttribute("Pieces", #BuildingStyles.pieces(building.style, building.floors))
 	model.Parent = building.folder
 
 	local parts, columns = {}, {}
@@ -111,7 +112,7 @@ function Buildings.construct(building, isBlocked)
 	building.busy = false
 end
 
--- plan: style, floors, cframe (centre of the base), scale (toughness), folder
+-- plan: style, floors, cframe (centre of the base), scale (toughness), folder, and maybe a name
 function Buildings.add(plan)
 	plan.size = BuildingStyles.size(plan.style, plan.floors)
 	plan.area = Floors.areaAt(plan.cframe.Position)
@@ -133,7 +134,10 @@ end
 
 -- Remembers who hit it, so they get the credit when it comes down.
 function Buildings.touch(building, player)
-	building.damaged = true
+	if not building.damaged then
+		building.damaged = true
+		building.model:SetAttribute("Damaged", true)
+	end
 	building.lastHit = os.clock()
 	building.attacker = player or building.attacker
 end
