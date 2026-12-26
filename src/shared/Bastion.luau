@@ -60,14 +60,4 @@ function Bastion.isAt(position, station)
 	return (position - Bastion.STATIONS[station]).Magnitude < Bastion.REACH
 end
 
--- How a pad throws someone: the speed upwards, the speed along the ground, and how long
--- the flight takes.
-function Bastion.throw(pad, gravity)
-	local up = math.sqrt(2 * gravity * pad.high)
-	local drop = pad.high - (pad.to.Y - pad.at.Y)
-	local seconds = up / gravity + math.sqrt(2 * drop / gravity)
-	local along = (pad.to - pad.at) * vec(1, 0, 1)
-	return up, along / seconds, seconds
-end
-
 return Bastion

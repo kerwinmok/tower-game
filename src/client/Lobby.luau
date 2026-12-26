@@ -15,13 +15,13 @@ local MobTypes = require(ReplicatedStorage.Shared.MobTypes)
 local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local ActionState = require(script.Parent.ActionState)
 local Bodies = require(script.Parent.Bodies)
-local CameraFx = require(script.Parent.CameraFx)
 local Data = require(script.Parent.Data)
 local Exhibits = require(script.Parent.Exhibits)
 local Glow = require(script.Parent.Glow)
 local LightFx = require(script.Parent.LightFx)
 local Quality = require(script.Parent.Quality)
 local Sfx = require(script.Parent.Sfx)
+local Throw = require(script.Parent.Throw)
 local Ui = require(script.Parent.Ui)
 local Tongues = require(script.Parent.Tongues)
 local create = require(script.Parent.Create)
@@ -44,30 +44,10 @@ local folder -- everything in here is under Map.Bastion
 local paddedAt = 0
 
 local function throw(index, pad, root, humanoid)
-	local up, along, seconds = Bastion.throw(pad, Workspace.Gravity)
-	local action = ActionState.begin("dash", { duration = seconds, frees = 0.3 })
-	if not action then
-		return
-	end
-	paddedAt = os.clock() + seconds
-	Data.ask("pad", index)
-	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
-	root.CFrame = CFrame.new(pad.at + vec(0, 3.2, 0)) * root.CFrame.Rotation
-	root.AssemblyLinearVelocity = along + vec(0, up, 0)
-	local body = Bodies.of(player.Character)
-	if body then
-		body:play("Leap")
-	end
-	CameraFx.punchZoom(10)
-	CameraFx.kick(-3, 0, 0)
-	Sfx.play("leap", 1)
-	Glow.ring(pad.at + vec(0, 0.6, 0), 11, 0.6, 0.45, Ui.BLUE)
-	Glow.dust(pad.at + vec(0, 0.6, 0), 14, 2, 12)
-	local started = os.clock()
-	while action.alive and root.Parent and os.clock() - started < seconds do
-		-- Walking in the air would slow the flight down.
-		root.AssemblyLinearVelocity = vec(along.X, root.AssemblyLinearVelocity.Y, along.Z)
-		RunService.PreSimulation:Wait()
+	local seconds = Throw.fromPad(pad, root, humanoid)
+	if seconds then
+		paddedAt = os.clock() + seconds
+		Data.ask("pad", index)
 	end
 end
 
