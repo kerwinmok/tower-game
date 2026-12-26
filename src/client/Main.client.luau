@@ -536,6 +536,18 @@ local handlers = {
 		Hud.banner("FLOOR CLEARED", string.format("%s+%d Shards. The golden doorway is open", if isFirst then "First clear! " else "", paid), Ui.GOLD)
 	end,
 }
-remotes:WaitForChild("Fx").OnClientEvent:Connect(function(kind, ...)
-	handlers[kind](...)
+
+-- These are about one body or part. It may be too far away for this screen to have it.
+local ABOUT = {}
+for _, kind in { "animate", "warn", "aim", "bolt", "broken", "hurt", "dodged", "down", "fade", "crack", "chop", "secondWind" } do
+	ABOUT[kind] = true
+end
+
+remotes:WaitForChild("Fx").OnClientEvent:Connect(function(kind, first, ...)
+	if first == nil and ABOUT[kind] then
+		return
+	elseif first ~= player and typeof(first) == "Instance" and first:IsA("Player") and not rootOf(first.Character) then
+		return
+	end
+	handlers[kind](first, ...)
 end)
