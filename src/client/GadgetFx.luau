@@ -592,4 +592,68 @@ local function carry(_, dt)
 	end
 end
 
+-- Messages from the server --------------------------------------------------------------------
+
+local seen = {}
+
+function seen.blast(position, radius)
+	FireFx.burst(position, radius * 0.62, 1)
+	WorldFx.slam(position - UP * 2.4, radius * 0.8, HEAT)
+	CameraFx.shakeFrom(position, 0.9, 110)
+	Sfx.playAt("fireBurst", position, 1.1)
+	Sfx.playAt("boom", position, 0.8)
+end
+
+function seen.load(ground, radius)
+	WorldFx.slam(ground, radius, rgb(255, 190, 110))
+	Glow.dust(ground + UP, 26, 9, 34)
+	CameraFx.shakeFrom(ground, 1, 150)
+	Sfx.playAt("crash", ground, 1.2)
+	Sfx.playAt("press", ground, 1.2)
+end
+
+function seen.splash(position)
+	FireFx.burst(position, 5, 0.6)
+	Sfx.playAt("ignite", position, 0.8)
+end
+
+-- Lightning from one point to others: a few straight pieces that do not quite line up.
+function seen.arc(from, targets)
+	local color = Floors.list[Floors.areaAt(from)].glow
+	Glow.flash(from, color, 50, 6, 0.4)
+	Sfx.playAt("zap", from, 1.1)
+	if #targets == 0 then
+		Glow.sparks(from, color, 16)
+	end
+	for _, to in targets do
+		for strand = 0, 1 do
+			local last, pieces = from, 7
+			for index = 1, pieces do
+				local loose = if index == pieces then 0 else 3.2
+				local point = from:Lerp(to, index / pieces) + vec(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * loose
+				Glow.streak((last + point) / 2, point - last, (point - last).Magnitude + 0.3, if strand == 0 then 0.34 else 0.12, 0.12 + strand * 0.08, if strand == 0 then color else Color3.new(1, 1, 1))
+				last = point
+			end
+		end
+		Glow.sparks(to, color, 12)
+		Glow.halo(to, 6, 0.6, 0.3, color)
+	end
+	CameraFx.shakeFrom(from, 0.5, 80)
+end
+
+function GadgetFx.seen(what, ...)
+	seen[what](...)
+end
+
+function GadgetFx.start()
+	Shapes.load()
+	CollectionService:GetInstanceAddedSignal(Gadgets.TAG):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(Gadgets.TAG):Connect(remove)
+	for _, part in CollectionService:GetTagged(Gadgets.TAG) do
+		add(part)
+	end
+	Frames.always(step)
+	RunService.PreSimulation:Connect(carry)
+end
+
 return GadgetFx
