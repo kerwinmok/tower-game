@@ -1,5 +1,5 @@
--- Elements: a card for each one to choose from, and below them everything that
--- can be improved about the card that is selected.
+-- Elements: a card for each one, the button that rolls for another, and below that everything
+-- that can be improved about the card that is selected. Nobody can choose: it is up to luck.
 
 local Client = script.Parent.Parent
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,7 +7,6 @@ local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Data = require(Client.Data)
-local Element = require(Client.Element)
 local Icons = require(Client.Icons)
 local Keybinds = require(Client.Keybinds)
 local Ui = require(Client.Ui)
@@ -15,7 +14,8 @@ local create = require(Client.Create)
 local UpgradeRow = require(script.Parent.UpgradeRow)
 
 local LEFT = Enum.TextXAlignment.Left
-local CARD = Vector2.new(297, 212)
+local CARD = Vector2.new(297, 168)
+local SURE_FOR = 4 -- seconds the button waits for a second click
 
 local function buildCard(name, index, parent)
 	local element = Elements.list[name]
@@ -30,9 +30,7 @@ local function buildCard(name, index, parent)
 		stroke = Ui.stroke(card, element.color, 2),
 		blast = Ui.label({ Position = UDim2.fromOffset(14, 144), Size = UDim2.new(1, -20, 0, 18), TextSize = 15, TextColor3 = element.color, TextXAlignment = LEFT }, card),
 		state = Ui.label({ Position = UDim2.fromOffset(74, 41), Size = UDim2.fromOffset(136, 16), TextSize = 13, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, card),
-		button = Ui.button({ Name = "Choose", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 34) }, card),
 	}
-	shown.price = Ui.shard(shown.button, 11)
 	for line, trait in element.traits do
 		Ui.label({ Position = UDim2.fromOffset(14, 70 + (line - 1) * 18), Size = UDim2.new(1, -24, 0, 18), Font = Ui.TEXT, TextSize = 15, TextXAlignment = LEFT, Text = trait }, card)
 	end
@@ -55,15 +53,6 @@ return function(frame)
 			selected = name
 			refresh()
 		end)
-		shown.button.Activated:Connect(function()
-			selected = name
-			if Data.has(name) then
-				Element.imbue(name)
-			else
-				UpgradeRow.buy(name)
-			end
-			refresh()
-		end)
 		cards[name] = shown
 
 		local list = create("ScrollingFrame", {
@@ -77,6 +66,26 @@ return function(frame)
 			lists[name].rows[place] = UpgradeRow.build(id, place, list)
 		end
 	end
+	-- Rolling: click once, and again to be sure.
+	local strip, stripLine = Ui.plate({ Name = "Roll", Position = UDim2.fromOffset(20, 72 + CARD.Y + 8), Size = UDim2.new(1, -40, 0, 40) }, 12, frame)
+	stripLine(Ui.GREY)
+	local about = Ui.label({ Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -240, 1, 0), Font = Ui.TEXT, TextSize = 15, TextXAlignment = LEFT }, strip)
+	local rollButton = Ui.button({ Name = "RollButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(190, 30), TextSize = 16 }, strip)
+	local askedAt = -math.huge
+	rollButton.Activated:Connect(function()
+		if Data.rolls < 1 then
+			return
+		elseif os.clock() - askedAt < SURE_FOR then
+			askedAt, selected = -math.huge, nil
+			Data.ask("roll")
+		else
+			askedAt = os.clock()
+			task.delay(SURE_FOR + 0.05, function()
+				refresh()
+			end)
+		end
+		refresh()
+	end)
 	local hint = Ui.label({ Position = UDim2.fromOffset(20, 292), Size = UDim2.new(1, -40, 0, 18), Font = Ui.TEXT, TextSize = 14, TextColor3 = Ui.SOFT, TextXAlignment = LEFT }, frame)
 
 	function refresh()
@@ -86,29 +95,21 @@ return function(frame)
 		level.Text = string.format("Element mastery %d   %s", mastery, if isMost then "Mastered" else string.format("%d / %d", done, Mastery.needed(mastery)))
 		bar.Size = UDim2.fromScale(if isMost then 1 else done / Mastery.needed(mastery), 1)
 		bar.BackgroundColor3 = Elements.of(Data.element).color
-		local move, swap = Keybinds.label("Element"), Keybinds.label("NextElement")
+		local move = Keybinds.label("Element")
+		local isAsking = os.clock() - askedAt < SURE_FOR
+		about.Text = if isAsking then string.format("You will lose %s. If it ever comes back, so does everything you bought for it.", Data.element) else "Bosses rarely drop a roll. It gives you one of the other two elements."
+		rollButton.Text = if isAsking then "Click again to roll" elseif Data.rolls > 0 then string.format("Roll  (%d left)", Data.rolls) else "No rolls yet"
+		rollButton.BackgroundColor3 = if isAsking then Ui.ORANGE:Lerp(Ui.DARK, 0.4) elseif Data.rolls > 0 then Ui.BUY else Ui.RAISED
+		rollButton.TextTransparency = if Data.rolls > 0 then 0 else 0.45
 		hint.Text = "Grows with every hit you land."
 			.. (if move ~= "" then "  " .. move .. " uses its move" else "")
-			.. (if swap ~= "" then ", " .. swap .. " changes element" else "")
 		for name, shown in cards do
-			local isOwned, isUsed = Data.has(name), Data.element == name
-			local step = Catalog.nextStep(Data.owned, name)
-			local problem = Catalog.problem(Data.owned, name, mastery, Data.shards())
+			local isUsed = Data.element == name
 			local blast, key = Elements.list[name].weave, Keybinds.label("Weave")
 			shown.blast.Text = string.format("%s%s: %s", if key ~= "" then key .. "  " else "", blast.name, blast.about)
-			shown.state.Text = if Data.innate == name then "BORN WITH IT  +8%" elseif isOwned then "AWAKENED" else "NOT AWAKENED"
+			shown.state.Text = if isUsed then "YOURS" else Catalog.list[name].found
 			shown.stroke.Transparency = if viewed == name then 0 else 0.75
-			shown.price.Visible = not isOwned and problem ~= "mastery"
-			shown.button.Text = if isUsed then "In use"
-				elseif isOwned then "Imbue"
-				elseif problem == "mastery" then "Needs mastery " .. step.mastery
-				else "    " .. Ui.number(step.price)
-			local isUsable = if isOwned then not isUsed else problem == nil
-			shown.button.BackgroundColor3 = if isUsed then Elements.list[name].dark:Lerp(Elements.list[name].color, 0.35)
-				elseif isUsable then Ui.BUY
-				else Ui.RAISED
-			shown.button.TextTransparency = if isUsable or isUsed then 0 else 0.45
-			shown.button.AutoButtonColor = isUsable
+			shown.card.BackgroundTransparency = if isUsed then 0 else 0.45
 			lists[name].frame.Visible = viewed == name
 			if viewed == name then
 				for _, upgrade in lists[name].rows do

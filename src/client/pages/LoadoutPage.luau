@@ -33,7 +33,7 @@ end
 return function(frame)
 	local refresh
 	Ui.heading("WEAPON", UDim2.fromOffset(16, 12), frame)
-	Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 14), Size = UDim2.fromOffset(500, 18), Font = Ui.TEXT, TextSize = 15, TextColor3 = Ui.SOFT, TextXAlignment = Enum.TextXAlignment.Right, Text = "One weapon and one element at a time" }, frame)
+	Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 14), Size = UDim2.fromOffset(500, 18), Font = Ui.TEXT, TextSize = 15, TextColor3 = Ui.SOFT, TextXAlignment = Enum.TextXAlignment.Right, Text = "One weapon and one element at a time. The element is up to luck" }, frame)
 
 	local weapons, wide = {}, (WIDTH - GAP * (#Loadout.ORDER - 1)) / #Loadout.ORDER
 	for index, name in Loadout.ORDER do
@@ -59,7 +59,7 @@ return function(frame)
 	wide = (WIDTH - GAP * (#Elements.ORDER - 1)) / #Elements.ORDER
 	for index, name in Elements.ORDER do
 		local element = Elements.list[name]
-		local card, line = Ui.plate({ Name = name, Position = UDim2.fromOffset(16 + (index - 1) * (wide + GAP), y + 34), Size = UDim2.fromOffset(wide, ELEMENT) }, 18, frame, "TextButton")
+		local card, line = Ui.plate({ Name = name, Position = UDim2.fromOffset(16 + (index - 1) * (wide + GAP), y + 34), Size = UDim2.fromOffset(wide, ELEMENT) }, 18, frame)
 		Ui.shade(card, Ui.PANEL:Lerp(element.dark, 0.8), Ui.PANEL)
 		local icon = Icons.draw(name, 44, Ui.frame({ Position = UDim2.fromOffset(18, 28), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1 }, card))
 		Icons.paint(icon, element.color, 0)
@@ -72,10 +72,6 @@ return function(frame)
 			state = Ui.label({ Position = UDim2.fromOffset(84, 77), Size = UDim2.new(1, -92, 0, 16), TextSize = 13, TextXAlignment = LEFT }, card),
 			base = Ui.frame({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, -19, 0, 4), BackgroundColor3 = element.color }, card),
 		}
-		card.Activated:Connect(function()
-			Element.imbue(name)
-			refresh()
-		end)
 	end
 
 	y += 34 + ELEMENT + 24
@@ -126,7 +122,7 @@ return function(frame)
 		end
 		for name, shown in elements do
 			local isUsed = name == Data.element
-			shown.state.Text = (if isUsed then "IN USE" else UpgradeRow.missing(name) or "Click to use") .. (if name == Data.innate then "   BORN WITH IT +8%" else "")
+			shown.state.Text = if isUsed then "YOURS" else Catalog.list[name].found
 			shown.state.TextColor3 = if isUsed then Elements.list[name].color else Ui.SOFT
 			shown.line(if isUsed then Elements.list[name].color else Ui.GREY)
 			shown.base.Visible = isUsed
