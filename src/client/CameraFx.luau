@@ -3,6 +3,10 @@
 
 	The normal camera reads its own last position every frame, so the effects are
 	taken off again before it runs. Otherwise every shake would move your aim.
+
+	It also only runs while the camera's type is Custom. Nothing in this game needs any
+	other, so if something changes that, it is put back at once: the view would stand still
+	and the player walk away from it.
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -68,6 +72,9 @@ end
 local function restore()
 	-- If the camera moved since, something else placed it (a respawn, say).
 	local camera = Workspace.CurrentCamera
+	if camera.CameraType ~= Enum.CameraType.Custom then
+		camera.CameraType = Enum.CameraType.Custom
+	end
 	if clean and camera.CFrame:FuzzyEq(applied, 1e-3) then
 		camera.CFrame = clean
 	end
