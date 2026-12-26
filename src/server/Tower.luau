@@ -488,13 +488,18 @@ local function buildOutside()
 		local glow = if info then info.glow else rgb(120, 124, 150)
 		for side = 0, 3 do
 			local face = base * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, bottom, -width / 2)
-			local wall = newPart("Wall", vec(width, Floors.SPACING, 4), face * CFrame.new(0, Floors.SPACING / 2, 0), stone:Lerp(dark, tier / 14), CONCRETE, folder)
-			wall.CastShadow = false
+			-- The hangar is open to the front, so nothing may stand before it.
+			local isOpen = nil
+			if tier == 1 and side == 2 then
+				isOpen = PLANS[1].outside(folder, face * CFrame.Angles(0, math.pi, 0), stone:Lerp(dark, tier / 14), dark)
+			else
+				newPart("Wall", vec(width, Floors.SPACING, 4), face * CFrame.new(0, Floors.SPACING / 2, 0), stone:Lerp(dark, tier / 14), CONCRETE, folder).CastShadow = false
+			end
 			if tier <= 2 then -- near enough to see what they are made of
 				for column = -5, 5 do
 					for row = 0, 7 do
 						local middle = face * CFrame.new(column * width / 11.4, 26 + row * 48, -2.3)
-						if (column * 3 + row * 5 + side) % 4 ~= 0 then
+						if (column * 3 + row * 5 + side) % 4 ~= 0 and not (isOpen and isOpen(column * width / 11.4, 26 + row * 48, 18, 22)) then
 							newPart("Panel", vec(36, 44, 1), middle, Weathering.shade(stone:Lerp(dark, 0.22), middle.Position, 0.34), if (column + row) % 3 == 0 then Enum.Material.Limestone elseif (column + row) % 3 == 1 then CONCRETE else Enum.Material.Slate, folder).CastShadow = false
 						end
 					end
@@ -503,12 +508,16 @@ local function buildOutside()
 			newPart("Ledge", vec(width + 16, 12, 12), face * CFrame.new(0, Floors.SPACING - 6, -4), dark, CONCRETE, folder).CastShadow = false
 			newPart("Band", vec(width * 0.82, 5, 1), face * CFrame.new(0, Floors.SPACING * 0.55, -3.2), glow, NEON, folder).CastShadow = false
 			for column = -4, 4 do -- tall windows, for a sense of scale
-				if column ~= 0 and math.abs(column) ~= 2 then
-					newPart("Window", vec(9, 70, 1), face * CFrame.new(column * width / 9.4, Floors.SPACING * (0.3 + 0.5 * (column % 2)), -2.9), glow:Lerp(rgb(255, 236, 200), 0.6), Enum.Material.Glass, folder).CastShadow = false
+				local y = Floors.SPACING * (0.3 + 0.5 * (column % 2))
+				if column ~= 0 and math.abs(column) ~= 2 and not (isOpen and isOpen(column * width / 9.4, y, 5, 35)) then
+					newPart("Window", vec(9, 70, 1), face * CFrame.new(column * width / 9.4, y, -2.9), glow:Lerp(rgb(255, 236, 200), 0.6), Enum.Material.Glass, folder).CastShadow = false
 				end
 			end
 			for _, x in { -0.5, -0.25, 0.25, 0.5 } do
-				newPart("Buttress", vec(14, Floors.SPACING, 16), face * CFrame.new(x * width, Floors.SPACING / 2, -5), dark, CONCRETE, folder).CastShadow = false
+				local isCut = isOpen and math.abs(x) < 0.5
+				for _, piece in if isCut then { { 0, 54 }, { 168, Floors.SPACING } } else { { 0, Floors.SPACING } } do
+					newPart("Buttress", vec(14, piece[2] - piece[1], 16), face * CFrame.new(x * width, (piece[1] + piece[2]) / 2, -5), dark, CONCRETE, folder).CastShadow = false
+				end
 			end
 		end
 	end
