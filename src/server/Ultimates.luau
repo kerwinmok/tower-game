@@ -70,7 +70,7 @@ function Ultimates.ThousandCuts(player, origin, direction)
 	centre = if ground then ground.Position else centre
 
 	Characters.makeImmune(player, tuning.Duration)
-	Broadcast.area(area, "ultimate", player, "ThousandCuts", isEvolved, centre)
+	Broadcast.at(centre, "ultimate", player, "ThousandCuts", isEvolved, centre)
 
 	local bursts = {}
 	local targets = byDistance(centre, function(building, offset)
@@ -105,7 +105,7 @@ function Ultimates.WorldEnder(player, origin, direction)
 	local tuning, isEvolved = tuningOf(player, "WorldEnder")
 	local area = player:GetAttribute("Area")
 	Characters.makeImmune(player, tuning.Duration)
-	Broadcast.area(area, "ultimate", player, "WorldEnder", isEvolved, origin, direction)
+	Broadcast.at(origin, "ultimate", player, "WorldEnder", isEvolved, origin, direction)
 	task.wait(tuning.SwingAt)
 	if not isStillHere(player, area) then
 		return
@@ -140,7 +140,7 @@ function Ultimates.WorldEnder(player, origin, direction)
 			player
 		)
 		if cut then
-			Broadcast.area(area, "seam", cut, 0.25)
+			Broadcast.at(origin, "seam", cut, 0.25)
 		end
 		task.wait()
 	end
@@ -167,7 +167,7 @@ function Ultimates.RingFall(player, origin, direction)
 	local tuning, isEvolved = tuningOf(player, "RingFall")
 	local area = player:GetAttribute("Area")
 	Characters.makeImmune(player, tuning.Duration)
-	Broadcast.area(area, "ultimate", player, "RingFall", isEvolved, origin, direction)
+	Broadcast.at(origin, "ultimate", player, "RingFall", isEvolved, origin, direction)
 	task.wait(tuning.ImpactAt)
 	if not isStillHere(player, area) then
 		return

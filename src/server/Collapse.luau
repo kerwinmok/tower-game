@@ -167,7 +167,7 @@ end
 
 local function fade(body)
 	forget(body)
-	Broadcast.area(body.building.area, "fade", body.model)
+	Broadcast.at(body.building.cframe.Position, "fade", body.model)
 	task.delay(Config.FadeTime, function()
 		body.model:Destroy()
 	end)
@@ -297,7 +297,7 @@ local function shatterGlass(chunk, area)
 	local kept = {}
 	for _, part in chunk.parts do
 		if part.Name == "Glass" and part ~= chunk.root then
-			Broadcast.area(area, "glass", part.ExtentsCFrame, part.ExtentsSize)
+			Broadcast.at(part.Position, "glass", part.ExtentsCFrame, part.ExtentsSize)
 			part:Destroy()
 		else
 			table.insert(kept, part)
@@ -409,7 +409,7 @@ local function crash(body, change)
 		restoreGrip(chunk)
 	end
 
-	Broadcast.area(body.building.area, "crash", contact, change, body.root.AssemblyMass)
+	Broadcast.at(body.building.cframe.Position, "crash", contact, change, body.root.AssemblyMass)
 
 	local limit = lowest + 3 + change * Config.BreakPerSpeed
 	breakOff(body, function(chunk)
