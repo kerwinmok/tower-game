@@ -187,4 +187,82 @@ kinds.Lift = {
 	end,
 }
 
+kinds.Press = {
+	make = function(item, part)
+		local size = part:GetAttribute("Size")
+		item.parts = {
+			{ solid(item, "block", vec(size.X, 5, size.Z), IRON), at(0, 2.5, 0) },
+			{ solid(item, "block", vec(size.X - 2, 0.5, size.Z - 2), DARK, Enum.Material.DiamondPlate), at(0, -0.1, 0) },
+			{ solid(item, "block", vec(size.X + 1.4, 1.4, size.Z + 1.4), DARK), at(0, 4.6, 0) },
+			{ solid(item, "octo", vec(size.X * 0.6, 4, size.Z * 0.6), IRON), at(0, 7, 0) },
+			{ solid(item, "rod", vec(44, 5, 5), STEEL), at(0, 30, 0) * LYING },
+			{ solid(item, "block", vec(size.X + 0.2, 0.7, size.Z + 0.2), rgb(214, 164, 70)), at(0, 1.2, 0) },
+		}
+		item.lines = {}
+		for side = -1, 1, 2 do
+			for _, line in { { vec(0.5, 0.1, size.Z), vec(side * size.X / 2, 0.16, 0) }, { vec(size.X, 0.1, 0.5), vec(0, 0.16, side * size.Z / 2) } } do
+				local strip = solid(item, "block", line[1], WARN, NEON)
+				strip.CFrame = part.CFrame * at(line[2])
+				table.insert(item.lines, strip)
+			end
+		end
+	end,
+	step = function(item, part, now)
+		local info = Gadgets.Press
+		local down, left = Gadgets.press(now, part:GetAttribute("Offset"))
+		local shiver = if left > 0 and left < 0.5 then math.sin(now * 90) * 0.12 else 0
+		local place = part.CFrame * at(shiver, (1 - down) * info.high + 0.1, 0)
+		for _, piece in item.parts do
+			piece[1].CFrame = place * piece[2]
+		end
+		local isNear = left > 0 and left < info.warns
+		for _, strip in item.lines do
+			strip.Transparency = if isNear then 0.1 + 0.5 * (left * 5 % 1) else 0.75
+			strip.Color = if isNear then WARN else rgb(150, 110, 60)
+		end
+		if left <= 0 and (item.left or 0) > 0 then
+			local size = part:GetAttribute("Size")
+			for side = -1, 1, 2 do
+				Glow.dust(part.Position + vec(side * size.X / 2, 0.6, 0), 9, 4, 20)
+				Glow.sparks(part.Position + vec(side * size.X / 2, 0.8, 0), CORE, 8)
+			end
+			CameraFx.shakeFrom(part.Position, 0.5, 90)
+			Sfx.playAt("press", part.Position, 1)
+		end
+		item.left = left
+	end,
+}
+
+kinds.Pulse = {
+	make = function(item)
+		item.wall = circle(item, Gadgets.Pulse.low, item.glow, true)
+		item.line = circle(item, 0.9, item.glow:Lerp(Color3.new(1, 1, 1), 0.6))
+	end,
+	step = function(item, part, now)
+		local inner, outer = part:GetAttribute("Inner"), part:GetAttribute("Outer")
+		local radius, left, turn = Gadgets.pulse(now, inner, outer)
+		local fade = if radius then math.clamp((radius - outer * 0.75) / (outer * 0.25), 0, 1) else 0
+		if radius then
+			tint(item.wall, item.glow, 0.35 + 0.65 * fade)
+			tint(item.line, item.glow:Lerp(Color3.new(1, 1, 1), 0.6), fade)
+		end
+		setCircle(item.wall, part.Position + UP * Gadgets.Pulse.low / 2, radius, true)
+		setCircle(item.line, part.Position + UP * 0.4, radius)
+		if left < Gadgets.Pulse.warns and item.warned ~= turn then
+			item.warned = turn
+			Sfx.playAt("pulseWarn", part.Position + UP * 8, 1)
+			Glow.ring(part.Position + UP, inner + 12, 0.8, Gadgets.Pulse.warns, item.glow)
+			local root = body()
+			if root and (root.Position - part.Position).Magnitude < outer and math.abs(root.Position.Y - part.Position.Y) < 20 then
+				hint("Pulse", "The core is about to pulse. Jump over the wave!")
+			end
+		elseif item.turn and item.turn ~= turn then
+			Sfx.playAt("pulse", part.Position + UP * 8, 1.2)
+			CameraFx.shakeFrom(part.Position, 0.4, 160)
+			Glow.flash(part.Position + UP * 10, item.glow, 60, 5, 0.6)
+		end
+		item.turn = turn
+	end,
+}
+
 return GadgetFx
