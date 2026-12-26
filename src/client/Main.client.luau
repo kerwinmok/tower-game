@@ -73,6 +73,8 @@ local Striker = require(Client.Striker)
 local Ui = require(Client.Ui)
 local Ultimate = require(Client.Ultimate)
 local Throw = require(Client.Throw)
+local Timber = require(Client.Timber)
+local TravelScreen = require(Client.TravelScreen)
 local View = require(Client.View)
 local ViewModel = require(Client.ViewModel)
 local Weave = require(Client.Weave)
@@ -135,6 +137,8 @@ for _, track in Mastery.ORDER do
 	player:GetAttributeChangedSignal("Mastery" .. track):Connect(Menu.refresh)
 end
 Music.start()
+Timber.start()
+FarCity.start()
 task.spawn(Lobby.start)
 task.spawn(GadgetFx.start)
 task.spawn(Pool.fill)
@@ -308,6 +312,8 @@ local handlers = {
 			Glow.number(position, "TOO TOUGH", rgb(255, 180, 70), 18)
 		end
 	end,
+	timber = Timber.fall,
+	chop = Timber.chop,
 	seam = function(cut, delay)
 		task.delay(delay, WorldFx.seam, cut)
 	end,

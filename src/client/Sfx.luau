@@ -174,6 +174,8 @@ local SOUNDS = {
 	-- The world
 	boom = { { ids = { 9114361856 }, volume = 1.2, speed = 0.75 }, { ids = { 9125402735, 9125404320 }, volume = 0.8, speed = 0.85 } },
 	crash = { { ids = { 9116477061 }, volume = 1.2, speed = 0.95 }, { ids = { 9118617342 }, volume = 0.5, speed = 0.7 } },
+	treeCut = { { ids = { 9120826936 }, volume = 0.6, speed = 1.5 }, { ids = { 9113573976, 9113570289 }, volume = 0.55, speed = 1.2 } },
+	treeFall = { { ids = { 9116477061 }, volume = 0.75, speed = 1.15 }, { ids = { 9120826936 }, volume = 0.6, speed = 0.8 }, { ids = { 9125402735 }, volume = 0.7, speed = 0.95 } },
 	rubble = { { ids = { 9125869504, 9118661726 }, volume = 0.8, speed = 1 } },
 	crack = { { ids = { 9120826936, 9118617342 }, volume = 0.75, speed = 1 } },
 	glass = { { ids = { 9120369181 }, volume = 0.5, speed = 1.6 } },
