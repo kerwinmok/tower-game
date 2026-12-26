@@ -55,15 +55,16 @@ local function buildCard(number, info, parent)
 	Ui.shade(card, Ui.PANEL:Lerp(info.wall, 0.42), Ui.PANEL)
 	Ui.frame({ Size = UDim2.new(0, 5, 1, 0), BackgroundColor3 = info.glow }, card)
 	Ui.label({ Position = UDim2.fromOffset(26, 24), Size = UDim2.fromOffset(110, 120), Font = Ui.HEAD, TextSize = 74, TextColor3 = info.glow, TextTransparency = 0.15, Text = tostring(number) }, card)
-	Ui.label({ Position = UDim2.fromOffset(152, 20), Size = UDim2.fromOffset(330, 26), Font = Ui.HEAD, TextSize = 20, TextXAlignment = LEFT, Text = string.upper(info.name) }, card)
+	Ui.label({ Position = UDim2.fromOffset(152, 16), Size = UDim2.fromOffset(330, 26), Font = Ui.HEAD, TextSize = 20, TextXAlignment = LEFT, Text = string.upper(info.name) }, card)
 	local function row(y, title, text)
 		Ui.label({ Position = UDim2.fromOffset(152, y), Size = UDim2.fromOffset(76, 18), Font = Ui.TEXT, TextSize = 14, TextColor3 = Ui.SOFT, TextXAlignment = LEFT, Text = title }, card)
 		Ui.label({ Position = UDim2.fromOffset(228, y), Size = UDim2.fromOffset(290, 18), TextSize = 15, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, Text = text }, card)
 	end
-	row(58, "Enemies", "Level " .. info.level)
-	row(80, "Roles", rolesOf(info))
-	row(102, "Boss", string.format("%s, level %d", info.bossTitle or MobTypes[info.boss].name, info.bossLevel))
-	row(124, "First clear", string.format("%s XP and %s Shards", Ui.number(info.reward), Ui.number(info.shards)))
+	Ui.label({ Position = UDim2.fromOffset(152, 44), Size = UDim2.fromOffset(420, 18), TextSize = 15, TextColor3 = info.glow:Lerp(Ui.WHITE, 0.5), TextXAlignment = LEFT, Text = info.about }, card)
+	row(70, "Enemies", "Level " .. info.level)
+	row(90, "Roles", rolesOf(info))
+	row(110, "Boss", string.format("%s, level %d", info.bossTitle or MobTypes[info.boss].name, info.bossLevel))
+	row(130, "First clear", string.format("%s XP and %s Shards", Ui.number(info.reward), Ui.number(info.shards)))
 	return {
 		line = line,
 		state = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 22), Size = UDim2.fromOffset(150, 20), Font = Ui.HEAVY, TextSize = 15, TextXAlignment = RIGHT }, card),
