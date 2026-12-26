@@ -311,4 +311,70 @@ local function writeGround(floor, plan, pause)
 	end
 end
 
+-- What stands on it ---------------------------------------------------------------------
+
+-- The glass house around it all: ribs, and dirty panes between them.
+local function buildShell(kit)
+	local pale = rgb(126, 138, 128)
+	for side = 0, 3 do
+		local face = CFrame.Angles(0, side * math.pi / 2, 0) * at(0, 0, -HALF - 1)
+		local pane = kit.trim("block", vec(HALF * 2, HIGH - 24, 0.6), face * at(0, HIGH / 2 + 12, 0), rgb(150, 178, 160), GLASS)
+		pane.Transparency = 0.72
+		for rib = -4, 4 do
+			kit.trim("block", vec(4, HIGH, 5), face * at(rib * HALF / 4, HIGH / 2, 1), pale, METAL)
+		end
+		for _, y in { 52, 84, HIGH } do
+			kit.trim("block", vec(HALF * 2, 2.6, 4), face * at(0, y, 1), pale, METAL)
+		end
+		kit.barrier(vec(HALF * 2, HIGH + DEEP, 4), face * at(0, (HIGH - DEEP) / 2, 9))
+	end
+	for rib = -4, 4 do -- the roof, open to the sky by now
+		kit.trim("block", vec(3, 5, HALF * 2), at(rib * HALF / 4, HIGH, 0), pale, METAL)
+		if rib % 2 == 0 then
+			kit.trim("block", vec(HALF * 2, 4, 3), at(0, HIGH + 1, rib * HALF / 4), pale, METAL)
+		end
+	end
+	kit.barrier(vec(HALF * 2, 4, HALF * 2), at(0, HIGH + 6, 0))
+end
+
+local function buildRidges(kit, plan, when)
+	for _, fence in plan.fences do
+		kit.barrier(vec(4, HIGH, fence.long), fence.at * at(0, HIGH / 2, 0))
+	end
+	for index, place in plan.passes do
+		when(index + 1, kit.gate(place, PASS, 18))
+		kit.barrier(vec(PASS + 12, HIGH - 20, 4), place * at(0, (HIGH + 20) / 2, 0))
+	end
+	-- The posts the Seal hangs between.
+	local place, high = plan.seal.place, plan.seal.high
+	for side = -1, 1, 2 do
+		kit.solid(vec(6, high + 7, 9), place * at(side * (PASS / 2 + 3), (high + 7) / 2, 0), kit.darker, METAL)
+		kit.trim("block", vec(7.4, 4, 10.4), place * at(side * (PASS / 2 + 3), 2, 0), kit.dark, METAL)
+	end
+	kit.solid(vec(PASS + 12, 5, 8), place * at(0, high + 4, 0), kit.dark, METAL)
+	kit.barrier(vec(PASS + 12, HIGH - high, 4), place * at(0, (HIGH + high) / 2, 0))
+end
+
+-- A hide between four trunks, with a jump pad that leads up to it.
+local function buildLookout(floor, kit, lookout)
+	local spot, high = lookout.at, 13
+	for x = -1, 1, 2 do
+		for z = -1, 1, 2 do
+			kit.solid(vec(1.4, high + 4, 1.4), at(spot + vec(x * 5, high / 2 + 1, z * 5)) * CFrame.Angles(0, x * z * 0.4, 0), BARK, WOOD)
+		end
+	end
+	kit.solid(vec(12, 0.9, 12), at(spot + vec(0, high - 0.45, 0)), rgb(112, 92, 72), Enum.Material.WoodPlanks)
+	for side = 0, 3 do
+		if side ~= 2 then
+			kit.trim("block", vec(11, 0.6, 0.5), at(spot) * CFrame.Angles(0, side * math.pi / 2, 0) * at(0, high + 2.6, 5.2), BARK, WOOD)
+		end
+	end
+	kit.trim("cone", vec(17, 5, 17), at(spot + vec(0, high + 9.4, 0)), MOSS, Enum.Material.LeafyGrass)
+	for x = -1, 1, 2 do
+		kit.trim("block", vec(0.6, 7, 0.6), at(spot + vec(x * 5, high + 5, x * 5)), BARK, WOOD)
+	end
+	kit.perch(lookout.section, spot.X, high, spot.Z)
+	Devices.pad(floor, kit, lookout.from, spot + vec(0, high + 0.4, 0), high + 9)
+end
+
 return Forest
