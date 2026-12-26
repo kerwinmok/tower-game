@@ -223,7 +223,6 @@ function FloorKit.new(folder, origin, info, height, shared)
 		for _, y in { 7, 32, high - 12 } do
 			kit.trim("octo", vec(wide + 3.4, 2, wide + 3.4), at(x, y, z), dark)
 		end
-		kit.block(x, z, wide)
 	end
 
 	-- A sunken-looking grate in the ground, lit from below when isLit.
@@ -308,10 +307,6 @@ function FloorKit.new(folder, origin, info, height, shared)
 			kit.trim("block", vec(0.5, 1.6, long), frame * at(side * width / 2, -0.5, 0), darker)
 			kit.glow(vec(0.16, 0.2, long), frame * at(side * (width / 2 + 0.3), -0.4, 0))
 		end
-		for share = 0, 1, 0.25 do
-			local spot = bottom:Lerp(top, share)
-			kit.block(spot.X, spot.Z, width * 0.8)
-		end
 	end
 
 	-- A glowing cable that runs along the ground, or anywhere else, from point to point.
@@ -358,8 +353,9 @@ function FloorKit.new(folder, origin, info, height, shared)
 		return part
 	end
 
-	function kit.perch(x, y, z)
-		table.insert(kit.perches, { position = origin + vec(x, y, z) })
+	-- A post for a marksman, in one of the sections.
+	function kit.perch(section, x, y, z)
+		table.insert(kit.perches, { section = section, position = origin + vec(x, y, z) })
 	end
 
 	return kit
