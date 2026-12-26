@@ -140,4 +140,66 @@ local function pile(kit, x, z, size, seed) -- slag, still hot inside
 	kit.trim("block", vec(size * 0.5, 0.4, size * 0.16), at(x, size * 0.37, z) * turn(6, seed * 40 + 25, 5), MOLTEN, NEON)
 end
 
+-- The sections --------------------------------------------------------------------------
+
+local function buildSlagYard(floor, kit)
+	pile(kit, -76, 190, 15, 1)
+	pile(kit, -184, 112, 13, 2)
+	pile(kit, 46, 110, 12, 3)
+	pile(kit, -24, 190, 13, 4)
+	for _, spot in { { -140, 128 }, { -136, 124 }, { -110, 168 }, { 30, 176 }, { -22, 114 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+	Devices.pad(floor, kit, vec(-74, 0, 118), vec(-22, 0.4, 126), 24)
+	watchpost(kit, 1, -50, 112)
+	watchpost(kit, 1, -50, 196)
+	-- Ladles on a rail overhead
+	kit.trim("block", vec(250, 3, 3), at(-64, 62, 150), kit.darker, METAL)
+	for index = 0, 3 do
+		local x = -170 + index * 66
+		kit.trim("taper", vec(15, 15, 15), at(x, 42, 150), kit.dark, METAL)
+		kit.trim("octo", vec(13, 0.6, 13), at(x, 49.6, 150), MOLTEN, NEON)
+		for side = -1, 1, 2 do
+			kit.trim("block", vec(0.8, 14, 0.8), at(x + side * 7, 55, 150), kit.darker, METAL)
+		end
+	end
+end
+
+-- Two belts that run under two presses each.
+local function buildRollingMill(floor, kit)
+	pile(kit, 98, 90, 11, 5)
+	for index, x in { 124, 168 } do
+		local way = if index == 1 then -1 else 1
+		local belt = kit.solid(vec(20, 0.7, 92), at(x, 0.35, -4), rgb(44, 42, 42), Enum.Material.Rubber)
+		belt.AssemblyLinearVelocity = vec(0, 0, way * 11)
+		for side = -1, 1, 2 do
+			kit.solid(vec(1.6, 1.1, 94), at(x + side * 10.6, 0.5, -4), HAZARD, METAL)
+		end
+		for line = -4, 4 do
+			kit.trim("block", vec(18, 0.1, 0.5), at(x, 0.74, -4 + line * 10), rgb(88, 82, 78), METAL)
+		end
+		for row = 0, 1 do
+			local z = if row == 0 then 20 else -28
+			Devices.add(floor, kit, "Press", at(x, 0.7, z), { Offset = (index + row * 2) * 1.1, Size = vec(20, 1, 18) })
+			for side = -1, 1, 2 do -- what it hangs in
+				kit.solid(vec(3.4, 46, 8), at(x + side * 13.4, 23, z), kit.dark, METAL)
+				kit.trim("block", vec(4.6, 3, 10), at(x + side * 13.4, 1.5, z), kit.darker, METAL)
+				kit.trim("block", vec(0.5, 18, 1), at(x + side * 11.6, 22, z), kit.glowColor, NEON)
+			end
+			kit.solid(vec(32, 9, 12), at(x, 48, z), kit.darker, METAL)
+			kit.trim("octo", vec(13, 10, 11), at(x, 57, z), kit.dark, METAL)
+		end
+		for _, z in { 8, -16, 34 } do -- slabs of hot iron on their way
+			kit.trim("block", vec(9, 1.2, 5), at(x, 1.3, z), rgb(255, 104, 40), NEON)
+		end
+	end
+	for _, spot in { { 146, 12 }, { 146, -20 }, { 186, 130 }, { 190, 134 }, { 100, 132 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+	Devices.pad(floor, kit, vec(104, 0, 90), vec(106, 0.4, 28), 24)
+	watchpost(kit, 2, 74, 74)
+	watchpost(kit, 2, 206, 66)
+	watchpost(kit, 2, 78, -22)
+end
+
 return Foundry
