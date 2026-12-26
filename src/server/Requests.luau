@@ -14,6 +14,7 @@ local TestStages = require(ReplicatedStorage.Shared.TestStages)
 local Abilities = require(script.Parent.Abilities)
 local Bow = require(script.Parent.Bow)
 local Characters = require(script.Parent.Characters)
+local Devices = require(script.Parent.Devices)
 local Guard = require(script.Parent.Guard)
 local Inventory = require(script.Parent.Inventory)
 local Loadouts = require(script.Parent.Loadouts)
@@ -83,6 +84,8 @@ local kinds = {
 			Guard.expect(player, pad.high + (pad.to - pad.at).Magnitude)
 		end
 	end },
+
+	launch = { 2, 3, Devices.launched },
 
 	settings = { 1, 4, function(player, raw)
 		local data = Profile.get(player)

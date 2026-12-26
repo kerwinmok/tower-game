@@ -569,6 +569,13 @@ function Tower.start(lobby)
 			end
 		end
 	end)
+	Safe.loop("Devices", 0.1, function()
+		for number, floor in table.clone(active) do
+			if floor.ready and #playersOn(number) > 0 then
+				Devices.step(floor)
+			end
+		end
+	end)
 end
 
 return Tower
