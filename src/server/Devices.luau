@@ -92,4 +92,55 @@ local function awayFrom(position, from)
 	return if offset.Magnitude > 0.5 then offset.Unit else Vector3.xAxis
 end
 
+-- What each kind does ------------------------------------------------------------------
+
+local kinds = {}
+
+-- How long ago a device was switched on, or nil if it is resting.
+local function since(device)
+	local from = device.part:GetAttribute("At")
+	return from and clock() - from
+end
+
+-- Runs act() every so often while a device that was switched on is at work.
+local function pulseWhileOn(device, info, act)
+	local time = since(device)
+	if not time then
+		return
+	elseif time > info.starts + info.lasts then
+		device.part:SetAttribute("At", nil)
+	elseif time > info.starts and os.clock() >= (device.nextAt or 0) then
+		device.nextAt = os.clock() + (info.every or 0)
+		act(time - info.starts)
+	end
+end
+
+-- The load falls where the trolley was, lies there, and is pulled up again.
+function kinds.Crane(device)
+	local info, time = Gadgets.Crane, since(device)
+	if not time then
+		device.hasLanded = false
+		return
+	end
+	if time >= info.falls and not device.hasLanded then
+		device.hasLanded = true
+		local ground = Gadgets.trolley(device.part, clock()) - UP * info.high
+		for _, near in Mobs.near(ground + UP * FEET, info.radius) do
+			hit(device.floor, near.mob, info.power * (1 - 0.4 * math.max(near.distance, 0) / info.radius), (awayFrom(near.mob.root.Position, ground) + UP * 0.5) * info.knock, device.by)
+		end
+		for _, target in playersOn(device.floor) do
+			if (target.root.Position - ground).Magnitude < info.radius * 0.7 then
+				hurtPlayer(target, 0.2, (awayFrom(target.root.Position, ground) + UP * 0.6) * info.knock)
+			end
+		end
+		Structure.strike(device.part, ground + UP * 4, -UP, Levels.power(device.floor.info.level) * 12, info.radius, if device.by and device.by.Parent then device.by else nil)
+		Broadcast.area(device.floor.number, "gadget", "load", ground, info.radius)
+	end
+	local total = info.falls + info.stays + info.rises
+	if time >= total then
+		device.part:SetAttribute("Shift", device.part:GetAttribute("Shift") + total)
+		device.part:SetAttribute("At", nil)
+	end
+end
+
 return Devices
