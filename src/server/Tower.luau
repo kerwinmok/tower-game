@@ -37,6 +37,11 @@ local EMPTY_FOR = 15 -- seconds before an empty floor is taken down
 local MAX_ACTIVE = 4
 local UNREADY = 1e9 -- armor nobody can beat
 local BUILD_LIMIT = 20 -- seconds a floor may take before it counts as failed
+local NEVER_CLOSER, NOT_FARTHER = 38, 110 -- studs between a new enemy and the nearest player
+local SPARE = 2 -- how many more enemies there may be than a section still needs
+local HELPERS = 3 -- enemies around while the Seal or the boss is what matters
+local LEFT_BEHIND = 90 -- studs from everyone at which an idle enemy is taken away
+local QUIET, TOO_FAR = 12, 125 -- after this long without a kill, idle ones this far away are taken away too
 
 local newPart = Buildings.newPart
 local rgb, vec = Color3.fromRGB, Vector3.new
@@ -167,54 +172,105 @@ local function pickMob(info)
 	return next(info.mobs)
 end
 
--- A post on a walkway that nobody has taken.
-local function freePerch(floor)
-	local free = {}
+-- A post of the open section that nobody has taken. Most enemies have to be within reach of
+-- a fist, so only a third of them get one.
+local function freePerch(floor, most)
+	local free, taken = {}, 0
 	for _, perch in floor.kit.perches do
-		if not perch.mob or perch.mob.gone then
+		if perch.mob and not perch.mob.gone then
+			taken += 1
+		elseif perch.section == floor.section then
 			table.insert(free, perch)
 		end
 	end
-	return free[1] and free[random:NextInteger(1, #free)]
+	return if taken < most // 3 then free[1] and free[random:NextInteger(1, #free)] else nil
+end
+
+local function nearestTo(floor, position)
+	local nearest = math.huge
+	for _, player in playersOn(floor.number) do
+		local root = Characters.rootOf(player)
+		if root then
+			nearest = math.min(nearest, (root.Position - position).Magnitude)
+		end
+	end
+	return nearest
+end
+
+local function isInBuilding(floor, position)
+	for _, building in floor.buildings do
+		if Buildings.contains(building, position + Vector3.yAxis * 3) then
+			return true
+		end
+	end
+	return false
+end
+
+-- How many enemies there should be now.
+local function wanted(floor)
+	if floor.stage ~= "hunt" then
+		return if floor.stage == "clear" then 0 else HELPERS
+	end
+	local needed = math.ceil(floor.section * floor.info.kills / SECTIONS) - floor.kills
+	local leftBehind = 0
+	for mob in floor.mobs do
+		leftBehind += if mob.section ~= floor.section then 1 else 0
+	end
+	return math.min(needed + SPARE + leftBehind, floor.info.alive)
+end
+
+-- Somewhere in the open section: close enough to matter, and not in anyone's face.
+local function pickSpot(floor)
+	local spots = floor.plan.spots[floor.section]
+	local spare
+	for _ = 1, 12 do
+		local spot = spots[random:NextInteger(1, #spots)]
+		local position = floor.origin + spot + vec(random:NextNumber(-7, 7), 0, random:NextNumber(-7, 7))
+		local away = nearestTo(floor, position)
+		if away > NEVER_CLOSER and not isInBuilding(floor, position) then
+			if away < NOT_FARTHER then
+				return position
+			end
+			spare = position
+		end
+	end
+	return spare
+end
+
+local function onBeaten(floor)
+	floor.kills += 1
+	floor.lastKill = os.clock()
+	floor.folder:SetAttribute("Kills", floor.kills)
+	if floor.kills >= floor.info.kills then
+		readySeal(floor)
+		return
+	end
+	local section = floor.kills * SECTIONS // floor.info.kills + 1
+	if section > floor.section then
+		openSection(floor, section)
+		Broadcast.area(floor.number, "section", floor.number, section)
+	end
 end
 
 local function spawnMob(floor)
-	-- Marksmen go to a post. The rest appear in a lane, away from everyone.
+	-- Marksmen go to a post if one is free.
 	local kind = pickMob(floor.info)
-	local perch = if kind == "Sentinel" then freePerch(floor) else nil
-	local lane = floor.lanes[random:NextInteger(1, #floor.lanes)]
-	local spot = vec(random:NextNumber(-150, 150), 0, lane)
-	local position = if perch then perch.position else floor.origin + spot
-	for _, player in playersOn(floor.number) do
-		local root = Characters.rootOf(player)
-		if root and (root.Position - position).Magnitude < 38 then
-			return
-		end
+	local perch = if kind == "Sentinel" then freePerch(floor, wanted(floor)) else nil
+	if perch and nearestTo(floor, perch.position) < NEVER_CLOSER then
+		perch = nil
 	end
-	if not perch then
-		for _, block in floor.kit.blocked do
-			if math.abs(spot.X - block.x) < block.radius and math.abs(spot.Z - block.z) < block.radius then
-				return
-			end
-		end
-		for _, building in floor.buildings do
-			if Buildings.contains(building, position + Vector3.yAxis * 3) then
-				return
-			end
-		end
+	local position = if perch then perch.position else pickSpot(floor)
+	if not position then
+		return
 	end
 	local mob = Mobs.spawn(kind, floor.info.level + random:NextInteger(-1, 1), position, {
 		stays = perch ~= nil,
 		onDeath = function(mob, credited)
 			floor.alive -= 1
 			floor.mobs[mob] = nil
-			if floor.stage == "hunt" and #credited > 0 then
-				floor.kills += 1
-				floor.folder:SetAttribute("Kills", floor.kills)
-				if floor.kills >= floor.info.kills then
-					setStage(floor, "seal")
-					floor.seal:SetAttribute("Armor", Levels.power(floor.info.sealLevel) * 0.95)
-				end
+			-- Only the open section counts, so there is something to do in each.
+			if floor.stage == "hunt" and #credited > 0 and mob.section == floor.section then
+				onBeaten(floor)
 			end
 		end,
 	})
@@ -222,6 +278,7 @@ local function spawnMob(floor)
 		if perch then
 			perch.mob = mob
 		end
+		mob.section = floor.section
 		floor.alive += 1
 		floor.mobs[mob] = true
 	end
