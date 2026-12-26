@@ -39,6 +39,8 @@ Characters.spawnPoint = nil
 Characters.onDodged = nil
 -- Set by Abilities: called with every new life, and whether they gave up the last one.
 Characters.onStood = nil
+-- Set by Travel: called once, when someone who just joined is standing.
+Characters.onJoined = nil
 
 local lastHurt = {}
 local immuneUntil = {}
@@ -248,6 +250,9 @@ local function onPlayer(player)
 			Outfit.retint(player)
 		end)
 		Characters.spawn(player)
+		if player.Parent == Players then
+			Characters.onJoined(player)
+		end
 	end
 end
 
