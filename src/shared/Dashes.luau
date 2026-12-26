@@ -8,8 +8,10 @@
 	does to walls: it goes through as many as walls, if it is strong enough for them.
 	evolved is what changes at the top rank.
 
-	Each element has a dash too, which everyone uses until they choose another. It
-	may also leave something behind: a trail that burns whoever stands in it, a
+	Everyone starts with Step: a short, plain dash that costs little and goes through
+	nothing. All the others are earned.
+
+	Each element has a dash too, for whoever has bought it. It may also leave something behind: a trail that burns whoever stands in it, a
 	ram that breaks the wall it ends at, and a burst where it ends.
 ]]
 
@@ -24,8 +26,10 @@ local Dashes = {}
 -- Element stands for the dash of whichever element is in use.
 local BREAKS = { damage = 2.4, splash = 3, walls = 2 }
 
-Dashes.ORDER = { "Element", "Evade", "Burst", "Long", "Blink" }
+Dashes.START = "Step"
+Dashes.ORDER = { "Step", "Element", "Evade", "Burst", "Long", "Blink" }
 Dashes.list = {
+	Step = { name = "Dash", energy = 8, distance = 10, cooldown = 1.1, duration = 0.32, immune = 0.14, breaks = false, evolved = { distance = 15, duration = 0.28 } },
 	LightDash = { name = "Flash Step", energy = 13, distance = 20, cooldown = 0.8, duration = 0.11, immune = 0.3, evolved = { charges = 2 } },
 	FireDash = {
 		name = "Flame Dash", energy = 16, distance = 17, cooldown = 1, duration = 0.2, immune = 0.3,
@@ -42,8 +46,8 @@ Dashes.list = {
 }
 
 for _, dash in Dashes.list do
-	if not dash.blink then
-		dash.breaks = dash.breaks or BREAKS
+	if not dash.blink and dash.breaks == nil then
+		dash.breaks = BREAKS
 	end
 	dash.evolved = setmetatable(dash.evolved, { __index = dash })
 end
@@ -52,9 +56,10 @@ end
 -- whatever is left of them.
 Dashes.HEIGHTS = { Vector3.new(0, 0.8, 0), Vector3.new(0, -1.7, 0) }
 
--- The id of a dash someone has chosen.
-function Dashes.idOf(name, element)
-	return if name == "Element" then element .. "Dash" else name
+-- The id of a dash someone has chosen, out of what they own.
+function Dashes.idOf(name, element, owned)
+	local id = if name == "Element" then element .. "Dash" else name
+	return if (owned[id] or 0) > 0 then id else Dashes.START
 end
 
 function Dashes.of(name, isEvolved)

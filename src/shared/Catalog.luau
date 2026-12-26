@@ -31,6 +31,10 @@ Catalog.list = {
 		track = "Movement", name = "Blitz Run", price = 500, mastery = 3, after = "SwiftRun", about = "Hold the run key to burn energy and tear down the street.",
 		ranks = "+3 top speed", evolved = { "Storm Run", "Burns half the energy" },
 	},
+	Step = {
+		track = "Movement", dash = true, name = "Dash", base = 250, mastery = 1, about = "Short and plain, but it costs next to nothing.",
+		ranks = "-5% energy, -4% cooldown", evolved = { "Quickstep", "Half as far again, and quicker" },
+	},
 	Evade = {
 		track = "Movement", dash = true, name = "Evade Step", price = 300, mastery = 1, about = "A spin with the longest window in which nothing can hit you.",
 		ranks = "-5% energy, -4% cooldown", evolved = { "Phantom Step", "Dodging an attack gives its energy back" },
@@ -162,7 +166,7 @@ Catalog.list = {
 
 -- The order the shop shows them in. Elements have a page of their own.
 Catalog.ORDER = {
-	Movement = { "SwiftRun", "Run", "Evade", "Burst", "Long", "Blink" },
+	Movement = { "Step", "SwiftRun", "Run", "Evade", "Burst", "Long", "Blink" },
 	Fist = { "Fists", "Slam" },
 	Katana = { "Katana", "Severing", "ThousandCuts", "WorldEnder" },
 	Rings = { "Rings", "RingBlade", "RingOrbit", "RingFall" },
@@ -170,7 +174,7 @@ Catalog.ORDER = {
 }
 
 -- What everyone starts with, besides the element they are born with.
-Catalog.FREE = { Fists = 1 }
+Catalog.FREE = { Fists = 1, Step = 1 }
 
 function Catalog.rank(owned, id)
 	return owned[id] or 0
