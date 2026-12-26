@@ -6,7 +6,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GearModel = require(ReplicatedStorage.Shared.GearModel)
-local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local R6Animator = require(ReplicatedStorage.Shared.R6Animator)
 local R6Poses = require(ReplicatedStorage.Shared.R6Poses)
 local Actor = require(script.Parent.Actor)
@@ -105,11 +104,11 @@ local function newFigure(character, items)
 	if wornNow then
 		wornNow:Destroy()
 	end
-	local places = R6Animator.placedOn(model, R6Poses.shown, CFrame.identity) -- needs all the joints
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
 		root:Destroy()
 	end
+	local places = R6Animator.placed(R6Poses.shown, CFrame.identity)
 	local offsets = {} -- [part] = { limb, where it is on that limb }
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and not places[part.Name] then
@@ -146,8 +145,7 @@ local function newFigure(character, items)
 			local part = piece.limb and GearModel.make(piece, item)
 			if part then
 				part.Anchored = true
-				local limb, onLimb = Limbs.fit(part, model, piece, item.slot)
-				part.CFrame = places[limb.Name] * onLimb
+				part.CFrame = places[piece.limb] * CFrame.new(piece.at)
 				part.Parent = model
 			end
 		end
@@ -211,7 +209,7 @@ function Showcase.figure(properties, aspect, parent, page)
 	return {
 		show = function(items, key)
 			local character = Players.LocalPlayer.Character
-			if not character or not Limbs.mount(character, "Torso") then
+			if not character or not character:FindFirstChild("Torso") then
 				clear()
 				return
 			end

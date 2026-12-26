@@ -10,7 +10,6 @@ local Workspace = game:GetService("Workspace")
 
 local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
-local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local CameraFx = require(script.Parent.CameraFx)
 local Combo = require(script.Parent.Combo)
 local FireFx = require(script.Parent.FireFx)
@@ -112,7 +111,7 @@ local function fistTrailsOf(character)
 	end
 	known = { trails = {}, swing = 0 }
 	for _, name in { "Right Arm", "Left Arm", "Right Leg" } do
-		local limb = Limbs.mount(character, name)
+		local limb = character:FindFirstChild(name)
 		if limb then
 			table.insert(known.trails, create("Trail", {
 				Attachment0 = create("Attachment", { Position = vec(-0.36, -0.9, 0) }, limb),
