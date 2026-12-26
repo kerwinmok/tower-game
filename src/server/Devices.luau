@@ -245,4 +245,55 @@ function kinds.Press(device)
 	end)
 end
 
+-- A wave along the ground that can be jumped over. It hurts whoever it passes.
+function kinds.Pulse(device)
+	local info, inner, outer = Gadgets.Pulse, device.part:GetAttribute("Inner"), device.part:GetAttribute("Outer")
+	local radius = Gadgets.pulse(clock(), inner, outer)
+	local last = device.radius
+	device.radius = radius
+	if not radius or not last or last > radius then
+		return
+	end
+	local function isPassed(offset, mob)
+		local away = (offset * FLAT).Magnitude
+		local feet = offset.Y - FEET * (if mob then mob.scale else 1)
+		return away > last - 0.6 and away <= radius and feet < info.low and feet > -5
+	end
+	eachMob(device, isPassed, function(mob)
+		hit(device.floor, mob, info.power, nil, nil, { stun = info.stun })
+	end)
+	eachPlayer(device, isPassed, function(target)
+		hurtPlayer(target, info.hurts, (awayFrom(target.root.Position, device.frame.Position) + UP * 0.6) * info.knock)
+	end)
+end
+
+-- Molten metal: players are thrown back to solid ground, enemies do not last long.
+function kinds.Lava(device)
+	local info, floor = Gadgets.Lava, device.floor
+	for _, target in playersOn(floor) do
+		if target.root.Position.Y - FEET < device.frame.Y + 1.2 then
+			if hurtPlayer(target, info.hurts, Vector3.zero) then
+				local spot = floor.landing(target.root.Position)
+				Guard.expect(target.player, info.high + (spot - target.root.Position).Magnitude)
+				Broadcast.to(target.player, "thrown", target.root.Position, spot, info.high)
+			end
+			Broadcast.area(floor.number, "gadget", "splash", target.root.Position - UP * FEET)
+		end
+	end
+	eachMob(device, function(offset, mob)
+		return offset.Y - FEET * mob.scale < 1.2 and os.clock() >= (mob.sinksAt or 0)
+	end, function(mob)
+		mob.sinksAt = os.clock() + 0.4
+		Broadcast.area(floor.number, "gadget", "splash", mob.root.Position - UP * FEET * mob.scale)
+		if mob.boss then
+			Mobs.bringHome(mob)
+			return
+		end
+		Mobs.hurt(mob, mob.humanoid.MaxHealth * 0.4, nil, rivalOf(mob), { isBurn = true })
+		if not mob.gone then
+			Mobs.stagger(mob, 0.5)
+		end
+	end)
+end
+
 return Devices
