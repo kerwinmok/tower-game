@@ -223,4 +223,26 @@ function kinds.Edge(device)
 	end)
 end
 
+function kinds.Press(device)
+	local info = Gadgets.Press
+	local _, left = Gadgets.press(clock(), device.part:GetAttribute("Offset"))
+	local hasLanded = left <= 0 and (device.left or 0) > 0
+	device.left = left
+	if not hasLanded then
+		return
+	end
+	local half = device.part:GetAttribute("Size") / 2
+	local function under(margin)
+		return function(offset)
+			return math.abs(offset.X) < half.X + margin and math.abs(offset.Z) < half.Z + margin and offset.Y > -2 and offset.Y < info.high
+		end
+	end
+	eachMob(device, under(1), function(mob)
+		hit(device.floor, mob, info.power, (awayFrom(mob.root.Position, device.frame.Position) + UP * 0.3) * 30)
+	end)
+	eachPlayer(device, under(-0.8), function(target)
+		hurtPlayer(target, info.hurts, (awayFrom(target.root.Position, device.frame.Position) + UP * 0.5) * 56)
+	end)
+end
+
 return Devices
