@@ -265,4 +265,101 @@ kinds.Pulse = {
 	end,
 }
 
+kinds.Crane = {
+	make = function(item)
+		local crate, dark = rgb(158, 84, 52), rgb(92, 48, 34)
+		item.trolley = {
+			{ solid(item, "block", vec(10, 3, 20), rgb(214, 164, 70)), at(0, 25, 0) },
+			{ solid(item, "block", vec(6, 5, 8), DARK), at(0, 22, 0) },
+		}
+		item.load = {
+			{ solid(item, "block", vec(22, 10, 10), crate), at(0, 5, 0) },
+			{ solid(item, "block", vec(22.6, 1, 10.6), dark), at(0, 0.6, 0) },
+			{ solid(item, "block", vec(22.6, 1, 10.6), dark), at(0, 9.6, 0) },
+			{ solid(item, "block", vec(3, 1.4, 3), STEEL), at(0, 11, 0) },
+		}
+		for index = -2, 2 do
+			table.insert(item.load, { solid(item, "block", vec(1, 9, 10.7), dark), at(index * 5.1, 5, 0) })
+		end
+		item.cables = { solid(item, "block", Vector3.one, DARK), solid(item, "block", Vector3.one, DARK) }
+		item.ring = circle(item, 0.6, WARN)
+		item.cross = circle(item, 0.4, WARN)
+	end,
+	step = function(item, part, now)
+		local info, time = Gadgets.Crane, since(part, now)
+		local hook = Gadgets.trolley(part, now)
+		local down = if time then Gadgets.load(time) else 0
+		local isLoose = time ~= nil and time < info.falls
+		local sway = if time then 0 else math.sin(now * 1.3) * 0.02
+		local load = at(hook - UP * info.high * down) * CFrame.Angles(sway, 0, if isLoose then time * 0.12 else sway)
+		for _, piece in item.trolley do
+			piece[1].CFrame = at(hook) * piece[2]
+		end
+		for _, piece in item.load do
+			piece[1].CFrame = load * piece[2]
+		end
+		for index, cable in item.cables do
+			local top, bottom = hook + vec(0, 21, index * 3 - 4.5), load * vec(0, 11.6, index * 1.6 - 2.4)
+			local long = (top - bottom).Magnitude
+			cable.Size, cable.CFrame = vec(0.35, 0.35, long), CFrame.lookAt((top + bottom) / 2, bottom)
+			cable.Transparency = if isLoose then 1 else 0
+		end
+		local ground = hook - UP * (info.high - 0.25)
+		setCircle(item.ring, ground, if time and time > info.falls then nil else info.radius)
+		setCircle(item.cross, ground, if time and time > info.falls then nil else info.radius * (0.3 + 0.6 * (1 - now * 0.7 % 1)))
+	end,
+}
+
+kinds.Jet = {
+	make = function(item, part)
+		item.from, item.to = create("Attachment", {}, item.holder), create("Attachment", {}, item.holder)
+		item.from.WorldPosition = part.Position
+		item.to.WorldPosition = part.CFrame * vec(0, 0, -Gadgets.Jet.long)
+		item.flames = {}
+		for index, look in {
+			{ 17, 11, rgb(240, 84, 30), rgb(200, 40, 18), 0.25 }, { 12, 6, rgb(255, 168, 60), rgb(255, 110, 30), 0.15 }, { 7, 2, rgb(200, 226, 255), rgb(255, 214, 140), 0 },
+		} do
+			item.flames[index] = create("Beam", {
+				Attachment0 = item.from, Attachment1 = item.to, FaceCamera = true, Segments = 1, Width0 = look[1], Width1 = look[2], LightEmission = 0.5, LightInfluence = 0, Brightness = 1.8,
+				Color = ColorSequence.new(look[3], look[4]), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, look[5]), NumberSequenceKeypoint.new(0.75, look[5] + 0.15), NumberSequenceKeypoint.new(1, 1) }),
+				ZOffset = index, Enabled = false,
+			}, item.holder)
+			item.flames[index]:SetAttribute("Wide", look[1])
+		end
+		item.mouth = solid(item, "rod", vec(1, 13, 13), DARK, NEON)
+		item.mouth.CFrame = part.CFrame * at(0, 0, 0.6) * CFrame.Angles(0, math.pi / 2, 0)
+		item.light = create("PointLight", { Range = 60, Color = HEAT, Brightness = 0, Shadows = false }, item.mouth)
+	end,
+	step = function(item, part, now)
+		local info, time = Gadgets.Jet, since(part, now)
+		local isOn = time ~= nil and time > info.starts and time < info.starts + info.lasts
+		local spool = if not time then 0 elseif time < info.starts then time / info.starts elseif isOn then 1 else 0
+		item.mouth.Color = rgb(26, 22, 22):Lerp(rgb(255, 190, 110), spool ^ 2)
+		item.light.Brightness = if isOn then 5 + math.noise(now * 12) * 3 else spool * 1.5
+		for _, flame in item.flames do
+			flame.Enabled = isOn
+			if isOn then
+				local wide = flame:GetAttribute("Wide")
+				flame.Width0 = wide * (0.9 + 0.25 * math.noise(now * 16, wide))
+				flame.Width1 = wide * (0.7 + 0.5 * math.noise(now * 11, wide + 9))
+			end
+		end
+		if time and not item.isSpooling then
+			Sfx.playAt("engineStart", part.Position, 1.2)
+		elseif isOn and not item.isOn then
+			Sfx.playAt("engineFire", part.Position, 1.4)
+			CameraFx.shakeFrom(part.Position, 0.8, 170)
+		end
+		item.isSpooling, item.isOn = time ~= nil, isOn
+		if isOn and now > (item.nextPuff or 0) then
+			item.nextPuff = now + 0.05
+			local look = part.CFrame.LookVector
+			local spot = part.CFrame * vec(math.random(-7, 7), math.random(-7, 5), -math.random(20, info.long))
+			Tongues.lick(spot, look + UP * 0.2, 7 + math.random() * 7, 4, 0.3, look * 60)
+			Tongues.fleck(spot, look * 70 + UP * math.random(4, 22), 2, 0.5)
+			CameraFx.shakeFrom(part.CFrame * vec(0, 0, -info.long / 2), 0.05, 120)
+		end
+	end,
+}
+
 return GadgetFx
