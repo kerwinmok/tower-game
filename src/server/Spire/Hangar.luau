@@ -177,4 +177,52 @@ local function buildDividers(kit, when)
 	sign(kit, at(RIGHT + 5.2, 25, 135) * turn(0, 90), "LAUNCH PAD", 2.4)
 end
 
+-- The sections --------------------------------------------------------------------------
+
+-- A ship on its legs over the landing pad, its nose to the open side.
+local function dropship(kit)
+	local hull, trim, dark = rgb(132, 142, 152), rgb(150, 92, 58), rgb(44, 50, 58)
+	local ship = at(-146, 26, 122) * turn(0, 180)
+	kit.solid(vec(18, 13, 60), ship, hull).Transparency = 1
+	kit.trim("octo", vec(24, 62, 15), ship * LYING, hull)
+	kit.trim("octo", vec(18, 70, 9), ship * at(0, 5.6, 4) * LYING, dark)
+	kit.trim("taper", vec(22, 26, 13), ship * at(0, -0.4, -43) * LYING, hull)
+	kit.pane(vec(13, 5, 11), ship * at(0, 6, -36) * turn(-18), rgb(120, 190, 235))
+	kit.trim("block", vec(24.4, 2, 46), ship * at(0, -2, 2), trim)
+	for side = -1, 1, 2 do
+		kit.trim("wedge", vec(2.4, 26, 24), ship * at(side * 23, 1, 10) * CFrame.Angles(0, 0, side * math.pi / 2) * turn(0, 180), hull)
+		kit.trim("rod", vec(34, 11, 11), ship * at(side * 32, 1.5, 12) * turn(0, 90), dark)
+		kit.trim("rod", vec(30, 12, 12), ship * at(side * 32, 1.5, 10) * turn(0, 90), hull)
+		kit.trim("rod", vec(1, 8.6, 8.6), ship * at(side * 32, 1.5, 29.2) * turn(0, 90), kit.glowColor, NEON)
+		kit.trim("block", vec(1.6, 15, 12), ship * at(side * 9, 12, 30) * turn(-24, 0, side * -14), hull)
+		kit.glow(vec(0.5, 0.5, 44), ship * at(side * 12.3, 1.6, 0))
+		for _, z in { -20, 18 } do -- its legs
+			kit.solid(vec(2.4, 19, 2.4), ship * at(side * 10, -16.4, z) * turn(0, 0, side * -7), dark, METAL)
+			kit.trim("octo", vec(7, 1.2, 7), ship * at(side * 11.2, -25.5, z), kit.darker, METAL)
+		end
+	end
+	kit.ramp(vec(-146, 0, 64), vec(-146, 20, 98), 13)
+end
+
+local function buildLandingBay(floor, kit)
+	for _, radius in { 26, 44 } do
+		kit.ring(-146, 128, radius, HAZARD)
+	end
+	for index = 0, 4 do -- chevrons that lead to the light
+		for side = -1, 1, 2 do
+			kit.trim("block", vec(9, 0.1, 1.4), at(-146 + side * 3.3, 0.12, -44 + index * 22) * turn(0, side * 40), WHITE, CONCRETE)
+		end
+	end
+	dropship(kit)
+	kit.catwalk(vec(-204, 18, -84), vec(-204, 18, 40), 11)
+	Devices.pad(floor, kit, vec(-172, 0, 2), vec(-203, 18.4, 14), 27)
+	kit.perch(1, -204, 18, -34)
+	kit.perch(1, -204, 18, 24)
+	for _, spot in { { -118, 88 }, { -113, 92 }, { -176, 96 }, { -170, 168 }, { -120, 184 }, { -152, 14 } } do
+		Devices.drum(floor, kit, spot[1], spot[2])
+	end
+	local vent = Devices.add(floor, kit, "Vent", CFrame.lookAlong(vec(-146, 26, 60), vec(0, 0, 1)), { Size = vec(136, 60, 312) })
+	Devices.console(floor, kit, { vent }, at(-86, 0, 40) * turn(0, -90), "Open the bay to the wind", "Bay controls")
+end
+
 return Hangar
