@@ -125,4 +125,56 @@ local function buildMouth(kit)
 	kit.barrier(vec(HALF * 2, HIGH + 4, 2), at(0, HIGH / 2, LIP), "Window")
 end
 
+-- A low wall from one point to another. The air above it is closed too.
+local function lowWall(kit, from, to)
+	local long = (to - from).Magnitude
+	local frame = CFrame.lookAt((from + to) / 2, to)
+	kit.solid(vec(5, LOW, long), frame * at(0, LOW / 2, 0), kit.info.wall, METAL)
+	kit.solid(vec(8, 3, long), frame * at(0, 1.5, 0), kit.darker)
+	kit.trim("block", vec(7, 1.6, long), frame * at(0, LOW, 0), kit.darker)
+	for side = -1, 1, 2 do
+		kit.glow(vec(0.3, 0.4, long - 2), frame * at(side * 2.7, LOW - 3, 0))
+	end
+	local ribs = math.max(math.round(long / 22), 1)
+	for index = 0, ribs do
+		kit.trim("block", vec(6.4, LOW, 2.6), frame * at(0, LOW / 2, (index / ribs - 0.5) * (long - 3)), kit.dark)
+	end
+	kit.barrier(vec(4, HIGH - LOW, long + 6), frame * at(0, (HIGH + LOW) / 2, 0))
+end
+
+local function sign(kit, place, text, size)
+	local board = kit.trim("block", vec(#text * size * 1.05 + 4, size * 2.2, 0.5), place, kit.darker, METAL)
+	for side = -1, 1, 2 do
+		kit.trim("block", vec(1, size * 2.8, 1), place * at(side * (#text * size * 0.525 + 2), 0, 0), kit.dark, METAL)
+	end
+	Fixtures.text(board, Enum.NormalId.Back, text, size, WHITE)
+end
+
+local function buildDividers(kit, when)
+	-- Between the landing bay and the cargo hold
+	lowWall(kit, vec(LEFT, 0, BACK), vec(LEFT, 0, -55))
+	lowWall(kit, vec(LEFT, 0, -5), vec(LEFT, 0, LIP + 6))
+	when(2, kit.gate(at(LEFT, 0, -30) * turn(0, 90), 40, 20))
+	kit.barrier(vec(4, HIGH - 24, 52), at(LEFT, (HIGH + 24) / 2, -30))
+	sign(kit, at(LEFT - 5, 22.4, -30) * turn(0, -90), "CARGO HOLD", 2.4)
+	-- Between that and the engine shop
+	lowWall(kit, vec(RIGHT, 0, BACK), vec(RIGHT, 0, -55))
+	lowWall(kit, vec(RIGHT, 0, -5), vec(RIGHT, 0, 112))
+	when(3, kit.gate(at(RIGHT, 0, -30) * turn(0, 90), 40, 20))
+	kit.barrier(vec(4, HIGH - 24, 52), at(RIGHT, (HIGH + 24) / 2, -30))
+	sign(kit, at(RIGHT - 5, 22.4, -30) * turn(0, -90), "ENGINE SHOP", 2.4)
+	-- Around the launch pad
+	lowWall(kit, vec(LEFT, 0, MIDDLE), vec(RIGHT, 0, MIDDLE))
+	lowWall(kit, vec(RIGHT, 0, 158), vec(RIGHT, 0, LIP + 6))
+	for side = -1, 1, 2 do
+		kit.solid(vec(11, 28, 6), at(RIGHT, 14, 135 + side * 20.5), kit.darker, METAL)
+		for face = -1, 1, 2 do
+			kit.glow(vec(0.4, 20, 1), at(RIGHT + face * 5.6, 13, 135 + side * 20.5))
+		end
+	end
+	kit.solid(vec(9, 6, 40), at(RIGHT, 25, 135), kit.dark, METAL)
+	kit.barrier(vec(4, HIGH - 28, 50), at(RIGHT, (HIGH + 28) / 2, 135))
+	sign(kit, at(RIGHT + 5.2, 25, 135) * turn(0, 90), "LAUNCH PAD", 2.4)
+end
+
 return Hangar
