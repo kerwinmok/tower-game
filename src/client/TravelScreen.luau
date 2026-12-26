@@ -131,4 +131,64 @@ function TravelScreen.build(area)
 	return gui
 end
 
+-- Keeps one going: the light slides, and it fits the window.
+local function run(gui, area)
+	local canvas, scale = gui.Root, gui:FindFirstChildOfClass("UIScale")
+	local light = canvas.Backdrop.Track.Light
+	local fade = TweenService:Create(canvas, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 })
+	light.Position = UDim2.fromScale(-0.32, 0)
+	local slide = TweenService:Create(light, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1), { Position = UDim2.fromScale(1.02, 0) })
+	local camera = Workspace.CurrentCamera
+	local resize = if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(function() scale.Scale = fitScale() end) else nil
+	local state = { area = area, gui = gui, canvas = canvas, fade = fade, slide = slide, resize = resize, hiding = false }
+	active = state
+	fade:Play()
+	slide:Play()
+	task.delay(LONGEST, function()
+		if active == state then TravelScreen.hide() end
+	end)
+end
+
+function TravelScreen.show(area)
+	if active and active.area == area and not active.hiding then return end
+	if active then stop(active) end
+	local gui = TravelScreen.build(area)
+	gui.Root.GroupTransparency = 1
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	run(gui, area)
+end
+
+-- For a trip that starts now: the next server gets a copy.
+function TravelScreen.leave(area)
+	TravelScreen.show(area)
+	TeleportService:SetTeleportGui(TravelScreen.build(area))
+end
+
+-- Takes over the copy that the last server sent along, if there is one.
+function TravelScreen.arrive()
+	-- first/Arrive may not have got to it yet, so this looks in both places.
+	local screens = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = screens:FindFirstChild("TravelScreen") or TeleportService:GetArrivingTeleportGui()
+	if gui then
+		gui.Parent = screens
+		run(gui, nil)
+	end
+end
+
+function TravelScreen.hide()
+	if not active or active.hiding then return end
+	local state = active
+	state.hiding = true
+	if state.fade then state.fade:Cancel() end
+	local fade = TweenService:Create(state.canvas, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
+	state.fade = fade
+	fade.Completed:Once(function(playback)
+		if playback == Enum.PlaybackState.Completed then
+			stop(state)
+			if active == state then active = nil end
+		end
+	end)
+	fade:Play()
+end
+
 return TravelScreen
