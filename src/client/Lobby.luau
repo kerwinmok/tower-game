@@ -247,6 +247,12 @@ local function hammer(ingot)
 end
 
 function Lobby.start()
+	while not Workspace:GetAttribute("Floor") do -- which part of the world this server is
+		task.wait()
+	end
+	if Workspace:GetAttribute("Floor") ~= 0 then
+		return
+	end
 	folder = Workspace.Map:WaitForChild("Bastion")
 	board = folder:WaitForChild("DamageBoard"):WaitForChild("SurfaceGui"):WaitForChild("TextLabel")
 	local lamp, sign = folder:WaitForChild("CacheLamp"), folder:WaitForChild("CacheSign"):WaitForChild("SurfaceGui"):WaitForChild("TextLabel")
@@ -262,11 +268,17 @@ function Lobby.start()
 		Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(4, 6), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-12, 12), SpreadAngle = Vector2.new(8, 8),
 	}, create("Attachment", { WorldPosition = vec(Bastion.STATIONS.Forge.X, 43.4, -229) }, Workspace.Terrain)))
 	buildCrystal(folder:WaitForChild("Crystal"), moving)
-	for _, part in folder:GetChildren() do
-		if part.Name == "Orb" then
+	local built = {}
+	local function meet(part) -- what is far away arrives later, and may leave and come back
+		if part.Name == "Orb" and not built[part] then
+			built[part] = true
 			buildOrb(part, moving)
 		end
 	end
+	for _, part in folder:GetChildren() do
+		meet(part)
+	end
+	folder.ChildAdded:Connect(meet)
 	for _, emits in emitters do
 		if typeof(emits) ~= "Instance" then
 			continue -- flames see to it themselves
