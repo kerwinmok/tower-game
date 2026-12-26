@@ -23,6 +23,7 @@ local Floors = require(ReplicatedStorage.Shared.Floors)
 local Buildings = require(script.Parent.Parent.Buildings)
 local Devices = require(script.Parent.Parent.Devices)
 local Fixtures = require(script.Parent.Parent.Fixtures)
+local Skyline = require(script.Parent.Skyline)
 
 local styles = BuildingStyles.styles
 local at, vec, rgb = CFrame.new, Vector3.new, Color3.fromRGB
@@ -334,6 +335,10 @@ function Hangar.build(floor, kit, pause, when)
 	buildLaunchPad(floor, kit)
 	for _, spot in { { -146, -50 }, { -146, 40 }, { -30, -40 }, { 56, -40 }, { 158, -40 }, { 158, 60 } } do -- the sun does not get this far
 		kit.lamp(vec(spot[1], 50, spot[2]), 60, 2.6, WHITE)
+	end
+	if not Hangar.shutter then -- the city is on another server
+		Skyline.build(kit.folder)
+		return
 	end
 	Hangar.shutter.Parent = nil -- the doors in the front of the Spire open
 	floor.onGone = function()
