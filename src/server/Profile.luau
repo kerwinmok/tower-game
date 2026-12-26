@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local SettingsInfo = require(ReplicatedStorage.Shared.SettingsInfo)
@@ -25,7 +26,7 @@ local TEMPLATE = {
 	shards = 0,
 	owned = table.clone(Catalog.FREE), -- what they bought in the shop, and its rank
 	mastery = {}, -- work done in each track, filled in below
-	dash = "Element",
+	dash = Dashes.START,
 	innate = "", -- the element they were born with, chosen when they first join
 	element = "", -- the one in use
 	weapon = Loadout.START, -- the one in hand

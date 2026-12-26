@@ -268,7 +268,7 @@ function Progression.become(player, stage, mastery)
 	for track in data.mastery do
 		data.mastery[track] = mastery
 	end
-	data.dash = if data.owned[data.dash] then data.dash else "Element"
+	data.dash = if stage.element or stage.everything then "Element" else Dashes.START
 	data.bag, data.worn = {}, {}
 	if stage.set then
 		local random = Random.new()
@@ -350,7 +350,7 @@ end
 
 function Progression.chooseDash(player, name)
 	local data = Profile.get(player)
-	if data and table.find(Dashes.ORDER, name) and (name == "Element" or Progression.has(player, name)) then
+	if data and table.find(Dashes.ORDER, name) and Progression.has(player, if name == "Element" then data.element .. "Dash" else name) then
 		data.dash = name
 		Progression.share(player, "dash")
 	end

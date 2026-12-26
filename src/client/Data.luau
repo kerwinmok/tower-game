@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Dashes = require(ReplicatedStorage.Shared.Dashes)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Levels = require(ReplicatedStorage.Shared.Levels)
@@ -14,7 +15,7 @@ local player = Players.LocalPlayer
 
 local Data = {
 	points = Stats.none(),
-	dash = "Element",
+	dash = Dashes.START,
 	element = "Light", -- until the real one arrives
 	innate = "",
 	owned = Catalog.FREE,
